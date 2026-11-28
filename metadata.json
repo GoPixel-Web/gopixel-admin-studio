@@ -1,0 +1,6 @@
+{
+  "name": "Modern WP Admin Studio",
+  "description": "GoPixel WP Admin Studio & Toolkit generator, customizer, and WordPress plugin builder with glassmorphism UI, custom post types, security, snippets, and caching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
