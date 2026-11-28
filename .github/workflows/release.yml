@@ -1,0 +1,45 @@
+name: Release plugin build
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build plugin ZIP
+        run: bun run build:zip
+
+      - name: Verify tag matches plugin version
+        run: |
+          zip_file=$(ls release/*.zip)
+          version=$(basename "$zip_file" .zip | sed 's/^gopixel-wp-admin-studio-//')
+          if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match the plugin version v$version" >&2
+            echo "Bump src/version.ts and package.json before tagging." >&2
+            exit 1
+          fi
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/*.zip \
+            --title "GoPixel WP Admin Studio $GITHUB_REF_NAME" \
+            --generate-notes

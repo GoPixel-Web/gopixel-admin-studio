@@ -2,6 +2,7 @@ node_modules/
 .freebuff/
 build/
 dist/
+release/
 coverage/
 .DS_Store
 *.log

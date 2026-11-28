@@ -1,2 +1,128 @@
-# gopixel-admin-studio
-GoPixel Admin Studio Plugin
+<div align="center">
+  <img src="docs/banner.svg" alt="GoPixel WP Admin Studio" width="100%" />
+</div>
+
+<h3 align="center">Design, secure and accelerate WordPress from one glassmorphism builder.</h3>
+
+<p align="center">
+  <a href="https://github.com/GoPixel-Web/gopixel-admin-studio/releases"><img alt="Version" src="https://img.shields.io/github/package-json/v/GoPixel-Web/gopixel-admin-studio?label=version&color=7c3aed"></a>
+  <img alt="WordPress 6.0+" src="https://img.shields.io/badge/WordPress-6.0%2B-21759b?logo=wordpress&logoColor=white">
+  <img alt="PHP 7.4+" src="https://img.shields.io/badge/PHP-7.4%2B-777bb4?logo=php&logoColor=white">
+  <a href="https://www.gnu.org/licenses/gpl-2.0.html"><img alt="License: GPL-2.0-or-later" src="https://img.shields.io/badge/license-GPL--2.0--or--later-16a34a"></a>
+</p>
+
+---
+
+## What this repository is
+
+This repo holds **the builder that generates the plugin**, not hand-written plugin files.
+
+You configure modules in a browser UI — theme, post types, fields, security, caching, snippets — and the builder emits a complete, standalone WordPress plugin (`gopixel-wp-admin-studio.php` plus 13 class, asset and readme files) as an installable ZIP. Your configuration is embedded in that ZIP, so the site you install it on starts with exactly the settings you chose. The plugin needs nothing else at runtime: no builder, no account, no external service.
+
+## Modules
+
+Thirteen tool modules ship in the generated plugin:
+
+| Module | What it does |
+| --- | --- |
+| **Theme & Appearance** | 12 glass presets across dark and light modes, accent colours, sidebar width, blur/opacity controls, logo and footer personalisation. |
+| **Admin Bar & Shortcuts** | Clean up admin-bar nodes and add your own shortcut links with icons. |
+| **Admin Menu Visibility** | Hide or show menu items and submenus per role, with lockout protection so the Studio menu can never be hidden from an administrator. |
+| **Custom Admin Footer** | Replace the footer text and the version badge. |
+| **White Label** | Optional branding layer for name, logo, URL, login screen, footer, mail sender and core strings — every area switched individually, off by default. |
+| **Login Customizer** | Custom login URL, logo and background, role-based redirects, disabled accounts, plus registration and last-login columns. |
+| **Custom Content & Fields** | Register custom post types, taxonomies, field groups (12 field types including repeater) and options pages, with Bricks, Breakdance, Oxygen, Elementor, WPML and TranslatePress integrations. |
+| **Security & Login Suite** | Login attempt limiting with lockouts, password policy, CAPTCHA (ALTCHA, reCAPTCHA v2/v3, Turnstile), two-factor authentication, XML-RPC blocking, author and email obfuscation. |
+| **Optimizer & Bloat Cleaner** | Disable Gutenberg and block assets, comments, unauthenticated REST access, feeds, embeds, updates, author archives and 15+ smaller core extras. |
+| **Caching & Acceleration** | Disk page cache with TTL and exclusions, gzip/Brotli headers, browser cache, an object-cache drop-in (Redis, Memcached, APCu, disk), LiteSpeed support, and Cloudflare/Varnish purging on publish. |
+| **Code Snippets & CSS** | CSS, SCSS, JS, HTML and PHP snippets by location and priority, global admin/frontend CSS, head/body/footer code, `robots.txt` and `ads.txt`. |
+| **Maintenance & Redirects** | Maintenance mode with role bypasses and URL exclusions, plus 301/302/307/410 redirect rules with regex and wildcard matching. |
+| **Utilities & Duplicator** | SVG and AVIF uploads with sanitisation, content and nav-menu duplication, drag-and-drop ordering, dashboard widget controls and a system summary. |
+
+## Quick start (builder)
+
+Requires **Node.js 20+** or **Bun 1.1+**. The builder is client-side only — nothing is uploaded anywhere.
+
+```bash
+bun install
+bun run dev        # http://localhost:3000
+```
+
+Configure the modules, then open **Export ZIP** in the top bar to download the generated plugin or copy individual files. Settings persist in your browser's local storage.
+
+## Install the generated plugin
+
+1. Download the ZIP from the builder, or grab one from [Releases](https://github.com/GoPixel-Web/gopixel-admin-studio/releases).
+2. In WordPress, go to **Plugins → Add New → Upload Plugin**.
+3. Choose `gopixel-wp-admin-studio.zip`, click **Install Now**, then **Activate**.
+4. Open the **Admin Studio** menu in the dashboard.
+
+## Repository layout
+
+```text
+src/
+├── components/                 builder UI, one file per module
+├── data/initialConfig.ts       default settings and the 12 glass presets
+├── data/countries.ts           ISO country list for the geo firewall
+├── generator/
+│   ├── pluginPhpGenerator.ts   generates all 14 plugin files
+│   └── zipExporter.ts          packages them in the browser
+├── types.ts                    configuration schema
+└── version.ts                  APP_VERSION and PLUGIN_VERSION
+scripts/build-plugin.ts         headless ZIP build for CI
+.github/workflows/release.yml   tag-driven release pipeline
+docs/banner.svg                 this README's banner
+```
+
+## How generation works
+
+`generatePluginFiles(config)` in `src/generator/pluginPhpGenerator.ts` returns a map of file path to file contents. The PHP, CSS and JS are template strings; the active configuration is serialised into the plugin as its JSON defaults, and the version number is injected from `src/version.ts`.
+
+`scripts/build-plugin.ts` runs the same generator without a browser and writes `release/gopixel-wp-admin-studio-<version>.zip`, so a release build is reproducible from source:
+
+```bash
+bun run build:zip
+```
+
+## Releasing
+
+1. Bump the version in `src/version.ts` (`APP_VERSION` **and** `PLUGIN_VERSION`) and in `package.json`.
+2. Add a changelog entry to the generated `readme.txt` (and the in-plugin changelog) in `src/generator/pluginPhpGenerator.ts`.
+3. Commit, then tag and push:
+
+   ```bash
+   git tag v1.3.9
+   git push origin main --tags
+   ```
+
+The [release workflow](.github/workflows/release.yml) then installs dependencies with Bun, builds the ZIP, **fails if the tag does not match the plugin version**, and publishes a GitHub release with the ZIP attached and generated notes. Every tag produces one downloadable plugin build.
+
+## Versioning
+
+All of these come from `src/version.ts` except `package.json`, and must stay in sync:
+
+| Location | Field |
+| --- | --- |
+| `src/version.ts` | `APP_VERSION` and `PLUGIN_VERSION` |
+| `package.json` | `version` |
+| Generated plugin header | `Version:` |
+| Generated bootstrap | `MWPAS_VERSION` |
+| Generated drop-in | `object-cache.php` header |
+| Generated `readme.txt` | `Stable tag:` and changelog |
+| Git tag | `vX.Y.Z` — must equal the version above |
+
+## Safe defaults
+
+New installs are opt-in. Since 1.3.5, demo post types, taxonomies, field groups, snippets and redirects are not created, and every hardening and performance switch (login limiting, password policy, XML-RPC, caching, Redis, minification) starts **off** until the site owner enables it. SVG uploads are disabled and unsafe SVG markup is rejected. White Label is dormant until its master switch is turned on.
+
+## Requirements
+
+| | |
+| --- | --- |
+| Builder | Node.js 20+ or Bun 1.1+ (no backend required) |
+| WordPress | 6.0 or newer, single site or multisite |
+| PHP | 7.4 or newer (PHP 8.x supported) |
+
+## License
+
+Released under the [GNU General Public License v2.0 or later](https://www.gnu.org/licenses/gpl-2.0.html), matching the plugin header.
