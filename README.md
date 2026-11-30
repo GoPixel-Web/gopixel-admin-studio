@@ -4,6 +4,9 @@
 
 <h3 align="center">Design, secure and accelerate WordPress from one glassmorphism builder.</h3>
 
+> [!TIP]
+> 🚀 **Try it out on your free dummy site:** [Click here => https://tastewp.com](https://tastewp.com/r/0Ju0wOa5)
+
 <p align="center">
   <a href="https://github.com/GoPixel-Web/gopixel-admin-studio/releases"><img alt="Version" src="https://img.shields.io/github/package-json/v/GoPixel-Web/gopixel-admin-studio?label=version&color=7c3aed"></a>
   <img alt="WordPress 6.0+" src="https://img.shields.io/badge/WordPress-6.0%2B-21759b?logo=wordpress&logoColor=white">
@@ -42,6 +45,8 @@ Thirteen tool modules ship in the generated plugin:
 ## Quick start (builder)
 
 Requires **Node.js 20+** or **Bun 1.1+**. The builder is client-side only — nothing is uploaded anywhere.
+
+> 🚀 **Try it out on your free dummy site:** [Click here => https://tastewp.com](https://tastewp.com/r/0Ju0wOa5)
 
 ```bash
 bun install

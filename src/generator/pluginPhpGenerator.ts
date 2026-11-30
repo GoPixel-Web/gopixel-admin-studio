@@ -44,7 +44,7 @@ export function generatePluginFiles(config: PluginConfig): GeneratedPluginFiles 
 /**
  * Plugin Name:       GoPixel WP Admin Studio & Toolkit
  * Plugin URI:        https://github.com/Lively-Souls-Foundation/gopixel-wp-admin-studio
- * Description:       Supercharge WordPress with an ultra-modern glassmorphism admin panel, Custom Content Types (CPT & custom fields alternative to ACF Pro), security hardening, code snippets manager, login customizer, bloat remover, and maintenance suite.
+ * Description:       Supercharge WordPress with an ultra-modern glassmorphism admin panel, Custom Content Types (CPT & custom fields alternative to ACF Pro), security hardening, code snippets manager, login customizer, bloat remover, and maintenance suite. Try it out on your free dummy site: https://tastewp.com/r/0Ju0wOa5
  * Version:           ${PLUGIN_VERSION}
  * Requires at least: 6.0
  * Requires PHP:      7.4
@@ -4804,6 +4804,16 @@ class Modern_WP_Admin_Theme {
         $text_color = $p['text'];
         $muted_text = $p['muted'];
 
+        // "Global Website & Brand Settings" accent colour wins over the theme colour
+        $brand_accent = sanitize_hex_color(self::branded_option('mwp_opt_accent_color'));
+        if (!empty($brand_accent)) {
+            $accent = $brand_accent;
+            $brand_glow = self::rgba_from_hex($brand_accent, 0.22);
+            if ($brand_glow !== '') {
+                $glow = $brand_glow;
+            }
+        }
+
         $blur = absint($theme['glassBlur'] ?? ${Number(config.theme.glassBlur) || 14});
         $opacity = max(0.1, min(1.0, floatval($theme['glassOpacity'] ?? ${Number(config.theme.glassOpacity) || 0.75})));
         $sidebar_width = absint($theme['sidebarWidth'] ?? ${Number(config.theme.sidebarWidth) || 260});
@@ -7707,13 +7717,43 @@ class Modern_WP_Admin_Theme {
         }
     }
 
+    /**
+     * Reads a value saved through the "Global Website & Brand Settings"
+     * options page so the Studio's own UI can honour it.
+     */
+    private static function branded_option($key) {
+        $val = get_option($key, '');
+        return is_string($val) ? trim($val) : '';
+    }
+
+    private static function rgba_from_hex($hex, $alpha) {
+        $hex = ltrim((string) $hex, '#');
+        if (strlen($hex) === 3) {
+            $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+        }
+        if (strlen($hex) !== 6 || !ctype_xdigit($hex)) return '';
+        return 'rgba(' . hexdec(substr($hex, 0, 2)) . ', ' . hexdec(substr($hex, 2, 2)) . ', ' . hexdec(substr($hex, 4, 2)) . ', ' . floatval($alpha) . ')';
+    }
+
     public static function custom_footer_left() {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $footer_note = self::branded_option('mwp_opt_footer_note');
+        if ($footer_note !== '') {
+            return esc_html($footer_note);
+        }
+        $brand = self::branded_option('mwp_opt_brand_name');
+        if ($brand !== '') {
+            return esc_html($brand);
+        }
         return esc_html($config['theme']['customFooterLeft'] ?? '${escPhp(config.theme.customFooterLeft)}');
     }
 
     public static function custom_footer_right() {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $brand = self::branded_option('mwp_opt_brand_name');
+        if ($brand !== '' && defined('MWPAS_VERSION')) {
+            return esc_html($brand . ' • v' . MWPAS_VERSION);
+        }
         return esc_html($config['theme']['customFooterRight'] ?? '${escPhp(config.theme.customFooterRight)}');
     }
 
@@ -7766,6 +7806,7 @@ class Modern_WP_CPT_Fields {
         add_action('admin_menu', [__CLASS__, 'register_options_pages']);
         add_action('admin_init', [__CLASS__, 'save_options_page_values']);
         add_action('rest_api_init', [__CLASS__, 'register_builder_dynamic_data_endpoints']);
+        add_action('wp_body_open', [__CLASS__, 'render_notice_banner'], 5);
         add_shortcode('mwp_option', [__CLASS__, 'render_option_shortcode']);
     }
 
@@ -7863,26 +7904,195 @@ class Modern_WP_CPT_Fields {
             if (isset($_POST[$fid . '_nonce']) && wp_verify_nonce($_POST[$fid . '_nonce'], $fid . '_nonce_action')) {
                 foreach ((array) ($fg['fields'] ?? []) as $f) {
                     $fname = sanitize_key($f['name'] ?? '');
-                    if (!empty($fname) && isset($_POST['mwp_' . $fname])) {
-                        $raw = $_POST['mwp_' . $fname];
-                        $val = is_array($raw) ? array_map('sanitize_text_field', $raw) : sanitize_text_field($raw);
-                        update_post_meta($post_id, '_mwp_' . $fname, $val);
-                    }
+                    if (empty($fname)) continue;
+                    $raw = isset($_POST['mwp_' . $fname]) ? wp_unslash($_POST['mwp_' . $fname]) : '';
+                    update_post_meta($post_id, '_mwp_' . $fname, self::sanitize_field_value($f, $raw));
                 }
             }
         }
     }
 
+    /**
+     * Small vanilla-JS helper (printed once per request) that powers the image
+     * picker and repeater rows on both meta boxes and options pages.
+     */
+    private static function field_script_once() {
+        static $printed = false;
+        if ($printed) return '';
+        $printed = true;
+        return '<script>(function(){if(window.mwpFieldScript)return;window.mwpFieldScript=1;document.addEventListener("click",function(e){var t=e.target;var add=t.closest?t.closest(".mwp-repeater-add"):null;var rm=t.closest?t.closest(".mwp-repeater-remove"):null;var pick=t.closest?t.closest(".mwp-media-pick"):null;var clear=t.closest?t.closest(".mwp-media-clear"):null;if(add){e.preventDefault();var wrap=add.closest(".mwp-repeater");var proto=wrap.querySelector(".mwp-repeater-prototype .mwp-repeater-row");var list=wrap.querySelector(".mwp-repeater-rows");var idx="n"+(list.querySelectorAll(".mwp-repeater-row").length+1)+"_"+Date.now();var row=proto.cloneNode(true);row.removeAttribute("data-prototype");row.style.display="";row.innerHTML=row.innerHTML.split("__index__").join(idx);list.appendChild(row);return;}if(rm){e.preventDefault();var r=rm.closest(".mwp-repeater-row");if(r)r.parentNode.removeChild(r);return;}if(pick){e.preventDefault();if(!window.wp||!wp.media||!pick.closest(".mwp-image-field"))return;var box=pick.closest(".mwp-image-field");var frame=wp.media({title:"Choose image",multiple:false,library:{type:"image"}});frame.on("select",function(){var att=frame.state().get("selection").first().toJSON();var input=box.querySelector("input[type=url]");var img=box.querySelector("img");if(input)input.value=att.url;if(img){img.src=att.url;img.style.display="inline-block";}});frame.open();return;}if(clear){e.preventDefault();var box2=clear.closest(".mwp-image-field");var input2=box2.querySelector("input[type=url]");var img2=box2.querySelector("img");if(input2)input2.value="";if(img2){img2.removeAttribute("src");img2.style.display="none";}}},false);})();</script>';
+    }
+
     private static function field_input_html($f, $val) {
         $fname = sanitize_key($f['name'] ?? '');
         $ftype = $f['type'] ?? 'text';
+        $name = 'name="mwp_' . esc_attr($fname) . '"';
+        $input_style = 'style="width:100%; max-width:600px; border-radius:8px; padding:8px 12px; border:1px solid #cbd5e1;"';
+
         if ($ftype === 'textarea') {
-            return '<textarea name="mwp_' . esc_attr($fname) . '" rows="4" style="width:100%; border-radius:8px; padding:8px;">' . esc_textarea($val) . '</textarea>';
+            return '<textarea ' . $name . ' rows="4" style="width:100%; border-radius:8px; padding:8px;">' . esc_textarea($val) . '</textarea>';
+        }
+        if ($ftype === 'wysiwyg') {
+            if (!function_exists('wp_editor')) {
+                return '<textarea ' . $name . ' rows="6" style="width:100%; border-radius:8px; padding:8px;">' . esc_textarea($val) . '</textarea>';
+            }
+            ob_start();
+            wp_editor(is_scalar($val) ? (string) $val : '', 'mwp_ed_' . $fname, [
+                'textarea_name' => 'mwp_' . $fname,
+                'textarea_rows' => 6,
+                'media_buttons' => false,
+                'teeny'         => true,
+            ]);
+            return (string) ob_get_clean();
         }
         if ($ftype === 'color') {
-            return '<input type="color" name="mwp_' . esc_attr($fname) . '" value="' . esc_attr($val ?: '#8b5cf6') . '" style="height:38px; width:60px; border-radius:6px; cursor:pointer;" />';
+            return '<input type="color" ' . $name . ' value="' . esc_attr(is_scalar($val) && $val ? (string) $val : '#8b5cf6') . '" style="height:38px; width:60px; border-radius:6px; cursor:pointer;" />';
         }
-        return '<input type="' . ($ftype === 'number' ? 'number' : 'text') . '" name="mwp_' . esc_attr($fname) . '" value="' . esc_attr($val) . '" style="width:100%; max-width:600px; border-radius:8px; padding:8px 12px; border:1px solid #cbd5e1;" />';
+        if ($ftype === 'date') {
+            $date = is_scalar($val) ? (string) $val : '';
+            return '<input type="date" ' . $name . ' value="' . esc_attr($date) . '" ' . $input_style . ' />';
+        }
+        if ($ftype === 'toggle' || $ftype === 'checkbox') {
+            $checked = !empty($val) && $val !== '0';
+            return '<label style="display:inline-flex; align-items:center; gap:8px; cursor:pointer;">'
+                . '<input type="hidden" ' . $name . ' value="0" />'
+                . '<input type="checkbox" ' . $name . ' value="1" ' . ($checked ? 'checked="checked"' : '') . ' />'
+                . '<span>' . ($ftype === 'toggle' ? esc_html__('Enabled', 'gopixel-wp-admin-studio') : esc_html($f['label'] ?? '')) . '</span></label>';
+        }
+        if ($ftype === 'select') {
+            $opts = (array) ($f['options'] ?? []);
+            if (empty($opts)) {
+                return '<input type="text" ' . $name . ' value="' . esc_attr(is_scalar($val) ? (string) $val : '') . '" ' . $input_style . ' />';
+            }
+            $html = '<select ' . $name . ' ' . $input_style . '>';
+            $html .= '<option value="">' . esc_html__('— Select —', 'gopixel-wp-admin-studio') . '</option>';
+            foreach ($opts as $opt) {
+                $opt = is_scalar($opt) ? (string) $opt : '';
+                if ($opt === '') continue;
+                $html .= '<option value="' . esc_attr($opt) . '" ' . selected(is_scalar($val) ? (string) $val : '', $opt, false) . '>' . esc_html($opt) . '</option>';
+            }
+            return $html . '</select>';
+        }
+        if ($ftype === 'image') {
+            if (function_exists('wp_enqueue_media')) {
+                wp_enqueue_media();
+            }
+            $url = is_scalar($val) ? (string) $val : '';
+            $html  = '<div class="mwp-image-field" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">';
+            $html .= '<input type="url" ' . $name . ' value="' . esc_attr($url) . '" placeholder="https://" ' . $input_style . ' />';
+            $html .= '<button type="button" class="button mwp-media-pick">' . esc_html__('Choose image', 'gopixel-wp-admin-studio') . '</button>';
+            $html .= '<button type="button" class="button mwp-media-clear">' . esc_html__('Clear', 'gopixel-wp-admin-studio') . '</button>';
+            $html .= '<img src="' . esc_url($url) . '" alt="" style="max-height:44px; border-radius:6px; ' . ($url === '' ? 'display:none;' : 'display:inline-block;') . '" />';
+            return $html . '</div>' . self::field_script_once();
+        }
+        if ($ftype === 'repeater') {
+            $subs = [];
+            foreach ((array) ($f['subFields'] ?? []) as $sub) {
+                if (!empty($sub['name'])) $subs[] = $sub;
+            }
+            if (empty($subs)) {
+                return '<p class="description">' . esc_html__('No subfields defined for this repeater.', 'gopixel-wp-admin-studio') . '</p>';
+            }
+            $rows = is_array($val) ? $val : [];
+            $base = 'mwp_' . $fname;
+            $render_row = function($row, $index) use ($subs, $base) {
+                $row = is_array($row) ? $row : [];
+                $html = '<div class="mwp-repeater-row" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; padding:10px 12px; margin-bottom:8px; border:1px solid rgba(148,163,184,0.35); border-radius:10px;">';
+                foreach ($subs as $sub) {
+                    $skey = sanitize_key($sub['name']);
+                    $scoped = $sub;
+                    $scoped['name'] = $skey;
+                    $cell = self::field_input_html($scoped, $row[$skey] ?? '');
+                    $cell = str_replace('name="mwp_' . $skey . '"', 'name="' . esc_attr($base) . '[' . $index . '][' . $skey . ']"', $cell);
+                    $html .= '<div style="flex:1 1 180px; min-width:160px;">';
+                    $html .= '<label style="display:block; font-weight:600; margin-bottom:4px; font-size:12px;">' . esc_html($sub['label'] ?? $skey) . '</label>' . $cell . '</div>';
+                }
+                $html .= '<button type="button" class="button mwp-repeater-remove">' . esc_html__('Remove', 'gopixel-wp-admin-studio') . '</button>';
+                return $html . '</div>';
+            };
+
+            $html  = '<div class="mwp-repeater">';
+            $html .= '<div class="mwp-repeater-rows">';
+            $i = 0;
+            foreach ($rows as $row) {
+                $html .= $render_row($row, $i++);
+            }
+            $html .= '</div>';
+            $html .= '<div class="mwp-repeater-prototype" style="display:none;" aria-hidden="true">' . $render_row([], '__index__') . '</div>';
+            $html .= '<button type="button" class="button mwp-repeater-add">' . esc_html__('Add row', 'gopixel-wp-admin-studio') . '</button>';
+            $html .= '</div>';
+            return $html . self::field_script_once();
+        }
+        return '<input type="' . ($ftype === 'number' ? 'number' : 'text') . '" ' . $name . ' value="' . esc_attr(is_scalar($val) ? (string) $val : '') . '" ' . $input_style . ' />';
+    }
+
+    /**
+     * Sanitizes a submitted value according to the field type. Shared by meta
+     * boxes and options pages so both store the same shapes.
+     */
+    private static function sanitize_field_value($f, $raw) {
+        $ftype = $f['type'] ?? 'text';
+
+        if ($ftype === 'repeater') {
+            $subs = [];
+            foreach ((array) ($f['subFields'] ?? []) as $sub) {
+                if (!empty($sub['name'])) {
+                    $subs[sanitize_key($sub['name'])] = $sub;
+                }
+            }
+            $rows = [];
+            if (is_array($raw)) {
+                foreach ($raw as $row) {
+                    if (!is_array($row)) continue;
+                    $clean = [];
+                    foreach ($subs as $skey => $sub) {
+                        $clean[$skey] = self::sanitize_field_value($sub, $row[$skey] ?? '');
+                    }
+                    $has_value = false;
+                    foreach ($clean as $v) {
+                        $flat = is_array($v) ? implode('', array_map('strval', $v)) : trim((string) $v);
+                        if ($flat !== '' && $flat !== '0') { $has_value = true; break; }
+                    }
+                    if ($has_value) {
+                        $rows[] = $clean;
+                    }
+                }
+            }
+            return $rows;
+        }
+
+        if (is_array($raw)) {
+            $raw = reset($raw);
+        }
+        $raw = is_scalar($raw) ? (string) $raw : '';
+
+        if ($ftype === 'toggle' || $ftype === 'checkbox') {
+            return ($raw !== '' && $raw !== '0') ? '1' : '0';
+        }
+        if ($ftype === 'image') {
+            return esc_url_raw(trim($raw));
+        }
+        if ($ftype === 'wysiwyg') {
+            return wp_kses_post($raw);
+        }
+        if ($ftype === 'date') {
+            $raw = trim($raw);
+            if (strlen($raw) !== 10 || $raw[4] !== '-' || $raw[7] !== '-') {
+                return '';
+            }
+            $parts = array_map('intval', explode('-', $raw));
+            $ok = checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0]);
+            return $ok ? $raw : '';
+        }
+        if ($ftype === 'select') {
+            $raw = trim($raw);
+            $opts = array_map('strval', (array) ($f['options'] ?? []));
+            return in_array($raw, $opts, true) ? $raw : '';
+        }
+        if ($ftype === 'textarea') {
+            return sanitize_textarea_field($raw);
+        }
+        return sanitize_text_field($raw);
     }
 
     private static function field_row_html($f, $val) {
@@ -7929,10 +8139,8 @@ class Modern_WP_CPT_Fields {
             foreach ((array) ($fg['fields'] ?? []) as $f) {
                 $fname = sanitize_key($f['name'] ?? '');
                 if (empty($fname) || !isset($_POST['mwp_' . $fname])) continue;
-                $raw = wp_unslash($_POST['mwp_' . $fname]);
-                if (is_array($raw)) continue;
-                $val = ($f['type'] ?? 'text') === 'textarea' ? sanitize_textarea_field($raw) : sanitize_text_field($raw);
-                update_option('mwp_opt_' . $fname, $val);
+                $raw = isset($_POST['mwp_' . $fname]) ? wp_unslash($_POST['mwp_' . $fname]) : '';
+                update_option('mwp_opt_' . $fname, self::sanitize_field_value($f, $raw));
             }
         }
 
@@ -7946,6 +8154,33 @@ class Modern_WP_CPT_Fields {
         if (empty($name)) return '';
         $val = get_option('mwp_opt_' . $name, $atts['default']);
         return is_scalar($val) ? esc_html((string) $val) : '';
+    }
+
+    /**
+     * Renders the announcement bar saved through the demo "Notice Banner"
+     * options page. Nothing is output until a banner message has been saved,
+     * so a fresh install stays clean.
+     */
+    public static function render_notice_banner() {
+        if (is_admin() || is_feed() || wp_doing_ajax()) return;
+
+        $message = get_option('mwp_opt_banner_message', '');
+        $message = is_string($message) ? trim($message) : '';
+        if ($message === '') return;
+
+        $label = trim((string) get_option('mwp_opt_banner_cta_label', ''));
+        $url   = trim((string) get_option('mwp_opt_banner_cta_url', ''));
+        $bg    = sanitize_hex_color((string) get_option('mwp_opt_banner_bg_color', ''));
+        if (empty($bg)) {
+            $bg = '#8b5cf6';
+        }
+
+        echo '<div class="mwp-notice-banner" role="region" aria-label="' . esc_attr__('Site announcement', 'gopixel-wp-admin-studio') . '" style="background:' . esc_attr($bg) . '; color:#ffffff; padding:12px 20px; text-align:center; font-size:14px; line-height:1.5; position:relative; z-index:999;">';
+        echo '<span class="mwp-notice-banner__message">' . esc_html($message) . '</span>';
+        if ($label !== '' && $url !== '') {
+            echo ' <a class="mwp-notice-banner__cta" href="' . esc_url($url) . '" style="display:inline-block; margin-left:12px; padding:4px 12px; border-radius:999px; background:rgba(255,255,255,0.18); color:#ffffff; text-decoration:none; font-weight:600; border:1px solid rgba(255,255,255,0.35);">' . esc_html($label) . '</a>';
+        }
+        echo '</div>';
     }
 
     public static function register_options_pages() {
@@ -12112,6 +12347,248 @@ body.mwp-theme-light .mwp-select {
   color: #0f172a !important;
 }
 
+/* =========================================================================
+   MOTION, DEPTH & VIBRANCY LAYER
+   The builder feels alive because it animates: gradients that shift, cards
+   that lift, buttons that press. These rules bring that same motion
+   vocabulary into wp-admin. Disabled by prefers-reduced-motion (last block).
+   ========================================================================= */
+@keyframes mwp-rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes mwp-sheen {
+  from { background-position: 0% 50%; }
+  to   { background-position: 200% 50%; }
+}
+
+/* Ambient canvas aurora (the builder has two radial glows behind everything).
+   The extra :not() variants only exist so these longhands outrank the earlier
+   "background" shorthands that reset background-image. */
+body.wp-admin.mwp-theme-active:not(.block-editor-page) #wpcontent,
+body.wp-admin.mwp-theme-active:not(.folded):not(.mwp-theme-light) #wpcontent,
+body.wp-admin.mwp-theme-active.folded:not(.mwp-theme-light) #wpcontent {
+  background-image:
+    radial-gradient(720px circle at 6% -8%, color-mix(in srgb, var(--mwp-primary) 20%, transparent), transparent 62%),
+    radial-gradient(620px circle at 98% 104%, color-mix(in srgb, var(--mwp-accent) 15%, transparent), transparent 66%) !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+
+body.wp-admin.mwp-theme-active.mwp-theme-light:not(.block-editor-page) #wpcontent,
+body.wp-admin.mwp-theme-active.mwp-theme-light:not(.folded) #wpcontent,
+body.wp-admin.mwp-theme-active.mwp-theme-light.folded #wpcontent {
+  background-image:
+    radial-gradient(720px circle at 6% -8%, color-mix(in srgb, var(--mwp-primary) 9%, transparent), transparent 62%),
+    radial-gradient(620px circle at 98% 104%, color-mix(in srgb, var(--mwp-accent) 7%, transparent), transparent 66%) !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+
+/* Gradient admin bar with a slow travelling accent hairline */
+body.wp-admin.mwp-theme-active #wpadminbar {
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+  transition: background-color 0.3s ease, box-shadow 0.3s ease !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpadminbar {
+  background: linear-gradient(100deg, rgba(13, 18, 30, 0.94) 0%, color-mix(in srgb, var(--mwp-primary) 28%, rgba(13, 18, 30, 0.94)) 54%, rgba(13, 18, 30, 0.94) 100%) !important;
+  box-shadow: 0 6px 26px -10px var(--mwp-glow), 0 4px 20px rgba(0, 0, 0, 0.4) !important;
+}
+
+body.wp-admin.mwp-theme-active #wpadminbar:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--mwp-primary), var(--mwp-accent), var(--mwp-primary));
+  background-size: 200% 100%;
+  animation: mwp-sheen 7s linear infinite;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpadminbar a.ab-item,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpadminbar .ab-item,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpadminbar .ab-empty-item {
+  transition: color 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpadminbar #wp-admin-bar-top-secondary > li > a.ab-item:hover,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpadminbar #wp-admin-bar-site-name > a.ab-item:hover {
+  color: #ffffff !important;
+  background-color: color-mix(in srgb, var(--mwp-primary) 22%, transparent) !important;
+  box-shadow: inset 0 -2px 0 var(--mwp-accent) !important;
+}
+
+/* Sidebar: smooth menu motion, hover accent rail, glow on the active pill */
+body.wp-admin.mwp-theme-active #adminmenu li.menu-top > a.menu-top,
+body.wp-admin.mwp-theme-active #adminmenu li.menu-top > a.menu-top .wp-menu-name,
+body.wp-admin.mwp-theme-active #adminmenu li.menu-top > a.menu-top .wp-menu-image:before,
+body.wp-admin.mwp-theme-active #adminmenu li.menu-top > a.menu-top .wp-menu-image svg {
+  transition: color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, padding-left 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #adminmenu li.menu-top:not(.wp-has-current-submenu) > a.menu-top:hover,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #adminmenu li.menu-top:not(.wp-has-current-submenu).mwp-hover-active > a.menu-top {
+  background-color: color-mix(in srgb, var(--mwp-primary) 14%, transparent) !important;
+  box-shadow: inset 3px 0 0 var(--mwp-primary) !important;
+  padding-left: 4px !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #adminmenu li.wp-has-current-submenu > a.wp-has-current-submenu {
+  box-shadow: 0 8px 20px -8px var(--mwp-glow), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  transition: box-shadow 0.25s ease, filter 0.25s ease !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #adminmenu li.wp-has-current-submenu > a.wp-has-current-submenu:hover {
+  filter: brightness(1.08) !important;
+}
+
+/* Buttons: keep the builder's gradient shift and press feedback */
+body.wp-admin.mwp-theme-active .button.button-primary,
+body.wp-admin.mwp-theme-active .button-primary,
+body.wp-admin.mwp-theme-active input[type="submit"].button-primary {
+  background-size: 160% 160% !important;
+  background-position: 0% 50% !important;
+}
+
+body.wp-admin.mwp-theme-active .button.button-primary:hover,
+body.wp-admin.mwp-theme-active .button-primary:hover,
+body.wp-admin.mwp-theme-active input[type="submit"].button-primary:hover {
+  background-position: 100% 50% !important;
+  box-shadow: 0 8px 24px -4px var(--mwp-glow) !important;
+}
+
+body.wp-admin.mwp-theme-active .button:active,
+body.wp-admin.mwp-theme-active .button-primary:active,
+body.wp-admin.mwp-theme-active input[type="submit"]:active {
+  transform: translateY(0) scale(0.985) !important;
+  box-shadow: 0 2px 8px -2px var(--mwp-glow) !important;
+}
+
+/* Cards and postboxes: fade up on load, lift with a glow on hover */
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .postbox,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .card,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .welcome-panel,
+body.wp-admin.mwp-theme-active .mwp-studio-panel {
+  animation: mwp-rise-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both !important;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .postbox:hover,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .card:hover {
+  transform: translateY(-2px) !important;
+  border-color: color-mix(in srgb, var(--mwp-primary) 42%, var(--mwp-border)) !important;
+  box-shadow: 0 18px 42px -16px rgba(0, 0, 0, 0.62), 0 0 0 1px var(--mwp-glow) !important;
+}
+
+body.wp-admin.mwp-theme-active #dashboard-widgets .postbox:nth-child(2) { animation-delay: 0.05s !important; }
+body.wp-admin.mwp-theme-active #dashboard-widgets .postbox:nth-child(3) { animation-delay: 0.1s !important; }
+body.wp-admin.mwp-theme-active #dashboard-widgets .postbox:nth-child(4) { animation-delay: 0.15s !important; }
+body.wp-admin.mwp-theme-active #dashboard-widgets .postbox:nth-child(5) { animation-delay: 0.2s !important; }
+
+/* List tables: animated row highlight instead of a static grey band */
+body.wp-admin.mwp-theme-active .wp-list-table tbody tr {
+  transition: background-color 0.16s ease, box-shadow 0.16s ease !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .wp-list-table tbody tr:hover > * {
+  background-color: color-mix(in srgb, var(--mwp-primary) 12%, transparent) !important;
+}
+
+body.wp-admin.mwp-theme-active .wp-list-table tbody tr:hover {
+  box-shadow: inset 3px 0 0 var(--mwp-primary) !important;
+}
+
+/* Links: WordPress blue is unreadable on the dark canvas - use a light tint
+   of the theme primary instead, and brighten on hover. */
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) a:not(.button):not(.button-primary):not(.button-secondary):not(.page-title-action):not(.nav-tab):not(.ab-item):not(#adminmenu a):not(#wpadminbar a):not([class*="mwp-"]) {
+  color: color-mix(in srgb, var(--mwp-primary) 42%, #ffffff) !important;
+  text-underline-offset: 3px;
+  transition: color 0.16s ease !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) a:not(.button):not(.button-primary):not(.button-secondary):not(.page-title-action):not(.nav-tab):not(.ab-item):not(#adminmenu a):not(#wpadminbar a):not([class*="mwp-"]):hover {
+  color: #ffffff !important;
+}
+
+/* Light islands: third-party widgets that ship their own white/light card keep
+   dark text instead of inheriting the dark theme palette (tagged by the
+   client script below). */
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) [data-mwp-light-island],
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) [data-mwp-light-island] :is(h1, h2, h3, h4, h5, p, td, th, li, label, small, strong, span, .description) {
+  color: #1f2937 !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) [data-mwp-light-island] a:not(.button) {
+  color: #4338ca !important;
+}
+
+/* Core dashboard widgets that paint their own light table rows or dark grey
+   dates need explicit dark-mode colours. */
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #dashboard-widgets .rss-date,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #dashboard-widgets .rss-date a,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #dashboard-widgets .community-events-date {
+  color: var(--mwp-muted-text) !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #dashboard-widgets .community-events-list tbody tr,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #dashboard-widgets .community-events-list tbody tr:nth-child(odd),
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #dashboard-widgets .community-events-list tbody tr:nth-child(even) {
+  background: transparent !important;
+  border-color: var(--mwp-border) !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #dashboard-widgets .community-events-list td,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #dashboard-widgets .community-events-list th {
+  color: var(--mwp-text) !important;
+  border-color: var(--mwp-border) !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #dashboard-widgets .community-events-list tbody tr:hover > * {
+  background: color-mix(in srgb, var(--mwp-primary) 12%, transparent) !important;
+}
+
+/* Slim, themed scrollbars */
+body.wp-admin.mwp-theme-active ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+body.wp-admin.mwp-theme-active ::-webkit-scrollbar-track {
+  background: transparent;
+}
+body.wp-admin.mwp-theme-active ::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--mwp-primary) 45%, transparent);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+body.wp-admin.mwp-theme-active ::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--mwp-primary) 70%, transparent);
+  background-clip: content-box;
+}
+
+/* Accessibility: honour reduced-motion, keep everything readable */
+@media (prefers-reduced-motion: reduce) {
+  body.wp-admin.mwp-theme-active *,
+  body.wp-admin.mwp-theme-active *::before,
+  body.wp-admin.mwp-theme-active *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  body.wp-admin.mwp-theme-active #wpadminbar:after {
+    animation: none !important;
+  }
+  body.wp-admin.mwp-theme-active .postbox:hover,
+  body.wp-admin.mwp-theme-active .card:hover {
+    transform: none !important;
+  }
+}
+
 /* Modern Toast Alert */
 .mwp-toast-alert {
   position: fixed;
@@ -12152,6 +12629,35 @@ body.mwp-theme-light .mwp-select {
  * GoPixel WP Admin Studio Client Scripts
  */
 jQuery(document).ready(function($) {
+  // Tag third-party widgets that render their own light card, so the dark
+  // theme's text colours do not leak into them (see [data-mwp-light-island]).
+  function mwpTagLightIslands() {
+    var body = document.body;
+    if (!body || !body.classList.contains('mwp-theme-dark')) return;
+    var candidates = document.querySelectorAll('#wpbody-content .postbox .inside div, #wpbody-content .postbox .inside section, #wpbody-content .card div, #wpbody-content .notice');
+    var tagged = 0;
+    for (var i = 0; i < candidates.length && tagged < 20; i++) {
+      var el = candidates[i];
+      if (el.hasAttribute('data-mwp-light-island')) continue;
+      var rect = el.getBoundingClientRect();
+      if (rect.width < 160 || rect.height < 40) continue;
+      var bg = window.getComputedStyle(el).backgroundColor || '';
+      if (bg.indexOf('rgb') !== 0) continue;
+      var parts = bg.substring(bg.indexOf('(') + 1, bg.indexOf(')')).split(',');
+      if (parts.length < 3) continue;
+      var alpha = parts.length > 3 ? parseFloat(parts[3]) : 1;
+      if (alpha < 0.5) continue;
+      var luminance = 0.299 * parseInt(parts[0], 10) + 0.587 * parseInt(parts[1], 10) + 0.114 * parseInt(parts[2], 10);
+      if (luminance > 200) {
+        el.setAttribute('data-mwp-light-island', '1');
+        tagged++;
+      }
+    }
+  }
+  mwpTagLightIslands();
+  setTimeout(mwpTagLightIslands, 800);
+  $(window).on('load', mwpTagLightIslands);
+
   // Client-side safeguard for Howdy greeting removal
   var $myAccount = $('#wp-admin-bar-my-account > .ab-item, #wp-admin-bar-my-account a.ab-item');
   if ($myAccount.length) {
@@ -13201,6 +13707,8 @@ License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 A unified, ultra-modern glassmorphism WordPress admin suite with integrated CPT & Custom Fields, Security Hardening, Snippets Manager, and Optimizer.
 
+<strong>🚀 Try it out on your free dummy site:</strong> <a href="https://tastewp.com/r/0Ju0wOa5">Click here =&gt; https://tastewp.com</a>
+
 == Description ==
 
 GoPixel WP Admin Studio & Toolkit completely redesigns the WordPress administrative panel with glassmorphism effects, customizable sidebar widths (up to 300px), vibrant color themes, and modular tools:
@@ -13222,6 +13730,8 @@ GoPixel WP Admin Studio & Toolkit completely redesigns the WordPress administrat
 2. Click "Activate".
 3. Head to the "Admin Studio" menu in your WordPress dashboard to customize themes, register CPTs, and toggle features.
 
+No WordPress site handy? <strong>Try it out on your free dummy site:</strong> <a href="https://tastewp.com/r/0Ju0wOa5">Click here =&gt; https://tastewp.com</a>
+
 == Frequently Asked Questions ==
 
 = Does this work with WordPress 6.7+? =
@@ -13241,6 +13751,24 @@ Navigate to Admin Studio -> Caching & Redis, toggle Redis or Memcached, and clic
 4. Caching and performance acceleration controls.
 
 == Changelog ==
+
+= 1.4.1 =
+* Added: a "Try it out on your free dummy site" link to TasteWP in the project README, plugin readme, plugin header and builder, so the plugin can be tested without installing WordPress first.
+
+= 1.4.0 =
+* New: the wp-admin theme now moves like the Studio builder instead of sitting flat. Cards fade up as they load, lift with a glow on hover, buttons shift their gradient and press in, list-table rows highlight with an animated accent rail, the sidebar menus ease instead of snapping, and the admin bar carries a slowly travelling accent line.
+* New: a soft two-tone aurora sits behind the admin content, matching the builder canvas, and scrollbars are slim and themed.
+* Improved: links in dark mode were plain WordPress blue and hard to read on the dark canvas; they now use a light tint of your accent colour and brighten on hover.
+* Fixed: widgets from other plugins that draw their own light card (for example Elementor's overview card) had light-grey text forced over a white background, which made their content nearly invisible. Those cards keep their own dark text now.
+* Accessibility: all of the new motion is disabled automatically when the visitor's system asks for reduced motion.
+
+= 1.3.9 =
+* Fixed: the "Notice Banner" options page saved its fields but nothing ever displayed them. The saved banner message, CTA label/URL and background colour now render as an announcement bar at the top of the front end, and no bar appears until a message is saved.
+* Fixed: the "Global Website & Brand Settings" options page saved its fields but nothing used them. The saved accent colour now drives the Studio admin accent, and the brand name / footer note now appear in the wp-admin footer. Tagline and support email stay available to your theme through [mwp_option].
+* Fixed: field types that fell back to a plain text input. WYSIWYG (TinyMCE), image (media library picker with preview), date, toggle, checkbox, select and repeater fields now render properly on both meta boxes and options pages. A repeater supports nested subfields and add/remove rows, and every type is sanitized on save (repeater rows keep their structure, images store a URL, dates are validated, toggles store 1/0, selects are limited to their options).
+* Hardening: a fresh activation now starts with a safe, opt-in configuration instead of the builder demo. Demo post types, taxonomies, redirects and code snippets are no longer created, the demo case-study field group is gone, and robots.txt / ads.txt / custom code / custom CSS fields start empty.
+* Hardening: brute-force lockout, the password policy, XML-RPC blocking, author slug and email obfuscation, the REST API lockdown, comment/feed/embed/author-archive tweaks, page caching, the Redis object cache and the object-cache drop-in, and SVG uploads are off until you enable them. The login screen no longer points at demo external images. Importing or exporting a configuration still applies exactly what is in that configuration, so a saved setup is never stripped.
+* Hardening: no login, 404 or cosmetic behaviour is altered on activation any more. Custom-login 404 handling, the 404-to-home redirect, the dashboard-widget hiding, the generator meta / WordPress version / wlwmanifest / RSD / shortlink / front-end dashicons / emoji / new-admin-email-verification / plugin-and-theme-file-editor tweaks now all start off, and the custom login HTML block starts empty, so a fresh install behaves like stock WordPress until you turn features on. The builder app itself still opens with its full demo showcase; that demo is editor-only and is never written into the generated plugin.
 
 = 1.3.8 =
 * New: Admin Menu Visibility now lists the GoPixel Studio menu and its submenus, so you can hide the plugin from other roles.

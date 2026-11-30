@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PluginConfig } from './types';
 import { INITIAL_CONFIG, GLASS_PRESETS } from './data/initialConfig';
+import { DEMO_CONFIG } from './data/demoConfig';
 import { WpAdminLayout } from './components/WpAdminLayout';
 
 const STORAGE_KEY = 'mwp_admin_studio_config_v2_9_2';
@@ -22,6 +23,15 @@ const mergeDeep = <T,>(base: T, override: unknown): T => {
   return merged as T;
 };
 
+const looksLikeShippedSafeDefaults = (cfg: any): boolean =>
+  !!cfg &&
+  Array.isArray(cfg.postTypes) && cfg.postTypes.length === 0 &&
+  Array.isArray(cfg.taxonomies) && cfg.taxonomies.length === 0 &&
+  Array.isArray(cfg.snippets) && cfg.snippets.length === 0 &&
+  Array.isArray(cfg.redirects) && cfg.redirects.length === 0 &&
+  !cfg.customAdminCss &&
+  !cfg.customHeadCode;
+
 export default function App() {
   const [config, setConfig] = useState<PluginConfig>(() => {
     try {
@@ -31,6 +41,11 @@ export default function App() {
         localStorage.getItem('mwp_admin_studio_config_v2_8');
       if (saved) {
         const parsed = JSON.parse(saved);
+        // An old draft that only holds the previously shipped empty defaults is
+        // not a real custom setup - show the showcase instead of a blank studio.
+        if (looksLikeShippedSafeDefaults(parsed)) {
+          return DEMO_CONFIG;
+        }
         const rawBarItems = Array.isArray(parsed.customBarItems) ? parsed.customBarItems : [];
         const cleanedBarItems = rawBarItems.filter(
           (item: any) =>
@@ -52,7 +67,9 @@ export default function App() {
     } catch {
       // Fallback
     }
-    return INITIAL_CONFIG;
+    // Fresh/unsaved state opens with the demo showcase; the shipped
+    // INITIAL_CONFIG stays empty and safe for the generated plugin.
+    return DEMO_CONFIG;
   });
 
   const isLight = config.theme.mode === 'light';

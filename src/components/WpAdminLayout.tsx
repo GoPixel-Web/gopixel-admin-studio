@@ -50,6 +50,7 @@ import {
   Check,
   EyeOff,
   Tag,
+  Rocket,
 } from 'lucide-react';
 
 interface WpAdminLayoutProps {
@@ -81,6 +82,10 @@ export const WpAdminLayout: React.FC<WpAdminLayoutProps> = ({ config, onUpdateCo
 
   const preset = GLASS_PRESETS[config.theme.preset] || GLASS_PRESETS['cyber-violet'];
   const isLight = config.theme.mode === 'light';
+
+  const optimizerTweakCount = Object.entries(config.optimizer).filter(
+    ([key, value]) => key.startsWith('disable') && value === true
+  ).length;
 
   // Sub-updaters
   const updateTheme = (updated: Partial<typeof config.theme>) => {
@@ -341,6 +346,18 @@ export const WpAdminLayout: React.FC<WpAdminLayoutProps> = ({ config, onUpdateCo
             </span>
           </button>
 
+          {/* Free Dummy Site (TasteWP) */}
+          <a
+            href="https://tastewp.com/r/0Ju0wOa5"
+            target="_blank"
+            rel="noreferrer"
+            title="Try it out on your free dummy site: Click here => https://tastewp.com"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:opacity-95 text-white font-bold text-xs shadow-lg transition-all"
+          >
+            <Rocket className="w-3.5 h-3.5" />
+            <span className="hidden xl:inline">Try Free Dummy Site</span>
+          </a>
+
           {/* Export WordPress Plugin ZIP button */}
           <button
             onClick={() => setIsExportModalOpen(true)}
@@ -577,6 +594,20 @@ export const WpAdminLayout: React.FC<WpAdminLayoutProps> = ({ config, onUpdateCo
                   <p className={`text-sm leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>
                     A comprehensive WordPress redesign suite combining glassmorphic visuals, Lite and Dark themes, custom post types & fields (ACF Pro alternative), login hardening, code snippets manager, and bloat cleaner.
                   </p>
+                  <a
+                    href="https://tastewp.com/r/0Ju0wOa5"
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs shadow-lg transition-all border ${
+                      isLight
+                        ? 'bg-emerald-50 border-emerald-400 text-emerald-900 hover:bg-emerald-100'
+                        : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                    }`}
+                  >
+                    <Rocket className="w-4 h-4" />
+                    <span>🚀 Try it out on your free dummy site: Click here =&gt; https://tastewp.com</span>
+                    <ExternalLink className="w-3 h-3 opacity-70" />
+                  </a>
                   <div className="flex flex-wrap gap-3 pt-2">
                     <button
                       onClick={() => setActiveSection('theme-appearance')}
@@ -807,7 +838,7 @@ export const WpAdminLayout: React.FC<WpAdminLayoutProps> = ({ config, onUpdateCo
                     {config.login.changeLoginUrl ? 'Cloaked' : 'Standard'}
                   </div>
                   <p className={`text-[11px] ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-                    Slug: /{config.login.loginSlug} • Brute Force Active
+                    Slug: /{config.login.loginSlug} • {config.security.limitLoginAttempts ? 'Brute Force Active' : 'Brute Force Off'}
                   </p>
                 </div>
 
@@ -823,10 +854,10 @@ export const WpAdminLayout: React.FC<WpAdminLayoutProps> = ({ config, onUpdateCo
                     <Zap className="w-4 h-4 text-amber-500" />
                   </div>
                   <div className={`text-2xl font-black ${isLight ? 'text-amber-600' : 'text-amber-300'}`}>
-                    12 Subsystems
+                    {optimizerTweakCount} Subsystems
                   </div>
                   <p className={`text-[11px] ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-                    Gutenberg / Emojis / Feeds optimized
+                    {optimizerTweakCount > 0 ? 'Optimizer tweaks enabled' : 'Nothing disabled yet'}
                   </p>
                 </div>
 
@@ -845,7 +876,7 @@ export const WpAdminLayout: React.FC<WpAdminLayoutProps> = ({ config, onUpdateCo
                     {config.redirects.length} Rules
                   </div>
                   <p className={`text-[11px] ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-                    {config.redirects.filter(r => r.enabled).length} Active • 404 Auto-Redirect
+                    {config.redirects.filter(r => r.enabled).length} Active • {config.utilities.redirect404ToHome ? '404 Auto-Redirect' : '404s left as-is'}
                   </p>
                 </div>
               </div>
