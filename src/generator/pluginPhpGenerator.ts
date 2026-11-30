@@ -4671,7 +4671,10 @@ class Modern_WP_Admin_Theme {
         $theme = $config['theme'] ?? [];
         $mode = ($theme['mode'] ?? '${escPhp(config.theme.mode)}') === 'light' ? 'light' : 'dark';
 
-        if (self::is_enabled() || $is_studio) {
+        // Only skin the whole WordPress admin when the user enabled the theme.
+        // Studio screens keep their own scoped dashboard styling without
+        // forcing the glass theme onto the rest of wp-admin.
+        if (self::is_enabled()) {
             $classes .= ' mwp-theme-active mwp-theme-' . $mode;
         }
         if (self::is_enabled() && ($theme['hideAdminNoticesInDrawer'] ?? true)) {
@@ -13751,6 +13754,9 @@ Navigate to Admin Studio -> Caching & Redis, toggle Redis or Memcached, and clic
 4. Caching and performance acceleration controls.
 
 == Changelog ==
+
+= 1.4.2 =
+* Fixed: opening an Admin Studio screen while the Admin Glassmorphism Theme was disabled still applied the glass skin to the entire WordPress admin. The theme body class is now only added when the theme is enabled, so Studio screens keep their own dashboard styling without restyling the rest of wp-admin.
 
 = 1.4.1 =
 * Added: a "Try it out on your free dummy site" link to TasteWP in the project README, plugin readme, plugin header and builder, so the plugin can be tested without installing WordPress first.
