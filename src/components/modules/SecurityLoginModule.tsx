@@ -664,7 +664,7 @@ export const SecurityLoginModule: React.FC<SecurityLoginModuleProps> = ({
                     />
                     <span>
                       <strong className="block text-white">Trust Cloudflare header</strong>
-                      Use the CF-IPCountry header when the site runs behind Cloudflare (most accurate + fastest).
+                      Use the CF-IPCountry header when the site runs behind Cloudflare (most accurate + fastest). Only honoured when the request itself arrives from a Cloudflare address.
                     </span>
                   </label>
 
@@ -677,7 +677,7 @@ export const SecurityLoginModule: React.FC<SecurityLoginModuleProps> = ({
                     />
                     <span>
                       <strong className="block text-white">Fallback IP lookup</strong>
-                      Look up the visitor country via ip-api.com when no Cloudflare header is present (cached 12 h).
+                      Look up the visitor country with an HTTPS geolocation service when no Cloudflare header is present (cached 12 h).
                     </span>
                   </label>
                 </div>
@@ -771,7 +771,7 @@ export const SecurityLoginModule: React.FC<SecurityLoginModuleProps> = ({
                   <strong className="text-slate-200">How it works:</strong>{' '}
                   {firewall.mode === 'block' ? 'Visitors from the selected countries get a 403 block page' : 'Only visitors from the selected countries can browse the site - everyone else gets a 403'}
                   {firewall.useCloudflareHeader ? ', resolved from the CF-IPCountry header' : ''}
-                  {firewall.lookupApi ? (firewall.useCloudflareHeader ? ' with an ip-api.com fallback' : ' resolved via ip-api.com') : ''}
+                  {firewall.lookupApi ? (firewall.useCloudflareHeader ? ' with an HTTPS fallback lookup' : ' resolved through an HTTPS lookup') : ''}
                   . Logged-in users, WP-Cron and WP-CLI are always exempt, and unknown locations fail open (never locked out).
                 </div>
               </>

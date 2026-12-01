@@ -96,11 +96,11 @@ bun run build:zip
 3. Commit, then tag and push:
 
    ```bash
-   git tag v1.3.9
+   git tag v1.4.5
    git push origin main --tags
    ```
 
-The [release workflow](.github/workflows/release.yml) then installs dependencies with Bun, builds the ZIP, **fails if the tag does not match the plugin version**, and publishes a GitHub release with the ZIP attached and generated notes. Every tag produces one downloadable plugin build.
+The [release workflow](.github/workflows/release.yml) then installs dependencies with a pinned Bun version, typechecks the builder, builds the bundle and the ZIP, lints every generated PHP file with `php -l`, and runs `bun run verify:release`, which checks every version site (`src/version.ts`, `package.json`, the ZIP name, the plugin header and `readme.txt`) plus the packaged readme and licence. **The job fails if the tag does not match the plugin version or is not reachable from `main`.** Only then does a second job with write access publish the GitHub release, attaching the single ZIP and a `SHA256SUMS` file alongside the generated notes.
 
 ## Versioning
 
@@ -126,6 +126,15 @@ New installs are opt-in. Since 1.3.5, demo post types, taxonomies, field groups,
 - **Login lockout rework.** Attempt counting moved from `wp_login_failed` to the `authenticate` filter at priority 30, keyed per IP + username, so a correct password is still refused while a lockout is active. Lockouts now return a `WP_Error` instead of rendering a `wp_die()` page, and the failure counter and lock are cleared on a successful login.
 - **Maintenance mode and the page cache.** Cache reads and cache writes are skipped while maintenance mode is active, maintenance responses send `no-cache`/`no-store` headers with a `Retry-After`, and saving or deactivating maintenance purges the page cache so a stale copy can never be served to visitors.
 
+## Security hardening (1.4.4)
+
+- **Cache files are no longer guessable.** Object cache disk filenames and group tags are an HMAC of the key using the site salts (`AUTH_KEY`, `*_SALT`), not a plain MD5, and both cache folders receive `.htaccess`, `web.config` and `index.php` guards. Uninstall removes the whole `mwp-cache/` tree, including the nested object cache folder that used to be left behind.
+- **Caching config file.** The PHP config that can hold Redis credentials is written `0640`, a `MWP_REDIS_PASSWORD` constant in `wp-config.php` is never copied into it (the drop-in and purge path read the constant first), and the legacy JSON copy in `uploads/` is deleted once the PHP config exists.
+- **SVG uploads are rebuilt, not filtered.** A blocking regex was replaced with a DOM parse plus element and attribute allowlists; doctypes, entities, `javascript:`/`data:` values and non-local `url()` references are dropped, and unparseable or non-`<svg>` files are rejected.
+- **Geo firewall.** `CF-IPCountry` is trusted only when `REMOTE_ADDR` is inside Cloudflare's published ranges (extendable with the `mwp_cloudflare_ip_ranges` filter), so a spoofed header can no longer pick the visitor's country. The plain-HTTP `ip-api.com` fallback is gone; only the HTTPS lookup remains.
+- **Browser caching.** Static browser caching now defaults to 1 day instead of 30, is capped at the page cache lifetime while the page cache is on, and cacheable responses send `Vary: Accept-Encoding, Cookie`.
+- **Exports carry no secrets.** The captcha secret key, Redis password and Cloudflare API token are stripped from generated plugin files and the export dialog on the builder side.
+
 ## Requirements
 
 | | |
@@ -136,4 +145,4 @@ New installs are opt-in. Since 1.3.5, demo post types, taxonomies, field groups,
 
 ## License
 
-Released under the [GNU General Public License v2.0 or later](https://www.gnu.org/licenses/gpl-2.0.html), matching the plugin header.
+Released under the [GNU General Public License v2.0 or later](https://www.gnu.org/licenses/gpl-2.0.html), matching the plugin header. The full licence text is in [LICENSE](LICENSE) and is bundled in every plugin ZIP.

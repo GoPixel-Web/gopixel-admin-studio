@@ -2,6 +2,7 @@ import { PluginConfig } from '../types';
 import { GLASS_PRESETS } from '../data/initialConfig';
 import { COUNTRY_CODES } from '../data/countries';
 import { PLUGIN_VERSION } from '../version';
+import { LICENSE_TEXT } from './licenseText';
 
 export interface GeneratedPluginFiles {
   'gopixel-wp-admin-studio.php': string;
@@ -18,6 +19,7 @@ export interface GeneratedPluginFiles {
   'assets/js/admin-glass.js': string;
   'readme.txt': string;
   'uninstall.php': string;
+  'LICENSE': string;
 }
 
 function escPhp(str: string | undefined | null): string {
@@ -31,7 +33,17 @@ function sanitizeMethodName(id: string): string {
   return /^[0-9]/.test(sanitized) ? '_' + sanitized : sanitized;
 }
 
-export function generatePluginFiles(config: PluginConfig): GeneratedPluginFiles {
+export function stripExportSecrets(rawConfig: PluginConfig): PluginConfig {
+  const config: PluginConfig = JSON.parse(JSON.stringify(rawConfig));
+  // Credentials stay on this machine: the exported plugin reads them from
+  // wp-config.php constants instead of shipping them in a downloadable file.
+  config.caching.redisPassword = '';
+  config.caching.cloudflareApiToken = '';
+  return config;
+}
+
+export function generatePluginFiles(rawConfig: PluginConfig): GeneratedPluginFiles {
+  const config = stripExportSecrets(rawConfig);
   const preset = GLASS_PRESETS[config.theme.preset] || GLASS_PRESETS['cyber-violet'];
 
   // PHP source for the ISO 3166-1 country picker used by the runtime Country Firewall page.
@@ -43,7 +55,7 @@ export function generatePluginFiles(config: PluginConfig): GeneratedPluginFiles 
   const mainPhp = `<?php
 /**
  * Plugin Name:       GoPixel WP Admin Studio & Toolkit
- * Plugin URI:        https://github.com/Lively-Souls-Foundation/gopixel-wp-admin-studio
+ * Plugin URI:        https://github.com/GoPixel-Web/gopixel-admin-studio
  * Description:       Supercharge WordPress with an ultra-modern glassmorphism admin panel, Custom Content Types (CPT & custom fields alternative to ACF Pro), security hardening, code snippets manager, login customizer, bloat remover, and maintenance suite. Try it out on your free dummy site: https://tastewp.com/r/0Ju0wOa5
  * Version:           ${PLUGIN_VERSION}
  * Requires at least: 6.0
@@ -840,7 +852,7 @@ final class Modern_WP_Admin_Studio {
             $config['caching']['enableGzip'] = !empty($_POST['caching_enable_gzip']);
             $config['caching']['enableBrotli'] = !empty($_POST['caching_enable_brotli']);
             $config['caching']['enableBrowserCache'] = !empty($_POST['caching_enable_browser_cache']);
-            $config['caching']['browserCacheExpiresDays'] = max(1, min(365, absint($_POST['caching_browser_expires_days'] ?? 30)));
+            $config['caching']['browserCacheExpiresDays'] = max(1, min(365, absint($_POST['caching_browser_expires_days'] ?? 1)));
             $config['caching']['enableObjectCache'] = !empty($_POST['caching_enable_object_cache']);
             $config['caching']['objectCacheEngine'] = sanitize_text_field($_POST['caching_object_cache_engine'] ?? 'redis');
             $config['caching']['objectCacheTtl'] = absint($_POST['caching_object_cache_ttl'] ?? 86400);
@@ -1339,7 +1351,7 @@ final class Modern_WP_Admin_Studio {
                             <span style="font-size: 10px; font-weight: 800; background: rgba(236, 72, 153, 0.25); color: #fbcfe8; padding: 2px 7px; border-radius: 6px;">NEW</span>
                         </div>
                         <p class="mwp-card-desc" style="font-size: 12px; margin-bottom: 16px;">
-                            <?php esc_html_e('Custom logo, glass background styling, HTML notices, and custom URL cloaking (e.g. /admin-portal).', 'gopixel-wp-admin-studio'); ?>
+                            <?php esc_html_e('Custom logo, glass background styling, HTML notices, and a custom login URL (e.g. /admin-portal).', 'gopixel-wp-admin-studio'); ?>
                         </p>
                     </div>
                     <a href="<?php echo esc_url(admin_url('admin.php?page=gopixel-wp-admin-studio-login')); ?>" class="mwp-btn-secondary" style="justify-content: center;">
@@ -2400,7 +2412,7 @@ final class Modern_WP_Admin_Studio {
             'mode' => 'block',
             'countries' => [],
             'message' => 'Access from your region is not permitted.',
-            'useCloudflareHeader' => true,
+            'useCloudflareHeader' => false,
             'lookupApi' => true,
         ], (array) ($config['firewall'] ?? []));
         $fw_enabled = !empty($fw['enabled']);
@@ -2500,11 +2512,11 @@ final class Modern_WP_Admin_Studio {
                             <td>
                                 <label style="display: block; margin-bottom: 6px;">
                                     <input type="checkbox" name="fw_cf_header" value="1" <?php checked(!empty($fw['useCloudflareHeader'])); ?> />
-                                    <?php esc_html_e('Trust the Cloudflare CF-IPCountry header when the site is behind Cloudflare (fastest, no external request)', 'gopixel-wp-admin-studio'); ?>
+                                    <?php esc_html_e('Trust the Cloudflare CF-IPCountry header when the site is behind Cloudflare (fastest, no external request; only honoured when the request comes from a Cloudflare address)', 'gopixel-wp-admin-studio'); ?>
                                 </label>
                                 <label style="display: block;">
                                     <input type="checkbox" name="fw_lookup_api" value="1" <?php checked(!empty($fw['lookupApi'])); ?> />
-                                    <?php esc_html_e('Fall back to a public IP geolocation lookup when no Cloudflare header is present (cached 12 hours; unknown locations fail open)', 'gopixel-wp-admin-studio'); ?>
+                                    <?php esc_html_e('Fall back to an HTTPS IP geolocation lookup when no Cloudflare header is present (cached 12 hours; unknown locations fail open)', 'gopixel-wp-admin-studio'); ?>
                                 </label>
                             </td>
                         </tr>
@@ -2916,7 +2928,7 @@ final class Modern_WP_Admin_Studio {
                         <div class="mwp-flex-between">
                             <div>
                                 <div style="font-weight: 700; font-size: 14px;"><?php esc_html_e('Redirect Direct /wp-login.php Requests to 404', 'gopixel-wp-admin-studio'); ?></div>
-                                <div style="font-size: 12px; opacity: 0.7;"><?php esc_html_e('Completely cloaks wp-login.php from bots and automated scanners.', 'gopixel-wp-admin-studio'); ?></div>
+                                <div style="font-size: 12px; opacity: 0.7;"><?php esc_html_e('Sends direct wp-login.php visits to a 404 page. Login POSTs are still accepted so other plugins keep working, so this stops scanners, not a targeted attacker.', 'gopixel-wp-admin-studio'); ?></div>
                             </div>
                             <label class="mwp-switch">
                                 <input type="checkbox" name="login_redirect_404" value="1" <?php checked($redirect_404); ?> />
@@ -3282,10 +3294,10 @@ final class Modern_WP_Admin_Studio {
                     <tr>
                         <th scope="row"><?php esc_html_e('Custom Login Slug', 'gopixel-wp-admin-studio'); ?></th>
                         <td>
-                            <label><input type="checkbox" name="login_change_url" value="1" <?php checked(!empty($login['changeLoginUrl'])); ?> /> <?php esc_html_e('Enable custom login slug (Cloak wp-login.php)', 'gopixel-wp-admin-studio'); ?></label><br /><br />
+                            <label><input type="checkbox" name="login_change_url" value="1" <?php checked(!empty($login['changeLoginUrl'])); ?> /> <?php esc_html_e('Enable custom login slug (hide the default login path)', 'gopixel-wp-admin-studio'); ?></label><br /><br />
                             <code><?php echo esc_url(home_url('/')); ?></code>
                             <input type="text" name="login_slug" value="<?php echo esc_attr($login['loginSlug'] ?? 'admin-portal'); ?>" class="regular-text" style="width:200px;" />
-                            <p class="description"><?php esc_html_e('Change the default WordPress login URL to prevent automated bots from hitting wp-login.php.', 'gopixel-wp-admin-studio'); ?></p>
+                            <p class="description"><?php esc_html_e('Move the login form to a custom URL so bots that only know wp-login.php stay away. This is not access control: direct login POSTs still work.', 'gopixel-wp-admin-studio'); ?></p>
                         </td>
                     </tr>
                     <tr>
@@ -3778,8 +3790,8 @@ final class Modern_WP_Admin_Studio {
                                     <strong><?php esc_html_e('Send browser Cache-Control & Expires headers', 'gopixel-wp-admin-studio'); ?></strong>
                                 </label>
                                 <div style="display: flex; align-items: center; gap: 8px; margin-top: 6px;">
-                                    <input type="number" name="caching_browser_expires_days" min="1" max="365" value="<?php echo esc_attr($caching['browserCacheExpiresDays'] ?? 30); ?>" style="width: 80px;" />
-                                    <span class="description"><?php esc_html_e('Days for client browser Cache-Control max-age header.', 'gopixel-wp-admin-studio'); ?></span>
+                                    <input type="number" name="caching_browser_expires_days" min="1" max="365" value="<?php echo esc_attr($caching['browserCacheExpiresDays'] ?? 1); ?>" style="width: 80px;" />
+                                    <span class="description"><?php esc_html_e('Days for client browser Cache-Control max-age header. Capped at the page cache lifetime while the page cache is on, because browser copies cannot be purged.', 'gopixel-wp-admin-studio'); ?></span>
                                 </div>
                             </td>
                         </tr>
@@ -8351,7 +8363,9 @@ class Modern_WP_Security {
         }
 
         $code = '';
-        if (!empty($fw['useCloudflareHeader'])) {
+        // Request headers are client controlled, so CF-IPCountry is only used
+        // when the TCP peer is genuinely a Cloudflare edge address.
+        if (!empty($fw['useCloudflareHeader']) && self::is_cloudflare_request()) {
             $code = strtoupper(trim((string) ($_SERVER['HTTP_CF_IPCOUNTRY'] ?? '')));
             if (strlen($code) !== 2 || !ctype_alpha($code) || $code === 'XX') {
                 $code = '';
@@ -8388,6 +8402,56 @@ class Modern_WP_Security {
         return $ip;
     }
 
+    public static function is_cloudflare_request() {
+        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
+            return false;
+        }
+        // Cloudflare edge ranges (https://www.cloudflare.com/ips/). Refresh
+        // through the mwp_cloudflare_ip_ranges filter without editing the plugin.
+        $ranges = (array) apply_filters('mwp_cloudflare_ip_ranges', [
+            '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22',
+            '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20',
+            '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
+            '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+            '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32',
+            '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+        ]);
+        foreach ($ranges as $range) {
+            if (self::ip_in_range($ip, (string) $range)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function ip_in_range($ip, $range) {
+        if (strpos($range, '/') === false) {
+            return $ip === $range;
+        }
+        list($subnet, $bits) = explode('/', $range, 2);
+        $ip_bin = @inet_pton($ip);
+        $subnet_bin = @inet_pton($subnet);
+        if ($ip_bin === false || $subnet_bin === false || strlen($ip_bin) !== strlen($subnet_bin)) {
+            return false;
+        }
+        $bits = (int) $bits;
+        $max_bits = strlen($ip_bin) * 8;
+        if ($bits < 0 || $bits > $max_bits) {
+            return false;
+        }
+        $whole_bytes = intdiv($bits, 8);
+        if (strncmp($ip_bin, $subnet_bin, $whole_bytes) !== 0) {
+            return false;
+        }
+        $remaining = $bits % 8;
+        if ($remaining === 0) {
+            return true;
+        }
+        $mask = chr((0xFF << (8 - $remaining)) & 0xFF);
+        return (substr($ip_bin, $whole_bytes, 1) & $mask) === (substr($subnet_bin, $whole_bytes, 1) & $mask);
+    }
+
     public static function lookup_country_code($ip) {
         if ($ip === '') {
             return '';
@@ -8407,8 +8471,7 @@ class Modern_WP_Security {
     }
 
     private static function lookup_country_code_remote($ip) {
-        // HTTPS provider first so visitor IPs are not sent over plain HTTP;
-        // the ip-api.com HTTP endpoint remains only as a last-resort fallback.
+        // Single HTTPS provider: visitor IPs are never sent over plain HTTP.
         $response = wp_remote_get('https://ipwho.is/' . rawurlencode($ip), ['timeout' => 5]);
         if (!is_wp_error($response)) {
             $body = json_decode((string) wp_remote_retrieve_body($response), true);
@@ -8420,17 +8483,8 @@ class Modern_WP_Security {
             }
         }
 
-        $response = wp_remote_get('http://ip-api.com/json/' . rawurlencode($ip) . '?fields=status,countryCode', ['timeout' => 5]);
-        if (!is_wp_error($response)) {
-            $body = json_decode((string) wp_remote_retrieve_body($response), true);
-            if (is_array($body) && ($body['status'] ?? '') === 'success' && !empty($body['countryCode'])) {
-                $code = strtoupper((string) $body['countryCode']);
-                if (strlen($code) === 2 && ctype_alpha($code)) {
-                    return $code;
-                }
-            }
-        }
-
+        // Deliberately a single HTTPS provider: an unencrypted lookup would leak
+        // visitor IPs to anyone on the path, and failing open is the safer choice.
         return '';
     }
 
@@ -9161,6 +9215,9 @@ class Modern_WP_Caching {
             if (!file_exists(self::$cache_dir . 'index.php')) {
                 @file_put_contents(self::$cache_dir . 'index.php', '<?php // Silence is golden');
             }
+            if (!file_exists(self::$cache_dir . 'web.config')) {
+                @file_put_contents(self::$cache_dir . 'web.config', '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<configuration><system.webServer><authorization><deny users="*" /></authorization></system.webServer></configuration>' . "\n");
+            }
             if (!file_exists(self::$cache_dir . '.htaccess')) {
                 $htaccess = "# Deny direct web access to cached pages. Served by PHP only.\\n"
                     . "<IfModule mod_authz_core.c>\\n"
@@ -9358,17 +9415,21 @@ class Modern_WP_Caching {
             }
         }
 
+        // Cached responses are keyed per visitor identity and per encoding, so
+        // every shared cache must vary on both.
+        header('Vary: Accept-Encoding, Cookie');
+
         // Browser Caching & Expiration Headers
         if (!empty($caching['enableBrowserCache'])) {
-            $days = max(1, intval($caching['browserCacheExpiresDays'] ?? 30));
+            $days = max(1, intval($caching['browserCacheExpiresDays'] ?? 1));
             $seconds = $days * 86400;
+            // A copy stored by a browser can never be purged from the server, so
+            // it must not outlive the page cache entry it was generated from.
+            if (!empty($caching['enablePageCache'])) {
+                $seconds = min($seconds, max(3600, intval($caching['cacheTtlHours'] ?? 24) * 3600));
+            }
             header('Cache-Control: public, max-age=' . $seconds . ', stale-while-revalidate=600');
             header('Expires: ' . gmdate('D, d M Y H:i:s', time() + $seconds) . ' GMT');
-        }
-
-        // HTTP Compression Negotiation Headers
-        if (!empty($caching['enableBrotli']) || !empty($caching['enableGzip'])) {
-            header('Vary: Accept-Encoding');
         }
     }
 
@@ -9428,8 +9489,11 @@ class Modern_WP_Caching {
                 $port = !empty($caching['redisPort']) ? intval($caching['redisPort']) : 6379;
                 $connected = @$redis->connect($host, $port, 1.5);
                 if ($connected) {
-                    if (!empty($caching['redisPassword'])) {
-                        @$redis->auth($caching['redisPassword']);
+                    $redis_password = defined('MWP_REDIS_PASSWORD')
+                        ? MWP_REDIS_PASSWORD
+                        : (!empty($caching['redisPassword']) ? $caching['redisPassword'] : '');
+                    if ($redis_password !== '') {
+                        @$redis->auth($redis_password);
                     }
                     if (isset($caching['redisDatabase'])) {
                         @$redis->select(intval($caching['redisDatabase']));
@@ -9575,6 +9639,12 @@ class Modern_WP_Caching {
             }
         }
 
+        // A password defined in wp-config.php stays there: it is never copied
+        // into a file inside wp-content.
+        if (defined('MWP_REDIS_PASSWORD')) {
+            unset($subset['redisPassword']);
+        }
+
         $file = self::get_dropin_config_file();
         $contents = "<?php\n"
             . "// Auto-generated by GoPixel WP Admin Studio. Do not edit.\n"
@@ -9589,6 +9659,17 @@ class Modern_WP_Caching {
             }
         }
         @file_put_contents($file, $contents, LOCK_EX);
+        // Owner read/write only: this file can hold Redis credentials.
+        @chmod($file, 0640);
+
+        // Remove the legacy JSON config that older versions wrote into the
+        // public uploads folder; the PHP file above replaces it.
+        $upload_dir = wp_upload_dir();
+        $legacy_base = !empty($upload_dir['basedir']) ? $upload_dir['basedir'] : WP_CONTENT_DIR . '/uploads';
+        $legacy = trailingslashit($legacy_base) . 'mwp-cache/caching-config.json';
+        if (file_exists($legacy)) {
+            @unlink($legacy);
+        }
     }
 
     public static function install_object_cache_dropin($force = false) {
@@ -10340,7 +10421,7 @@ class Modern_WP_Utilities {
                     var ids = [];
                     $list.find('tr').each(function() {
                         var id = ($(this).attr('id') || '').replace('post-', '');
-                        if (/^\d+$/.test(id)) ids.push(parseInt(id, 10));
+                        if (/^\\d+$/.test(id)) ids.push(parseInt(id, 10));
                     });
                     $.post(ajaxurl, {
                         action: 'mwp_update_menu_order',
@@ -10509,27 +10590,136 @@ class Modern_WP_Utilities {
     }
 
     public static function sanitize_svg_upload($file) {
-        if (isset($file['type']) && $file['type'] === 'image/svg+xml' && !empty($file['tmp_name']) && file_exists($file['tmp_name'])) {
-            $content = file_get_contents($file['tmp_name']);
-            if ($content !== false) {
-                // A regex whitelist is not a reliable SVG sanitizer, so any
-                // markup that can execute code or load remote content is
-                // rejected outright instead of being silently rewritten.
-                $unsafe = preg_match('/<(script|foreignObject|iframe|object|embed|audio|video|animate|set)\\b/i', $content)
-                    || preg_match('/\\bon[a-z]+\\s*=/i', $content)
-                    || preg_match('/(href|xlink:href)\\s*=\\s*["\\']?\\s*(javascript:|data:text\\/html)/i', $content)
-                    || preg_match('/(href|xlink:href)\\s*=\\s*["\\']?\\s*(https?:)?\\/\\//i', $content);
-                if ($unsafe) {
-                    $file['error'] = __('This SVG file contains unsafe markup and was blocked for security reasons.', 'gopixel-wp-admin-studio');
-                    return $file;
+        if (!isset($file['type']) || $file['type'] !== 'image/svg+xml' || empty($file['tmp_name']) || !file_exists($file['tmp_name'])) {
+            return $file;
+        }
+        $content = file_get_contents($file['tmp_name']);
+        if ($content === false) {
+            return $file;
+        }
+
+        // A regex blocklist cannot sanitise SVG reliably (obfuscated handlers,
+        // entities, namespaces), so the file is parsed and rebuilt from an
+        // explicit allowlist. Unparseable files are rejected, never trusted.
+        if (!class_exists('DOMDocument')) {
+            $file['error'] = __('SVG uploads need the PHP XML extension, which is unavailable on this server.', 'gopixel-wp-admin-studio');
+            return $file;
+        }
+        if (stripos($content, '<!DOCTYPE') !== false || stripos($content, '<!ENTITY') !== false) {
+            $file['error'] = __('This SVG file contains a document type definition and was blocked for security reasons.', 'gopixel-wp-admin-studio');
+            return $file;
+        }
+
+        $previous = libxml_use_internal_errors(true);
+        $dom = new DOMDocument();
+        $loaded = $dom->loadXML($content, LIBXML_NONET);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (!$loaded || !$dom->documentElement || strtolower($dom->documentElement->nodeName) !== 'svg') {
+            $file['error'] = __('This file is not a readable SVG image and was blocked.', 'gopixel-wp-admin-studio');
+            return $file;
+        }
+
+        $clean = self::clean_svg_node($dom->documentElement);
+        if ($clean === null) {
+            $file['error'] = __('This SVG file contains unsafe markup and was blocked for security reasons.', 'gopixel-wp-admin-studio');
+            return $file;
+        }
+        $output = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . $dom->saveXML($clean);
+        if ($output === '' || strpos($output, '<svg') === false) {
+            $file['error'] = __('This SVG file contains unsafe markup and was blocked for security reasons.', 'gopixel-wp-admin-studio');
+            return $file;
+        }
+        file_put_contents($file['tmp_name'], $output);
+        return $file;
+    }
+
+    private static function clean_svg_node($node) {
+        static $elements = [
+            'svg', 'g', 'defs', 'symbol', 'use', 'title', 'desc',
+            'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon',
+            'text', 'tspan', 'lineargradient', 'radialgradient', 'stop',
+            'clippath', 'mask', 'pattern', 'marker', 'switch',
+            'fegaussianblur', 'feoffset', 'femerge', 'femergenode', 'feblend', 'fecolormatrix',
+        ];
+        static $attributes = [
+            'id', 'class', 'style', 'fill', 'fill-opacity', 'fill-rule', 'stroke', 'stroke-width',
+            'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-opacity', 'stroke-dasharray',
+            'stroke-dashoffset', 'opacity', 'color', 'display', 'visibility', 'transform', 'viewbox',
+            'width', 'height', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'cx', 'cy', 'r', 'rx', 'ry', 'fx', 'fy',
+            'd', 'points', 'dx', 'dy', 'rotate', 'gradientunits', 'gradienttransform', 'spreadmethod',
+            'offset', 'stop-color', 'stop-opacity', 'clippathunits', 'maskunits', 'patternunits',
+            'patterncontentunits', 'patterntransform', 'preserveaspectratio',
+            'font-family', 'font-size', 'font-weight', 'font-style', 'text-anchor', 'dominant-baseline',
+            'letter-spacing', 'word-spacing', 'markerwidth', 'markerheight', 'markerunits', 'refx', 'refy',
+            'orient', 'stddeviation', 'in', 'in2', 'result', 'mode', 'values', 'type', 'xlink:href', 'href',
+        ];
+
+        if (!in_array(strtolower($node->nodeName), $elements, true)) {
+            return null;
+        }
+        // Keep the SVG namespace on the root so the rebuilt file still loads
+        // as an SVG image instead of a namespace-less XML document.
+        $clean = strtolower($node->nodeName) === 'svg'
+            ? $node->ownerDocument->createElementNS('http://www.w3.org/2000/svg', 'svg')
+            : $node->ownerDocument->createElement($node->nodeName);
+        if ($node->hasAttributes()) {
+            foreach ($node->attributes as $attribute) {
+                $name = strtolower($attribute->nodeName);
+                if (!in_array($name, $attributes, true)) {
+                    continue;
                 }
-                // Strip any leftover inline handlers defensively.
-                $content = preg_replace('/on\\w+="[^"]*"/i', '', $content);
-                $content = preg_replace('/on\\w+=\\'[^\\']*\\'/i', '', $content);
-                file_put_contents($file['tmp_name'], $content);
+                $value = trim((string) $attribute->nodeValue);
+                if (self::svg_value_is_unsafe($name, $value)) {
+                    continue;
+                }
+                if ($name === 'xlink:href') {
+                    $clean->setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', $value);
+                } elseif ($name === 'href') {
+                    $clean->setAttribute('href', $value);
+                } else {
+                    $clean->setAttribute($attribute->nodeName, $value);
+                }
             }
         }
-        return $file;
+        if ($node->hasChildNodes()) {
+            foreach ($node->childNodes as $child) {
+                if ($child->nodeType === XML_TEXT_NODE || $child->nodeType === XML_CDATA_SECTION_NODE) {
+                    $clean->appendChild($node->ownerDocument->createTextNode($child->nodeValue));
+                } elseif ($child->nodeType === XML_ELEMENT_NODE) {
+                    $child_clean = self::clean_svg_node($child);
+                    if ($child_clean !== null) {
+                        $clean->appendChild($child_clean);
+                    }
+                }
+            }
+        }
+        return $clean;
+    }
+
+    private static function svg_value_is_unsafe($name, $value) {
+        $probe = strtolower((string) preg_replace('/\\s+/', '', $value));
+        if ($probe === '') {
+            return false;
+        }
+        if (preg_match('/(javascript|vbscript|livescript|mocha):/', $probe) || strpos($probe, 'expression(') !== false) {
+            return true;
+        }
+        if (strpos($probe, 'data:') !== false) {
+            return true;
+        }
+        if (preg_match('/url\\(([^)]*)\\)/', $probe, $matches)) {
+            $target = trim($matches[1], "'" . '"');
+            if (strpos($target, '#') !== 0) {
+                return true;
+            }
+        }
+        if ($name === 'href' || $name === 'xlink:href') {
+            if (strpos(trim($value), '#') !== 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static function add_duplicate_link($actions, $post) {
@@ -13138,6 +13328,7 @@ class WP_Object_Cache {
     private $prefix = 'mwp_';
     private $default_ttl = 86400;
     private $cache_dir = null;
+    private $salt = '';
     private $blog_id = 1;
     private $blog_prefix = '';
     private $config = [];
@@ -13191,7 +13382,9 @@ class WP_Object_Cache {
                 $host = !empty($this->config['redisHost']) ? $this->config['redisHost'] : (defined('WP_REDIS_HOST') ? WP_REDIS_HOST : '127.0.0.1');
                 $port = !empty($this->config['redisPort']) ? intval($this->config['redisPort']) : (defined('WP_REDIS_PORT') ? intval(WP_REDIS_PORT) : 6379);
                 if (@$r->connect($host, $port, 1.0)) {
-                    $password = !empty($this->config['redisPassword']) ? $this->config['redisPassword'] : (defined('WP_REDIS_PASSWORD') ? WP_REDIS_PASSWORD : '');
+                    $password = defined('MWP_REDIS_PASSWORD')
+                        ? MWP_REDIS_PASSWORD
+                        : (!empty($this->config['redisPassword']) ? $this->config['redisPassword'] : (defined('WP_REDIS_PASSWORD') ? WP_REDIS_PASSWORD : ''));
                     if ($password) {
                         @$r->auth($password);
                     }
@@ -13233,6 +13426,7 @@ class WP_Object_Cache {
         if (!file_exists($this->cache_dir)) {
             @wp_mkdir_p($this->cache_dir);
         }
+        $this->protect_cache_dir();
     }
 
     private function build_key($key, $group = 'default') {
@@ -13248,10 +13442,60 @@ class WP_Object_Cache {
         return $this->prefix . $prefix . $group . ':';
     }
 
+    // Cached values can contain private data, so filenames are keyed with a
+    // per-site secret: a filename cannot be derived from a URL, group or key
+    // and fetched directly from the web server.
+    private function cache_salt() {
+        if ($this->salt === '') {
+            $parts = [];
+            foreach (['AUTH_KEY', 'SECURE_AUTH_KEY', 'LOGGED_IN_KEY', 'NONCE_KEY', 'AUTH_SALT', 'SECURE_AUTH_SALT'] as $constant) {
+                if (defined($constant)) {
+                    $parts[] = (string) constant($constant);
+                }
+            }
+            if (empty($parts)) {
+                $parts[] = defined('ABSPATH') ? ABSPATH : __FILE__;
+            }
+            $this->salt = implode('|', $parts);
+        }
+        return $this->salt;
+    }
+
+    private function disk_tag($value) {
+        return substr(hash_hmac('sha256', (string) $value, $this->cache_salt()), 0, 32);
+    }
+
     // Disk files are prefixed with a per-group tag so flush_group can find them.
     private function disk_file($internal_key, $group) {
-        $group_tag = md5($this->group_prefix($group));
-        return $this->cache_dir . $group_tag . '-' . md5($internal_key) . '.cache';
+        return $this->cache_dir . $this->disk_tag($this->group_prefix($group)) . '-' . $this->disk_tag($internal_key) . '.cache';
+    }
+
+    // Deny direct web access to cache files on Apache and IIS; index.php keeps
+    // directory listings closed everywhere else.
+    private function protect_cache_dir() {
+        if (empty($this->cache_dir) || !is_dir($this->cache_dir)) {
+            return;
+        }
+        if (!file_exists($this->cache_dir . 'index.php')) {
+            @file_put_contents($this->cache_dir . 'index.php', '<?php // Silence is golden');
+        }
+        if (!file_exists($this->cache_dir . '.htaccess')) {
+            $rules = "# Deny direct web access to object cache files.\n"
+                . "<IfModule mod_authz_core.c>\n"
+                . "    Require all denied\n"
+                . "</IfModule>\n"
+                . "<IfModule !mod_authz_core.c>\n"
+                . "    Order deny,allow\n"
+                . "    Deny from all\n"
+                . "</IfModule>\n";
+            @file_put_contents($this->cache_dir . '.htaccess', $rules);
+        }
+        if (!file_exists($this->cache_dir . 'web.config')) {
+            @file_put_contents($this->cache_dir . 'web.config', '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . '<configuration><system.webServer><authorization><deny users="*" /></authorization></system.webServer></configuration>' . "\n");
+        }
+        if (!file_exists($this->cache_dir . 'index.html')) {
+            @file_put_contents($this->cache_dir . 'index.html', '');
+        }
     }
 
     public function get($key, $group = 'default', $force = false, &$found = null) {
@@ -13517,7 +13761,7 @@ class WP_Object_Cache {
                 }
             }
         } elseif ($this->cache_dir) {
-            $files = glob($this->cache_dir . md5($group_prefix) . '-*.cache');
+            $files = glob($this->cache_dir . $this->disk_tag($group_prefix) . '-*.cache');
             if ($files) {
                 foreach ($files as $f) @unlink($f);
             }
@@ -13791,10 +14035,10 @@ GoPixel WP Admin Studio & Toolkit completely redesigns the WordPress administrat
 * SVG & AVIF upload support with sanitization.
 * Admin bar cleaner and custom links.
 * Admin Notices drawer.
-* Security Suite: Change login URL, limit login attempts, 2FA, password policy, XML-RPC protection.
+* Security Suite: Change login URL, limit login attempts, password policy, XML-RPC protection.
 * Optimizer: Disable Gutenberg, REST API non-auth, feeds, embeds, and 15+ smaller components.
 * Caching & Acceleration: Page Caching, LiteSpeed headers & ESI, and Redis/Memcached object-cache drop-in.
-* Code Snippets manager: CSS, SCSS, JS, HTML, PHP.
+* Code Snippets manager: CSS, JS, HTML, PHP.
 * Maintenance Mode & 301/302 Redirect Manager.
 * White Label: an optional, fully opt-in layer that replaces WordPress branding with your own name, logo, footer, login branding and email sender name. Nothing is forced - every area has its own switch and the master switch is off by default.
 
@@ -13812,19 +14056,45 @@ No WordPress site handy? <strong>Try it out on your free dummy site:</strong> <a
 Yes. The plugin supports WordPress 6.0 and newer and was tested up to WordPress 7.1.
 
 = Can I use this on multisite? =
-Yes, GoPixel WP Admin Studio works seamlessly on single and multisite networks.
+Yes, per site. Activate the plugin on each site you want to customize: settings, snippets, fields, caching and the object-cache drop-in are stored per site. There is no network-wide settings screen, and the plugin does not claim network activation (Network: false).
 
 = How do I enable persistent object caching? =
 Navigate to Admin Studio -> Caching & Redis, toggle Redis or Memcached, and click Install Object Cache Drop-in.
+
+= Does changing the login URL stop brute-force attacks? =
+No. The custom login slug hides the default entrance from bots and scanners that only know /wp-login.php, but direct POST requests and \?action= requests to wp-login.php are deliberately let through so other plugins keep working. Treat it as noise reduction, not access control; use the login-attempt limiter and strong passwords for protection.
+
+== License ==
+
+GoPixel WP Admin Studio & Toolkit is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version.
+
+This plugin is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+The full licence text ships with the plugin in LICENSE and is also available at https://www.gnu.org/licenses/gpl-2.0.html.
 
 == Screenshots ==
 
 1. Glassmorphism admin dashboard with live health metrics and quick shortcuts.
 2. Visual Custom Post Types and custom fields builder.
-3. Security suite with login masquerading and brute-force protection.
+3. Security suite with login URL customization and brute-force protection.
 4. Caching and performance acceleration controls.
 
 == Changelog ==
+
+= 1.4.5 =
+* Fixed: uninstall now also deletes the values saved by the custom options pages (mwp_opt_* rows), so deleting the plugin no longer leaves orphaned option rows behind.
+* Fixed: readme claims that did not match the code - 2FA and SCSS snippets were advertised but never implemented, and multisite was described as seamless although the plugin runs per site. Those lines are gone, and the login-URL feature is now documented as obscurity rather than access control.
+* Fixed: the Plugin URI in the plugin header pointed at a different GitHub organisation than the README, and the README's release example still used an old tag.
+* Added: the full GPL-2.0 licence text is bundled as LICENSE, with a licence section in readme.txt.
+* Changed: removed builder dependencies that were never used and updated Vite to a patched release, and the dev server now binds to 127.0.0.1 instead of every interface.
+
+= 1.4.4 =
+* Security: cached object values are stored under HMAC filenames keyed by the site salts instead of plain MD5 of the cache key, and both cache folders now carry .htaccess, web.config and index.php guards, so a cached value can no longer be fetched by guessing a URL. Uninstall removes the whole cache folder, including the object cache subfolder.
+* Security: the caching config file that can hold Redis credentials is written owner-only (0640), a password defined as MWP_REDIS_PASSWORD in wp-config.php is never copied into it, and the legacy JSON copy in uploads is deleted once the PHP config exists.
+* Security: SVG uploads are parsed and rebuilt from an element and attribute allowlist instead of a regex blocklist, and files with a doctype, entities or script markup are rejected.
+* Security: the geo firewall only trusts the CF-IPCountry header when the request really arrives from a Cloudflare address, and the plain-HTTP ip-api.com lookup was removed in favour of the existing HTTPS provider.
+* Fixed: browser cache headers default to 1 day instead of 30, never outlive the page cache lifetime while the page cache is on, and now send Vary: Accept-Encoding, Cookie.
+* Changed: the captcha secret key, Redis password and Cloudflare API token are no longer baked into exported plugin files.
 
 = 1.4.3 =
 * Security: CSS snippets now require the unfiltered_html capability, the same as PHP, JS and HTML snippets, and snippet output strips anything that could close the <style> element it is printed into. This closes a stored XSS path that let a site administrator on multisite inject markup into a super admin's dashboard.
@@ -14121,6 +14391,10 @@ foreach ($mwp_sites as $mwp_site_id) {
         delete_option($mwp_option);
     }
 
+    // Values saved by the custom options pages (mwp_opt_<field_name>).
+    $mwp_like = $wpdb->esc_like('mwp_opt_') . '%';
+    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwp_like));
+
     $mwp_like = $wpdb->esc_like('_transient_mwp_') . '%';
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwp_like));
     $mwp_like = $wpdb->esc_like('_transient_timeout_mwp_') . '%';
@@ -14129,19 +14403,23 @@ foreach ($mwp_sites as $mwp_site_id) {
     $mwp_uploads = wp_upload_dir();
     $mwp_cache_dir = !empty($mwp_uploads['basedir']) ? trailingslashit($mwp_uploads['basedir']) . 'mwp-cache/' : '';
     if ($mwp_cache_dir !== '' && is_dir($mwp_cache_dir)) {
-        $mwp_entries = scandir($mwp_cache_dir);
-        if (is_array($mwp_entries)) {
-            foreach ($mwp_entries as $mwp_entry) {
-                if ($mwp_entry === '.' || $mwp_entry === '..') {
-                    continue;
+        // Recursive: the folder also holds object-cache/ with its own guards.
+        $mwp_delete = function ($path) use (&$mwp_delete) {
+            if (is_dir($path) && !is_link($path)) {
+                $entries = @scandir($path);
+                if (is_array($entries)) {
+                    foreach ($entries as $entry) {
+                        if ($entry !== '.' && $entry !== '..') {
+                            $mwp_delete($path . '/' . $entry);
+                        }
+                    }
                 }
-                $mwp_path = $mwp_cache_dir . $mwp_entry;
-                if (is_file($mwp_path)) {
-                    @unlink($mwp_path);
-                }
+                @rmdir($path);
+                return;
             }
-        }
-        @rmdir($mwp_cache_dir);
+            @unlink($path);
+        };
+        $mwp_delete($mwp_cache_dir);
     }
 
     if (is_multisite() && function_exists('restore_current_blog')) {
@@ -14179,5 +14457,6 @@ if (file_exists($mwp_cache_config)) {
     'assets/js/admin-glass.js': adminGlassJs,
     'readme.txt': readmeTxt,
     'uninstall.php': uninstallPhp,
+    'LICENSE': LICENSE_TEXT,
   };
 }

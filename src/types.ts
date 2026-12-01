@@ -207,25 +207,6 @@ export interface SecuritySettings {
     requireNumbers: boolean;
     requireSpecialChars: boolean;
   };
-  captcha: {
-    enabled: boolean;
-    provider: 'altcha' | 'recaptcha_v2' | 'recaptcha_v3' | 'turnstile';
-    siteKey: string;
-    secretKey: string;
-    applyTo: {
-      login: boolean;
-      registration: boolean;
-      lostPassword: boolean;
-      comments: boolean;
-      woocommerce: boolean;
-    };
-  };
-  twoFactor: {
-    enabled: boolean;
-    roles: string[];
-    methods: ('totp' | 'email' | 'recovery')[];
-    gracePeriodDays: number;
-  };
   obfuscateAuthorSlugs: boolean;
   obfuscateEmailAddresses: boolean;
   disableXmlRpc: boolean;
@@ -299,7 +280,6 @@ export interface MaintenanceSettings {
   bgType: 'glass-pattern' | 'aurora' | 'deep-space';
   bgColor: string;
   bgImageUrl: string;
-  customCss: string;
   useExistingPageId?: number;
   excludedUrls: string[]; // e.g. ['/api/*', '/stripe/*']
   bypassRoles: string[]; // ['administrator', 'editor']

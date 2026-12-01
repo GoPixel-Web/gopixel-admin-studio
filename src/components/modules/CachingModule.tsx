@@ -106,11 +106,11 @@ export const CachingModule: React.FC<CachingModuleProps> = ({
 </IfModule>
 <IfModule mod_expires.c>
   ExpiresActive On
-  ExpiresByType image/jpg "access plus ${caching.browserCacheExpiresDays || 30} days"
-  ExpiresByType image/jpeg "access plus ${caching.browserCacheExpiresDays || 30} days"
-  ExpiresByType image/webp "access plus ${caching.browserCacheExpiresDays || 30} days"
-  ExpiresByType text/css "access plus ${caching.browserCacheExpiresDays || 30} days"
-  ExpiresByType application/javascript "access plus ${caching.browserCacheExpiresDays || 30} days"
+  ExpiresByType image/jpg "access plus ${caching.browserCacheExpiresDays || 1} days"
+  ExpiresByType image/jpeg "access plus ${caching.browserCacheExpiresDays || 1} days"
+  ExpiresByType image/webp "access plus ${caching.browserCacheExpiresDays || 1} days"
+  ExpiresByType text/css "access plus ${caching.browserCacheExpiresDays || 1} days"
+  ExpiresByType application/javascript "access plus ${caching.browserCacheExpiresDays || 1} days"
 </IfModule>`;
 
   const copyHtaccess = () => {
@@ -219,7 +219,7 @@ export const CachingModule: React.FC<CachingModuleProps> = ({
       </div>
 
       {/* Tabs Navigation */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-slate-200 dark:border-white/10">
+      <div className="flex flex-wrap items-center gap-2 pb-1 border-b border-slate-200 dark:border-white/10">
         {[
           { id: 'page', label: 'HTML Page Cache', icon: HardDrive },
           { id: 'compression', label: 'Gzip & Compression', icon: Zap },
@@ -297,7 +297,8 @@ export const CachingModule: React.FC<CachingModuleProps> = ({
                     }`}
                   />
                   <span className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                    hours ({Math.round((caching.cacheTtlHours || 24) / 24)} days)
+                    hours ({Math.round((caching.cacheTtlHours || 24) / 24)}{' '}
+                    {Math.round((caching.cacheTtlHours || 24) / 24) === 1 ? 'day' : 'days'})
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 mt-1.5">
@@ -504,8 +505,8 @@ export const CachingModule: React.FC<CachingModuleProps> = ({
                     type="number"
                     min="1"
                     max="365"
-                    value={caching.browserCacheExpiresDays || 30}
-                    onChange={(e) => onUpdateCaching({ browserCacheExpiresDays: parseInt(e.target.value) || 30 })}
+                    value={caching.browserCacheExpiresDays || 1}
+                    onChange={(e) => onUpdateCaching({ browserCacheExpiresDays: parseInt(e.target.value) || 1 })}
                     className={`w-32 px-3 py-2 rounded-xl text-sm font-semibold border ${
                       isLight ? 'bg-slate-50 border-slate-300 text-slate-900' : 'bg-slate-950 border-white/10 text-white'
                     }`}

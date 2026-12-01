@@ -63,6 +63,10 @@ export const PluginExportModal: React.FC<PluginExportModalProps> = ({
               <p className="text-xs text-slate-400">
                 Ready-to-upload ZIP package or copyable PHP source code generated from your exact configuration
               </p>
+              <p className="text-[11px] text-amber-300/90 mt-1.5 flex items-start gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                Secrets (Redis password, Cloudflare API token) are never written into the exported files. Supply them on the target site instead, e.g. define MWP_REDIS_PASSWORD in wp-config.php.
+              </p>
             </div>
           </div>
 
