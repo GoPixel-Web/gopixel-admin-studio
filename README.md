@@ -120,6 +120,12 @@ All of these come from `src/version.ts` except `package.json`, and must stay in 
 
 New installs are opt-in. Since 1.3.5, demo post types, taxonomies, field groups, snippets and redirects are not created, and every hardening and performance switch (login limiting, password policy, XML-RPC, caching, Redis, minification) starts **off** until the site owner enables it. SVG uploads are disabled and unsafe SVG markup is rejected. White Label is dormant until its master switch is turned on.
 
+## Security hardening (1.4.3)
+
+- **Snippet capability gate.** Every snippet type, PHP included, now requires the `unfiltered_html` capability on save, and the Studio returns a clear error instead of silently accepting code the account may not post. CSS snippets and the global admin/frontend CSS fields neutralise `</style>` and comment-delimiter breakouts before rendering, so stored output can no longer escape its `<style>` block.
+- **Login lockout rework.** Attempt counting moved from `wp_login_failed` to the `authenticate` filter at priority 30, keyed per IP + username, so a correct password is still refused while a lockout is active. Lockouts now return a `WP_Error` instead of rendering a `wp_die()` page, and the failure counter and lock are cleared on a successful login.
+- **Maintenance mode and the page cache.** Cache reads and cache writes are skipped while maintenance mode is active, maintenance responses send `no-cache`/`no-store` headers with a `Retry-After`, and saving or deactivating maintenance purges the page cache so a stale copy can never be served to visitors.
+
 ## Requirements
 
 | | |

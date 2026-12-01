@@ -513,6 +513,11 @@ final class Modern_WP_Admin_Studio {
                 $lines = array_filter(array_map('trim', explode("\n", sanitize_textarea_field($_POST['maint_excluded_urls']))));
                 $config['maintenance']['excludedUrls'] = array_values($lines);
             }
+            // Cached HTML would otherwise keep serving the normal site (or a
+            // stale maintenance page) after this toggle.
+            if (class_exists('Modern_WP_Caching')) {
+                Modern_WP_Caching::purge_all_cache();
+            }
             $updated = true;
         } elseif ($action === 'add_redirect') {
             $src = sanitize_text_field($_POST['new_redirect_source'] ?? '');
@@ -707,10 +712,11 @@ final class Modern_WP_Admin_Studio {
             $title = sanitize_text_field($_POST['new_snippet_title'] ?? '');
             $type = in_array($_POST['new_snippet_type'] ?? 'css', ['css', 'js', 'html', 'php'], true) ? $_POST['new_snippet_type'] : 'css';
             $loc = in_array($_POST['new_snippet_location'] ?? 'frontend', ['frontend', 'admin', 'everywhere'], true) ? $_POST['new_snippet_location'] : 'frontend';
-            // PHP/JS/HTML snippets execute or render raw code, which requires the
-            // unfiltered_html capability (stripped from site admins on multisite).
-            if (in_array($type, ['php', 'js', 'html'], true) && !current_user_can('unfiltered_html')) {
-                add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to add PHP, JavaScript or HTML snippets on this site.', 'gopixel-wp-admin-studio'), 'error');
+            // Every snippet type is raw code: PHP/JS/HTML execute or render markup,
+            // and a CSS snippet can close the <style> element it is printed into.
+            // All of them require unfiltered_html (stripped from site admins on multisite).
+            if (!current_user_can('unfiltered_html')) {
+                add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to add code snippets on this site.', 'gopixel-wp-admin-studio'), 'error');
             } else {
                 $code = $_POST['new_snippet_code'] ?? '';
                 if (!empty($title) && !empty($code)) {
@@ -905,6 +911,9 @@ final class Modern_WP_Admin_Studio {
         } elseif ($action === 'deactivate_maintenance') {
             $config['maintenance']['enabled'] = false;
             $updated = true;
+            if (class_exists('Modern_WP_Caching')) {
+                Modern_WP_Caching::purge_all_cache();
+            }
             add_settings_error('mwp_messages', 'mwp_message', __('Maintenance Mode has been deactivated successfully. Site is now live for all visitors!', 'gopixel-wp-admin-studio'), 'updated');
         } elseif ($action === 'toggle_theme_enabled') {
             $current = (bool) get_option('mwp_theme_enabled', 0);
@@ -8287,7 +8296,10 @@ class Modern_WP_Security {
             add_filter('widget_text_content', [__CLASS__, 'obfuscate_emails_in_content'], 99);
         }
         if (!empty($sec['limitLoginAttempts'])) {
-            add_action('wp_login_failed', [__CLASS__, 'log_failed_attempt']);
+            // Priority 30 runs after core's password/email/cookie checks, so a
+            // correct password cannot be accepted while the identifier is locked.
+            add_filter('authenticate', [__CLASS__, 'check_login_attempts'], 30, 3);
+            add_action('wp_login', [__CLASS__, 'clear_login_attempts'], 10, 2);
         }
         if (!empty($sec['passwordPolicy']['enabled'])) {
             add_action('user_profile_update_errors', [__CLASS__, 'enforce_password_policy'], 10, 3);
@@ -8518,24 +8530,60 @@ class Modern_WP_Security {
         return $translated;
     }
 
-    public static function log_failed_attempt($username) {
+    /**
+     * Enforces the brute-force lockout before authentication can succeed.
+     *
+     * Counts failures per IP + identifier pair and refuses to authenticate a
+     * locked-out pair even when the supplied password is correct.
+     */
+    public static function check_login_attempts($user, $username, $password) {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         $sec = $config['security'] ?? [];
         $lockout_mins = max(1, absint($sec['lockoutMinutes'] ?? 30));
         $max_attempts = max(1, absint($sec['maxAttempts'] ?? 5));
 
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
-        $transient_key = 'mwp_login_fails_' . md5($ip);
-        $attempts = (int) get_transient($transient_key) + 1;
-        set_transient($transient_key, $attempts, $lockout_mins * MINUTE_IN_SECONDS);
-
-        if ($attempts >= $max_attempts) {
-            wp_die(
-                __('Too many failed login attempts. Your IP has been temporarily locked out for security.', 'gopixel-wp-admin-studio'),
-                __('Security Lockout', 'gopixel-wp-admin-studio'),
-                ['response' => 403]
-            );
+        if (!is_string($username) || $username === '') {
+            return $user;
         }
+
+        $key = self::login_attempt_key($username);
+
+        if (get_transient('mwp_login_lock_' . $key)) {
+            return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-wp-admin-studio'), $lockout_mins));
+        }
+
+        if ($user instanceof WP_User) {
+            delete_transient('mwp_login_fails_' . $key);
+            return $user;
+        }
+
+        if (!($user instanceof WP_Error)) {
+            return $user;
+        }
+
+        $attempts = (int) get_transient('mwp_login_fails_' . $key) + 1;
+        if ($attempts >= $max_attempts) {
+            set_transient('mwp_login_lock_' . $key, 1, $lockout_mins * MINUTE_IN_SECONDS);
+            delete_transient('mwp_login_fails_' . $key);
+            return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-wp-admin-studio'), $lockout_mins));
+        }
+        set_transient('mwp_login_fails_' . $key, $attempts, $lockout_mins * MINUTE_IN_SECONDS);
+
+        return $user;
+    }
+
+    public static function clear_login_attempts($user_login, $user = null) {
+        if (!is_string($user_login) || $user_login === '') {
+            return;
+        }
+        $key = self::login_attempt_key($user_login);
+        delete_transient('mwp_login_fails_' . $key);
+        delete_transient('mwp_login_lock_' . $key);
+    }
+
+    private static function login_attempt_key($username) {
+        $ip = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '0.0.0.0';
+        return md5(strtolower(trim((string) $username)) . '|' . $ip);
     }
 
     public static function enforce_password_policy($errors, $update, $user) {
@@ -9196,7 +9244,16 @@ class Modern_WP_Caching {
         return true;
     }
 
+    private static function maintenance_mode_active() {
+        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        return !empty($config['maintenance']['enabled']);
+    }
+
     public static function handle_page_cache_read() {
+        // Maintenance mode renders at template_redirect priority 2, i.e. after
+        // this handler. Serving a cached page here would hide maintenance mode
+        // for every visitor while the cache entry is fresh.
+        if (self::maintenance_mode_active()) return;
         if (!self::is_cacheable()) return;
 
         $dir = self::get_cache_dir();
@@ -9232,6 +9289,7 @@ class Modern_WP_Caching {
 
     public static function handle_page_cache_capture() {
         if (!self::is_cacheable()) return;
+        if (self::maintenance_mode_active()) return;
         if (self::$is_capturing) return;
         self::$is_capturing = true;
         ob_start([__CLASS__, 'save_cache_buffer']);
@@ -9634,12 +9692,12 @@ class Modern_WP_Snippets {
             echo "<!-- [GoPixel WP Admin Studio Head Code] -->\n" . $config['customHeadCode'] . "\n";
         }
         if (!empty($config['customFrontendCss'])) {
-            echo "<style id='mwp-custom-frontend-css'>\n" . $config['customFrontendCss'] . "\n</style>\n";
+            echo "<style id='mwp-custom-frontend-css'>\n" . self::css_safe($config['customFrontendCss']) . "\n</style>\n";
         }
         $snippets = (array) ($config['snippets'] ?? []);
         foreach ($snippets as $s) {
             if (!empty($s['enabled']) && ($s['type'] ?? '') === 'css' && in_array($s['location'] ?? '', ['frontend', 'everywhere'])) {
-                echo "<style id='snippet-" . esc_attr($s['id'] ?? '') . "'>\n" . ($s['code'] ?? '') . "\n</style>\n";
+                echo "<style id='snippet-" . esc_attr($s['id'] ?? '') . "'>\n" . self::css_safe($s['code'] ?? '') . "\n</style>\n";
             }
         }
     }
@@ -9684,14 +9742,26 @@ class Modern_WP_Snippets {
     public static function inject_admin_css() {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         if (!empty($config['customAdminCss'])) {
-            echo "<style id='mwp-custom-admin-css'>\n" . $config['customAdminCss'] . "\n</style>\n";
+            echo "<style id='mwp-custom-admin-css'>\n" . self::css_safe($config['customAdminCss']) . "\n</style>\n";
         }
         $snippets = (array) ($config['snippets'] ?? []);
         foreach ($snippets as $s) {
             if (!empty($s['enabled']) && ($s['type'] ?? '') === 'css' && in_array($s['location'] ?? '', ['admin', 'everywhere'])) {
-                echo "<style id='snippet-" . esc_attr($s['id'] ?? '') . "'>\n" . ($s['code'] ?? '') . "\n</style>\n";
+                echo "<style id='snippet-" . esc_attr($s['id'] ?? '') . "'>\n" . self::css_safe($s['code'] ?? '') . "\n</style>\n";
             }
         }
+    }
+
+    /**
+     * Neutralises anything that could break out of the <style> element a CSS
+     * snippet is printed into. The save path requires unfiltered_html; this also
+     * covers configurations imported from a ZIP or left over from older releases.
+     */
+    private static function css_safe($css) {
+        $css = (string) $css;
+        $css = preg_replace('~<[[:space:]]*/?[[:space:]]*style~i', '', $css);
+        $css = preg_replace('~<!--|-->~', '', $css);
+        return (string) $css;
     }
 
     public static function inject_custom_body_class($classes) {
@@ -9805,6 +9875,7 @@ class Modern_WP_Maintenance_Redirects {
 
         status_header(503);
         header('Retry-After: 3600');
+        nocache_headers();
 
         // Optional: reuse the content of an existing published page instead of
         // the built-in heading/paragraph copy.
@@ -13754,6 +13825,11 @@ Navigate to Admin Studio -> Caching & Redis, toggle Redis or Memcached, and clic
 4. Caching and performance acceleration controls.
 
 == Changelog ==
+
+= 1.4.3 =
+* Security: CSS snippets now require the unfiltered_html capability, the same as PHP, JS and HTML snippets, and snippet output strips anything that could close the <style> element it is printed into. This closes a stored XSS path that let a site administrator on multisite inject markup into a super admin's dashboard.
+* Security: the brute-force lockout now blocks authentication instead of reporting the failure afterwards, so the correct password is also refused while an identifier is locked out. Attempts are counted per IP and username pair and cleared on a successful login, so one shared connection can no longer lock out every account behind it.
+* Fixed: maintenance mode could be invisible while the page cache was warm, because the cached page was served before the maintenance check ran. Cached pages are no longer served while maintenance mode is active, the maintenance page is sent with no-cache headers, and enabling or disabling maintenance now purges the cache.
 
 = 1.4.2 =
 * Fixed: opening an Admin Studio screen while the Admin Glassmorphism Theme was disabled still applied the glass skin to the entire WordPress admin. The theme body class is now only added when the theme is enabled, so Studio screens keep their own dashboard styling without restyling the rest of wp-admin.
