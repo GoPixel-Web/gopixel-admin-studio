@@ -10,6 +10,15 @@
   }
 }
 
+/* Let the UA paint native controls (checkbox, radio, select, date picker) for the
+   active theme - without this, unchecked boxes render solid white in dark mode. */
+html.light {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
 /* Custom subtle scrollbar */
 ::-webkit-scrollbar {
   width: 6px;

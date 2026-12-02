@@ -1086,6 +1086,7 @@ export const WpAdminLayout: React.FC<WpAdminLayoutProps> = ({ config, onUpdateCo
               onUpdateSecurity={sec => onUpdateConfig({ security: { ...config.security, ...sec } })}
               onUpdateLogin={log => onUpdateConfig({ login: { ...config.login, ...log } })}
               onUpdateFirewall={fw => onUpdateConfig({ firewall: { ...config.firewall, ...fw } })}
+              isLight={isLight}
             />
           )}
 
