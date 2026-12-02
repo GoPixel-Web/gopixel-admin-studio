@@ -14081,6 +14081,11 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.5.0-rc.1 =
+* Fixed: the Security & Login suite rendered dark cards and dark text while the Lite glass theme was active, so the Login Customizer, Brute Force and Country Firewall panels were unreadable. The module now follows the active theme like the rest of the Studio.
+* Fixed: unchecked checkboxes and other native form controls were painted solid white in Lite mode because the document never declared its colour scheme. The page now announces light or dark from the active theme.
+* Changed: typecheck, bundle, plugin ZIP build and generated-PHP lint now run on every push and pull request to main, not only when a release tag is pushed.
+
 = 1.4.5 =
 * Fixed: uninstall now also deletes the values saved by the custom options pages (mwp_opt_* rows), so deleting the plugin no longer leaves orphaned option rows behind.
 * Fixed: readme claims that did not match the code - 2FA and SCSS snippets were advertised but never implemented, and multisite was described as seamless although the plugin runs per site. Those lines are gone, and the login-URL feature is now documented as obscurity rather than access control.

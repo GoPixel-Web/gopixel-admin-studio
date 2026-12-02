@@ -108,9 +108,15 @@ jobs:
         run: |
           set -euo pipefail
           zip_file=$(ls release/gopixel-wp-admin-studio-*.zip)
+          # A suffixed tag (v1.5.0-rc.1) is a release candidate, not the final build.
+          prerelease=""
+          case "$GITHUB_REF_NAME" in
+            *-*) prerelease="--prerelease" ;;
+          esac
           # No checkout in this job, so gh needs the repository spelled out.
           gh release create "$GITHUB_REF_NAME" "$zip_file" release/SHA256SUMS \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
+            $prerelease \
             --title "GoPixel WP Admin Studio $GITHUB_REF_NAME" \
             --generate-notes

@@ -1,3 +1,3 @@
-export const APP_VERSION = '1.4.5';
-export const PLUGIN_VERSION = '1.4.5';
+export const APP_VERSION = '1.5.0-rc.1';
+export const PLUGIN_VERSION = '1.5.0-rc.1';
 export const BUILD_DATE = 'November 2026';
