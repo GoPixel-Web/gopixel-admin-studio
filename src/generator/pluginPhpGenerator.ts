@@ -360,6 +360,34 @@ final class Modern_WP_Admin_Studio {
         );
     }
 
+    /**
+     * PHP snippets are raw code passed to eval(): they run with the same
+     * privileges as WordPress itself, exactly like editing a plugin file.
+     * Defining MWPAS_DISABLE_PHP_SNIPPETS in wp-config.php turns the feature
+     * off: the screen refuses to create or enable PHP snippets and the runtime
+     * never executes them, so a broken snippet cannot lock you out of wp-admin.
+     */
+    public static function php_snippets_enabled() {
+        if (defined('MWPAS_DISABLE_PHP_SNIPPETS') && MWPAS_DISABLE_PHP_SNIPPETS) {
+            return false;
+        }
+        return (bool) apply_filters('mwp_php_snippets_enabled', true);
+    }
+
+    /**
+     * Who may create, enable or disable a PHP snippet: an administrator that
+     * also holds unfiltered_html (site admins on multisite do not).
+     */
+    public static function can_manage_php_snippets() {
+        if (!self::php_snippets_enabled()) {
+            return false;
+        }
+        if (!current_user_can('manage_options') || !current_user_can('unfiltered_html')) {
+            return false;
+        }
+        return (bool) apply_filters('mwp_can_manage_php_snippets', true, get_current_user_id());
+    }
+
     public function handle_settings_save() {
         if (!current_user_can('manage_options')) {
             return;
@@ -731,6 +759,10 @@ final class Modern_WP_Admin_Studio {
                 add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to add code snippets on this site.', 'gopixel-wp-admin-studio'), 'error');
             } else {
                 $code = $_POST['new_snippet_code'] ?? '';
+                if ($type === 'php' && !self::can_manage_php_snippets()) {
+                    add_settings_error('mwp_messages', 'mwp_message', __('PHP snippets are disabled on this site. Remove MWPAS_DISABLE_PHP_SNIPPETS from wp-config.php to allow them.', 'gopixel-wp-admin-studio'), 'error');
+                    $code = '';
+                }
                 if (!empty($title) && !empty($code)) {
                     $config['snippets'][] = [
                         'id' => 'snip-' . (function_exists('wp_generate_uuid4') ? wp_generate_uuid4() : uniqid('', true)),
@@ -740,6 +772,10 @@ final class Modern_WP_Admin_Studio {
                         'code' => $code,
                         'enabled' => true,
                         'priority' => 10,
+                        'created_by' => get_current_user_id(),
+                        'created_at' => time(),
+                        'last_toggled_by' => 0,
+                        'last_toggled_at' => 0,
                     ];
                     $updated = true;
                 }
@@ -749,7 +785,17 @@ final class Modern_WP_Admin_Studio {
             if (!empty($config['snippets'])) {
                 foreach ($config['snippets'] as &$s) {
                     if (($s['id'] ?? '') === $snip_id) {
+                        if (($s['type'] ?? '') !== 'php' && !current_user_can('unfiltered_html')) {
+                            add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to change code snippets on this site.', 'gopixel-wp-admin-studio'), 'error');
+                            break;
+                        }
+                        if (($s['type'] ?? '') === 'php' && empty($s['enabled']) && !self::can_manage_php_snippets()) {
+                            add_settings_error('mwp_messages', 'mwp_message', __('PHP snippets are disabled on this site, so this one cannot be enabled.', 'gopixel-wp-admin-studio'), 'error');
+                            break;
+                        }
                         $s['enabled'] = empty($s['enabled']);
+                        $s['last_toggled_by'] = get_current_user_id();
+                        $s['last_toggled_at'] = time();
                         $updated = true;
                         break;
                     }
@@ -757,6 +803,10 @@ final class Modern_WP_Admin_Studio {
             }
         } elseif ($action === 'delete_snippet') {
             $snip_id = sanitize_text_field($_POST['delete_snippet_id'] ?? '');
+            if (!current_user_can('unfiltered_html')) {
+                add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to change code snippets on this site.', 'gopixel-wp-admin-studio'), 'error');
+                $snip_id = 'mwp-denied-' . uniqid();
+            }
             $config['snippets'] = array_values(array_filter($config['snippets'] ?? [], function($s) use ($snip_id) {
                 return ($s['id'] ?? '') !== $snip_id;
             }));
@@ -827,6 +877,13 @@ final class Modern_WP_Admin_Studio {
                         if (array_key_exists($lkey, $decoded)) {
                             $config[$lkey] = is_array($decoded[$lkey]) ? array_values($decoded[$lkey]) : [];
                         }
+                    }
+                    // Imported JSON may contain PHP snippets; drop them when the site
+                    // has PHP snippets switched off or the user may not manage them.
+                    if (!self::can_manage_php_snippets() && !empty($config['snippets'])) {
+                        $config['snippets'] = array_values(array_filter($config['snippets'], function ($s) {
+                            return !is_array($s) || ($s['type'] ?? '') !== 'php';
+                        }));
                     }
                     // Never trust scalar type confusion from imported JSON.
                     if (isset($decoded['theme']['mode'])) {
@@ -4115,11 +4172,22 @@ final class Modern_WP_Admin_Studio {
                         <tbody>
                             <?php foreach ($snippets as $s) : ?>
                                 <tr>
-                                    <td><strong><?php echo esc_html($s['title'] ?? ''); ?></strong></td>
+                                    <td>
+                                        <strong><?php echo esc_html($s['title'] ?? ''); ?></strong>
+                                        <?php $mwp_author = !empty($s['created_by']) ? get_userdata((int) $s['created_by']) : false; ?>
+                                        <?php if ($mwp_author) : ?>
+                                            <br /><small style="color:#64748b"><?php echo esc_html(sprintf(__('Added by %s', 'gopixel-wp-admin-studio'), $mwp_author->user_login)); ?></small>
+                                        <?php endif; ?>
+                                        <?php $mwp_err = get_transient('mwp_snippet_error_' . md5((string) ($s['id'] ?? ''))); ?>
+                                        <?php if (is_array($mwp_err) && !empty($mwp_err['message'])) : ?>
+                                            <br /><small style="color:#b91c1c"><?php echo esc_html(sprintf(__('Last run failed: %s', 'gopixel-wp-admin-studio'), $mwp_err['message'])); ?></small>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><code><?php echo esc_html(strtoupper($s['type'] ?? 'CSS')); ?></code></td>
                                     <td><?php echo esc_html($s['location'] ?? 'frontend'); ?></td>
                                     <td>
-                                        <form method="post" action="" style="display:inline;">
+                                        <?php $mwp_confirm = ((($s['type'] ?? '') === 'php') && empty($s['enabled'])) ? ' onsubmit="return confirm(&quot;This snippet runs raw PHP on your server, like editing a plugin file. Activate it?&quot;);"' : ''; ?>
+                                        <form method="post" action="" style="display:inline;"<?php echo $mwp_confirm; ?>>
                                             <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
                                             <input type="hidden" name="mwp_studio_action" value="toggle_snippet" />
                                             <input type="hidden" name="toggle_snippet_id" value="<?php echo esc_attr($s['id'] ?? ''); ?>" />
@@ -4146,6 +4214,16 @@ final class Modern_WP_Admin_Studio {
 
                 <hr style="margin:20px 0;" />
 
+                <p style="border-left:3px solid #dc2626; background:rgba(220,38,38,0.06); border-radius:8px; padding:12px 14px; margin:0 0 18px; font-size:13px;">
+                    <strong><?php esc_html_e('PHP snippets run raw code on your server.', 'gopixel-wp-admin-studio'); ?></strong>
+                    <?php esc_html_e('This is the same power as editing a plugin file: a typo can take the whole site down, and pasted code can read your database. Only add PHP you understand.', 'gopixel-wp-admin-studio'); ?>
+                    <?php if (!self::php_snippets_enabled()) : ?>
+                        <br /><strong><?php esc_html_e('PHP snippets are disabled by MWPAS_DISABLE_PHP_SNIPPETS in wp-config.php.', 'gopixel-wp-admin-studio'); ?></strong>
+                    <?php else : ?>
+                        <br /><code>define('MWPAS_DISABLE_PHP_SNIPPETS', true);</code> <?php esc_html_e('in wp-config.php switches them off without touching the database.', 'gopixel-wp-admin-studio'); ?>
+                    <?php endif; ?>
+                </p>
+
                 <h3><?php esc_html_e('Add New Code Snippet', 'gopixel-wp-admin-studio'); ?></h3>
                 <form method="post" action="">
                     <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
@@ -4162,7 +4240,7 @@ final class Modern_WP_Admin_Studio {
                                 <option value="css">CSS</option>
                                 <option value="js">JavaScript</option>
                                 <option value="html">HTML</option>
-                                <option value="php">PHP (Safe Exec)</option>
+                                <option value="php">PHP (runs as your server)</option>
                             </select>
                         </div>
                         <div>
@@ -9838,6 +9916,38 @@ class Modern_WP_Snippets {
      * snippet is printed into. The save path requires unfiltered_html; this also
      * covers configurations imported from a ZIP or left over from older releases.
      */
+    /**
+     * Snippets are pasted from editors and files, so accept a leading <?php tag
+     * and a trailing closing tag instead of failing with a ParseError.
+     */
+    private static function prepare_php_snippet($code) {
+        $code = ltrim((string) $code);
+        if (stripos($code, '<?php') === 0) {
+            $code = substr($code, 5);
+        }
+        $code = rtrim($code);
+        if (substr($code, -2) === '?>') {
+            $code = substr($code, 0, -2);
+        }
+        return trim($code);
+    }
+
+    /**
+     * Parse errors and thrown exceptions are caught (an exit or an infinite loop
+     * is not), so remember the last failure per snippet and show it on the
+     * snippets screen instead of failing silently in the error log.
+     */
+    private static function record_snippet_error($id, $e) {
+        $message = get_class($e) . ': ' . $e->getMessage();
+        $key = 'mwp_snippet_error_' . md5((string) $id);
+        $prev = get_transient($key);
+        if (is_array($prev) && ($prev['message'] ?? '') === $message) {
+            return;
+        }
+        set_transient($key, ['message' => $message, 'time' => time()], HOUR_IN_SECONDS);
+        error_log('GoPixel WP Admin Studio Snippet [' . $id . '] Error: ' . $message);
+    }
+
     private static function css_safe($css) {
         $css = (string) $css;
         $css = preg_replace('~<[[:space:]]*/?[[:space:]]*style~i', '', $css);
@@ -9876,14 +9986,35 @@ class Modern_WP_Snippets {
     }
 
     public static function execute_custom_php_snippets() {
+        // Kill switch: define MWPAS_DISABLE_PHP_SNIPPETS in wp-config.php to stop
+        // every PHP snippet without touching the database.
+        if (defined('MWPAS_DISABLE_PHP_SNIPPETS') && MWPAS_DISABLE_PHP_SNIPPETS) {
+            return;
+        }
+        if (!apply_filters('mwp_php_snippets_enabled', true)) {
+            return;
+        }
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         $snippets = (array) ($config['snippets'] ?? []);
         foreach ($snippets as $s) {
-            if (!empty($s['enabled']) && ($s['type'] ?? '') === 'php' && !empty($s['code'])) {
+            $is_php = !empty($s['enabled']) && ($s['type'] ?? '') === 'php' && !empty($s['code']);
+            $code = $is_php ? self::prepare_php_snippet($s['code']) : '';
+            // A snippet marked "Admin Dashboard Only" must not run for public
+            // frontend, REST or cron requests.
+            if ($is_php && ($s['location'] ?? '') === 'admin' && !is_admin()) {
+                $is_php = false;
+            }
+            if ($is_php && $code === '') {
+                $is_php = false;
+            }
+            if ($is_php && !apply_filters('mwp_run_php_snippet', true, $s)) {
+                $is_php = false;
+            }
+            if ($is_php) {
                 try {
-                    eval($s['code']);
+                    eval($code);
                 } catch (\\Throwable $e) {
-                    error_log('GoPixel WP Admin Studio Snippet [' . ($s['id'] ?? '') . '] Error: ' . $e->getMessage());
+                    self::record_snippet_error($s['id'] ?? '', $e);
                 }
             }
         }
@@ -14038,7 +14169,7 @@ GoPixel WP Admin Studio & Toolkit completely redesigns the WordPress administrat
 * Security Suite: Change login URL, limit login attempts, password policy, XML-RPC protection.
 * Optimizer: Disable Gutenberg, REST API non-auth, feeds, embeds, and 15+ smaller components.
 * Caching & Acceleration: Page Caching, LiteSpeed headers & ESI, and Redis/Memcached object-cache drop-in.
-* Code Snippets manager: CSS, JS, HTML, PHP.
+* Code Snippets manager: CSS, JS, HTML, PHP. PHP snippets are raw code executed on your server, exactly like editing a plugin file - see the FAQ before using them.
 * Maintenance Mode & 301/302 Redirect Manager.
 * White Label: an optional, fully opt-in layer that replaces WordPress branding with your own name, logo, footer, login branding and email sender name. Nothing is forced - every area has its own switch and the master switch is off by default.
 
@@ -14064,6 +14195,9 @@ Navigate to Admin Studio -> Caching & Redis, toggle Redis or Memcached, and clic
 = Does changing the login URL stop brute-force attacks? =
 No. The custom login slug hides the default entrance from bots and scanners that only know /wp-login.php, but direct POST requests and \?action= requests to wp-login.php are deliberately let through so other plugins keep working. Treat it as noise reduction, not access control; use the login-attempt limiter and strong passwords for protection.
 
+= Is the PHP snippet box sandboxed? =
+No, and it cannot be. A PHP snippet runs through eval() with the same privileges as WordPress itself, so it is equivalent to editing a plugin file: it can read the database, write files and take the whole site down. It is limited to administrators who can already install plugins, and it is not a security boundary. Type CSS, JS or HTML snippets instead unless you specifically need PHP, and set define('MWPAS_DISABLE_PHP_SNIPPETS', true); in wp-config.php to switch the feature off entirely.
+
 == License ==
 
 GoPixel WP Admin Studio & Toolkit is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version.
@@ -14080,6 +14214,13 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 4. Caching and performance acceleration controls.
 
 == Changelog ==
+
+= 1.5.0-rc.2 =
+* Security: activating an existing snippet now requires the same capability as adding one (unfiltered_html, plus the PHP gate for PHP snippets). Previously a site administrator on multisite could activate a PHP snippet a super admin had left disabled. Pausing a snippet stays available to any administrator.
+* Security: PHP snippets are now gated by dedicated checks and can be switched off site-wide with define('MWPAS_DISABLE_PHP_SNIPPETS', true); in wp-config.php. The admin screen refuses to create or enable PHP snippets while it is set, and the runtime never executes them, so a broken snippet can be recovered from wp-config.php instead of the database.
+* Security: snippets marked "Admin Dashboard Only" no longer run on public frontend, REST or cron requests.
+* Improved: the snippet type is labelled "PHP (runs as your server)" instead of the misleading "PHP (Safe Exec)", with a warning on the snippets screen explaining that a PHP snippet has the same power as editing a plugin file.
+* Improved: snippets record who added and who last toggled them, a leading <?php tag is stripped instead of causing a parse error, and a failing snippet reports its last error on the snippets screen instead of only writing to the error log.
 
 = 1.5.0-rc.1 =
 * Fixed: the Security & Login suite rendered dark cards and dark text while the Lite glass theme was active, so the Login Customizer, Brute Force and Country Firewall panels were unreadable. The module now follows the active theme like the rest of the Studio.

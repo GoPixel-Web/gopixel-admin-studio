@@ -135,6 +135,14 @@ New installs are opt-in. Since 1.3.5, demo post types, taxonomies, field groups,
 - **Browser caching.** Static browser caching now defaults to 1 day instead of 30, is capped at the page cache lifetime while the page cache is on, and cacheable responses send `Vary: Accept-Encoding, Cookie`.
 - **Exports carry no secrets.** The captcha secret key, Redis password and Cloudflare API token are stripped from generated plugin files and the export dialog on the builder side.
 
+## PHP snippet hardening (1.5.0-rc.2)
+
+- **Activation is gated.** Turning a snippet on now needs the same capability as adding one — `unfiltered_html` for CSS/JS/HTML, plus the PHP gate below for PHP — so a multisite site admin can no longer enable code a super admin deliberately left off. Deleting a snippet requires `unfiltered_html`; pausing one stays open to any administrator.
+- **Kill switch.** `define('MWPAS_DISABLE_PHP_SNIPPETS', true);` in `wp-config.php` stops the runtime from evaluating any PHP snippet and makes the screen refuse to create, import or enable one, so a snippet that whitescreens the site is recoverable without touching the database. The filters `mwp_php_snippets_enabled`, `mwp_can_manage_php_snippets` and `mwp_run_php_snippet` expose the same control to code.
+- **`location` is honoured.** Snippets marked "Admin Dashboard Only" no longer execute on frontend, REST or cron requests; `frontend` and `everywhere` still run in every context, so snippets that register `wp_ajax_*` hooks keep working.
+- **Failures are visible.** Snippets record who added and who last toggled them, a leading `<?php` tag and a trailing `?>` are stripped instead of throwing a `ParseError`, and the last caught `Throwable` is shown under the snippet for an hour rather than only reaching the error log. `exit` and endless loops remain uncatchable — the kill switch is the answer to those.
+- **Honest labelling.** "PHP (Safe Exec)" is now "PHP (runs as your server)", with a warning above the add form, a confirmation prompt before a PHP snippet is first activated, and a readme FAQ stating that the box is not a sandbox: it has the same power as editing a plugin file, and it is limited to administrators who can already install plugins.
+
 ## Requirements
 
 | | |
