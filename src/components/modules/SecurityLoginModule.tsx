@@ -681,7 +681,7 @@ export const SecurityLoginModule: React.FC<SecurityLoginModuleProps> = ({
                     />
                     <span>
                       <strong className={c('block text-slate-900', 'block text-white')}>Fallback IP lookup</strong>
-                      Look up the visitor country with an HTTPS geolocation service when no Cloudflare header is present (cached 12 h).
+                      Look up the visitor country with an HTTPS geolocation service when no Cloudflare header is present (cached 12 h). Visitor IPs are sent to ipwho.is; leave this off if they must never leave your server.
                     </span>
                   </label>
                 </div>

@@ -266,7 +266,7 @@ export const CachingModule: React.FC<CachingModuleProps> = ({
                   Static HTML Page Caching
                 </h3>
                 <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                  Saves fully rendered HTML pages to disk in <code className="font-mono text-amber-500">/wp-content/cache/mwp-cache/</code> to bypass PHP and database execution entirely.
+                  Saves fully rendered HTML pages to disk in <code className="font-mono text-amber-500">/wp-content/uploads/mwp-cache/</code> to bypass PHP and database execution entirely.
                 </p>
               </div>
               <label className="relative inline-flex items-center cursor-pointer">

@@ -4,6 +4,10 @@
 
 <h3 align="center">Design, secure and accelerate WordPress from one glassmorphism builder.</h3>
 
+<p align="center">
+  <a href='https://ko-fi.com/B7Y52BSYP0' target='_blank' rel='noopener'><img height='36' style='border:0px;height:36px;' src='https://storage.ko-fi.com/cdn/kofi6.png?v=6' border='0' alt='Buy Me a Coffee at ko-fi.com' /></a>
+</p>
+
 > [!TIP]
 > 🚀 **Try it out on your free dummy site:** [Click here => https://tastewp.com](https://tastewp.com/r/0Ju0wOa5)
 
@@ -142,6 +146,12 @@ New installs are opt-in. Since 1.3.5, demo post types, taxonomies, field groups,
 - **`location` is honoured.** Snippets marked "Admin Dashboard Only" no longer execute on frontend, REST or cron requests; `frontend` and `everywhere` still run in every context, so snippets that register `wp_ajax_*` hooks keep working.
 - **Failures are visible.** Snippets record who added and who last toggled them, a leading `<?php` tag and a trailing `?>` are stripped instead of throwing a `ParseError`, and the last caught `Throwable` is shown under the snippet for an hour rather than only reaching the error log. `exit` and endless loops remain uncatchable — the kill switch is the answer to those.
 - **Honest labelling.** "PHP (Safe Exec)" is now "PHP (runs as your server)", with a warning above the add form, a confirmation prompt before a PHP snippet is first activated, and a readme FAQ stating that the box is not a sandbox: it has the same power as editing a plugin file, and it is limited to administrators who can already install plugins.
+
+## Privacy and server hardening (1.5.0-rc.4)
+
+- **Geo lookup kill switch.** The country firewall's fallback lookup is the only path that sends a visitor IP off the server (over HTTPS to `ipwho.is`, cached 12 h). `define('MWPAS_DISABLE_GEO_LOOKUP', true);` in `wp-config.php` or the `mwp_geo_lookup_enabled` filter now disables it site-wide regardless of the saved settings, and the firewall fails open when the country is unknown. The admin toggle and the readme name the provider it contacts.
+- **Nginx cache deny.** The page and object cache write to `wp-content/uploads/mwp-cache/` behind `.htaccess`, `web.config` and `index.php` guards, which Nginx ignores. `readme.txt` now documents `location ^~ /wp-content/uploads/mwp-cache/ { deny all; return 403; }` as defence in depth on top of the salted HMAC file names.
+- **Path corrected.** The Caching screen no longer points at `/wp-content/cache/mwp-cache/` for a folder that lives in uploads.
 
 ## Requirements
 

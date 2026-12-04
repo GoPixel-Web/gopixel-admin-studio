@@ -174,6 +174,32 @@ final class Modern_WP_Admin_Studio {
         return $merged;
     }
 
+    /**
+     * Validates the custom login slug before it is stored.
+     *
+     * WordPress routes a number of structural paths itself (wp-admin, wp-json,
+     * feeds, wp-login.php) and the login screen is served from init priority 1,
+     * so a slug like "wp-admin" would shadow the dashboard and lock the
+     * administrator out. Reserved names fall back to the default slug.
+     */
+    public static function sanitize_login_slug($raw) {
+        $slug = sanitize_title((string) $raw);
+        if ($slug === '') {
+            return 'admin-portal';
+        }
+        $reserved = [
+            'admin', 'login', 'logout', 'wp-admin', 'wp-login', 'wp-content',
+            'wp-includes', 'wp-json', 'wp-cron', 'wp-signup', 'wp-activate',
+            'xmlrpc', 'feed', 'rss', 'rss2', 'atom', 'comments', 'search',
+            'author', 'category', 'tag', 'trackback', 'embed',
+            'gopixel-wp-admin-studio',
+        ];
+        if (in_array($slug, $reserved, true)) {
+            return 'admin-portal';
+        }
+        return $slug;
+    }
+
     private function __construct() {
         if (class_exists('Modern_WP_Admin_Theme')) Modern_WP_Admin_Theme::init();
         if (class_exists('Modern_WP_CPT_Fields')) Modern_WP_CPT_Fields::init();
@@ -481,8 +507,7 @@ final class Modern_WP_Admin_Studio {
             $config['security']['passwordPolicy']['requireNumbers'] = !empty($_POST['sec_password_require_num']);
             $config['security']['passwordPolicy']['requireSpecialChars'] = !empty($_POST['sec_password_require_special']);
             $config['login']['changeLoginUrl'] = !empty($_POST['login_change_url']);
-            $slug = sanitize_title($_POST['login_slug'] ?? 'admin-portal');
-            $config['login']['loginSlug'] = !empty($slug) ? $slug : 'admin-portal';
+            $config['login']['loginSlug'] = self::sanitize_login_slug($_POST['login_slug'] ?? 'admin-portal');
             $config['login']['loginRedirect404'] = !empty($_POST['login_redirect_404']);
             $config['login']['loginIdType'] = in_array($_POST['login_id_type'] ?? 'both', ['both', 'username', 'email'], true) ? $_POST['login_id_type'] : 'both';
             $config['login']['customLogoUrl'] = esc_url_raw($_POST['login_custom_logo_url'] ?? '');
@@ -502,8 +527,7 @@ final class Modern_WP_Admin_Studio {
             $updated = true;
         } elseif ($action === 'save_login') {
             $config['login']['changeLoginUrl'] = !empty($_POST['login_change_url']);
-            $slug = sanitize_title($_POST['login_slug'] ?? 'admin-portal');
-            $config['login']['loginSlug'] = !empty($slug) ? $slug : 'admin-portal';
+            $config['login']['loginSlug'] = self::sanitize_login_slug($_POST['login_slug'] ?? 'admin-portal');
             $config['login']['loginRedirect404'] = !empty($_POST['login_redirect_404']);
             $config['login']['loginIdType'] = in_array($_POST['login_id_type'] ?? 'both', ['both', 'username', 'email'], true) ? $_POST['login_id_type'] : 'both';
             $config['login']['customLogoUrl'] = esc_url_raw($_POST['login_custom_logo_url'] ?? '');
@@ -1806,7 +1830,7 @@ final class Modern_WP_Admin_Studio {
 
         <script>
         jQuery(document).ready(function($) {
-            var presets = <?php echo json_encode($presets_meta); ?>;
+            var presets = <?php echo wp_json_encode($presets_meta); ?>;
 
             // Preset Selection
             $('.mwp-preset-card').on('click', function() {
@@ -2573,7 +2597,7 @@ final class Modern_WP_Admin_Studio {
                                 </label>
                                 <label style="display: block;">
                                     <input type="checkbox" name="fw_lookup_api" value="1" <?php checked(!empty($fw['lookupApi'])); ?> />
-                                    <?php esc_html_e('Fall back to an HTTPS IP geolocation lookup when no Cloudflare header is present (cached 12 hours; unknown locations fail open)', 'gopixel-wp-admin-studio'); ?>
+                                    <?php esc_html_e('Fall back to an HTTPS IP geolocation lookup when no Cloudflare header is present (visitor IPs are sent to ipwho.is, cached 12 hours, unknown locations fail open). Leave this off if visitor IPs must never leave your server; define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php disables the lookup site-wide.', 'gopixel-wp-admin-studio'); ?>
                                 </label>
                             </td>
                         </tr>
@@ -8534,6 +8558,15 @@ class Modern_WP_Security {
         if ($ip === '') {
             return '';
         }
+        // Privacy kill switch: while either of these is set no visitor IP is
+        // ever sent to the third-party provider, whatever the saved settings say.
+        // Unknown locations always fail open, so this can only ever block less.
+        if (defined('MWPAS_DISABLE_GEO_LOOKUP') && MWPAS_DISABLE_GEO_LOOKUP) {
+            return '';
+        }
+        if (!apply_filters('mwp_geo_lookup_enabled', true, $ip)) {
+            return '';
+        }
         $key = 'mwp_geo_' . md5($ip);
         $cached = get_transient($key);
         if (is_string($cached) && $cached !== '') {
@@ -8568,7 +8601,13 @@ class Modern_WP_Security {
 
     public static function get_custom_login_slug() {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
-        return sanitize_title($config['login']['loginSlug'] ?? 'admin-portal') ?: 'admin-portal';
+        $slug = sanitize_title($config['login']['loginSlug'] ?? 'admin-portal');
+        // Also applies to slugs arriving through config import, not just the
+        // settings form.
+        if (class_exists('Modern_WP_Admin_Studio')) {
+            return Modern_WP_Admin_Studio::sanitize_login_slug($slug);
+        }
+        return $slug ?: 'admin-portal';
     }
 
     public static function protect_login_slug() {
@@ -9324,7 +9363,12 @@ class Modern_WP_Caching {
         // Pages rendered for a specific logged-in user must never be served to
         // anyone else, so the user identity is part of the cache key.
         $user_suffix = is_user_logged_in() ? '_u' . get_current_user_id() : '_guest';
-        return md5($is_ssl . '://' . $host . $uri . $mobile_suffix . $user_suffix);
+        // Cache files live under uploads/, and on web servers that ignore
+        // .htaccess (Nginx) the only thing protecting a cached page is its file
+        // name. A salted HMAC keeps those names unguessable, so cached HTML for
+        // a logged-in user cannot be fetched by hashing a known URL.
+        $salt = function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? AUTH_KEY : 'mwp-page-cache');
+        return substr(hash_hmac('sha256', $is_ssl . '://' . $host . $uri . $mobile_suffix . $user_suffix, $salt), 0, 32);
     }
 
     public static function is_cacheable() {
@@ -9607,7 +9651,16 @@ class Modern_WP_Caching {
             $port = !empty($caching['varnishPort']) ? intval($caching['varnishPort']) : 6081;
             $fp = @fsockopen($ip, $port, $errno, $errstr, 2);
             if ($fp) {
-                $out = "PURGE /.* HTTP/1.0\\r\\nHost: " . ($_SERVER['HTTP_HOST'] ?? 'localhost') . "\\r\\nConnection: Close\\r\\n\\r\\n";
+                // The Host header is visitor controlled: strip everything that
+                // could terminate the header line or inject another one.
+                $varnish_host = strtolower(preg_replace('/[^a-z0-9.:-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+                if (empty($varnish_host)) {
+                    $varnish_host = strtolower((string) parse_url(home_url(), PHP_URL_HOST));
+                }
+                if (empty($varnish_host)) {
+                    $varnish_host = 'localhost';
+                }
+                $out = "PURGE /.* HTTP/1.0\\r\\nHost: " . $varnish_host . "\\r\\nConnection: Close\\r\\n\\r\\n";
                 @fwrite($fp, $out);
                 @fclose($fp);
             }
@@ -10051,6 +10104,11 @@ class Modern_WP_Maintenance_Redirects {
             $source = $rule['sourceUrl'] ?? '';
             $target = $rule['targetUrl'] ?? '';
             $code = intval($rule['statusCode'] ?? 301);
+            // An imported config can carry any number here; wp_redirect() would
+            // pass it straight to the status line.
+            if (!in_array($code, [301, 302, 303, 307, 308], true)) {
+                $code = 301;
+            }
             if (empty($source) || empty($target)) continue;
 
             if (!empty($rule['isRegex'])) {
@@ -10909,6 +10967,11 @@ class Modern_WP_Utilities {
     }
 
     public static function render_system_summary() {
+        // Server software, PHP/DB versions and the internal server address are
+        // administrator diagnostics: every role that can open the dashboard
+        // would otherwise see them.
+        if (!current_user_can('manage_options')) return;
+
         global $wpdb;
         $server_software = $_SERVER['SERVER_SOFTWARE'] ?? 'Web Platform';
         $php_version = phpversion();
@@ -14158,6 +14221,8 @@ A unified, ultra-modern glassmorphism WordPress admin suite with integrated CPT 
 
 <strong>🚀 Try it out on your free dummy site:</strong> <a href="https://tastewp.com/r/0Ju0wOa5">Click here =&gt; https://tastewp.com</a>
 
+<strong>☕ Enjoying the plugin?</strong> <a href="https://ko-fi.com/B7Y52BSYP0" target="_blank" rel="noopener"><img height="36" style="border:0;height:36px;vertical-align:middle" src="https://storage.ko-fi.com/cdn/kofi6.png?v=6" alt="Buy Me a Coffee at ko-fi.com" /></a>
+
 == Description ==
 
 GoPixel WP Admin Studio & Toolkit completely redesigns the WordPress administrative panel with glassmorphism effects, customizable sidebar widths (up to 300px), vibrant color themes, and modular tools:
@@ -14195,6 +14260,14 @@ Navigate to Admin Studio -> Caching & Redis, toggle Redis or Memcached, and clic
 = Does changing the login URL stop brute-force attacks? =
 No. The custom login slug hides the default entrance from bots and scanners that only know /wp-login.php, but direct POST requests and \?action= requests to wp-login.php are deliberately let through so other plugins keep working. Treat it as noise reduction, not access control; use the login-attempt limiter and strong passwords for protection.
 
+= Does the country firewall send visitor IPs to a third party? =
+Only if you leave "Fall back to an HTTPS IP geolocation lookup" enabled. Without a Cloudflare header, the visitor IP is sent over HTTPS to ipwho.is and the answer is cached for 12 hours; nothing else is recorded. Turn the option off, or add define("MWPAS_DISABLE_GEO_LOOKUP", true); to wp-config.php (the mwp_geo_lookup_enabled filter does the same from code) and no request is made. The firewall then relies on the CF-IPCountry header only and fails open - visitors whose country cannot be determined are allowed through.
+
+= Do I have to configure my web server for the cache?
+No, but it is recommended on Nginx. Rendered pages and object-cache entries live in wp-content/uploads/mwp-cache/ next to .htaccess, web.config and index.php guards. Apache and IIS act on those files; Nginx ignores them, so add this to your server block and reload:
+location ^~ /wp-content/uploads/mwp-cache/ { deny all; return 403; }
+Cache file names are salted HMACs and cannot be guessed, so this is defence in depth rather than the only protection.
+
 = Is the PHP snippet box sandboxed? =
 No, and it cannot be. A PHP snippet runs through eval() with the same privileges as WordPress itself, so it is equivalent to editing a plugin file: it can read the database, write files and take the whole site down. It is limited to administrators who can already install plugins, and it is not a security boundary. Type CSS, JS or HTML snippets instead unless you specifically need PHP, and set define('MWPAS_DISABLE_PHP_SNIPPETS', true); in wp-config.php to switch the feature off entirely.
 
@@ -14214,6 +14287,19 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 4. Caching and performance acceleration controls.
 
 == Changelog ==
+
+= 1.5.0-rc.4 =
+* Security: the geo firewall's third-party IP lookup can now be switched off site-wide with define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php or the mwp_geo_lookup_enabled filter, independently of the saved firewall settings, so visitor IPs never leave the server. The firewall setting names the provider it contacts.
+* Improved: the readme documents the Nginx deny rule for wp-content/uploads/mwp-cache/ in addition to the .htaccess, web.config and index.php guards the cache already writes.
+* Fixed: the Caching screen pointed at /wp-content/cache/mwp-cache/ while the page cache actually writes to /wp-content/uploads/mwp-cache/.
+
+= 1.5.0-rc.3 =
+* Security: page-cache files are named with a salt-keyed HMAC instead of a plain md5 of the URL, so cached HTML (including pages rendered for a signed-in user) can no longer be fetched by hashing a known URL on servers that ignore .htaccess, such as Nginx.
+* Security: the Varnish purge request strips every character that is not valid in a hostname from the visitor-supplied Host header, closing a header-injection path into the purge request.
+* Security: custom login slugs that WordPress, wp-admin or the plugin's own screens rely on (wp-admin, wp-json, admin, feed, ...) are rejected when saved and when a config is imported, so the login screen can no longer shadow a structural URL and lock an administrator out.
+* Security: the dashboard "At a glance" system summary (server software, PHP/MySQL versions, internal server address) is only rendered for users who can manage the site.
+* Security: redirect status codes are clamped to 301/302/303/307/308 at request time, so an imported config cannot emit an unexpected status line.
+* Improved: the theme preset script is encoded with wp_json_encode().
 
 = 1.5.0-rc.2 =
 * Security: activating an existing snippet now requires the same capability as adding one (unfiltered_html, plus the PHP gate for PHP snippets). Previously a site administrator on multisite could activate a PHP snippet a super admin had left disabled. Pausing a snippet stays available to any administrator.
