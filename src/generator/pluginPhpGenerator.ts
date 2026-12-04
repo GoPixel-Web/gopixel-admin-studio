@@ -13743,6 +13743,45 @@ class WP_Object_Cache {
         return $this->cache_dir . $this->disk_tag($this->group_prefix($group)) . '-' . $this->disk_tag($internal_key) . '.cache';
     }
 
+    // Cached payloads are unserialized without allowing object instantiation.
+    // A tampered or foreign cache entry must not turn into a PHP object
+    // injection gadget: payloads that contain objects are rejected and treated
+    // as a cache miss, so the value is recomputed instead of trusted.
+    //
+    // @return array [value, ok]
+    private function decode_payload($raw) {
+        if (!is_string($raw) || $raw === '') {
+            return [false, false];
+        }
+        $value = @unserialize($raw, ['allowed_classes' => false]);
+        // unserialize() returns false both for a corrupt payload and for a
+        // legitimately cached boolean false; only the latter is valid here.
+        if ($value === false && $raw !== 'b:0;') {
+            return [false, false];
+        }
+        if ($this->has_incomplete_class($value)) {
+            return [false, false];
+        }
+        return [$value, true];
+    }
+
+    private function has_incomplete_class($value, $depth = 0) {
+        if (is_object($value)) {
+            return get_class($value) === '__PHP_Incomplete_Class';
+        }
+        if (is_array($value)) {
+            if ($depth > 8) {
+                return true;
+            }
+            foreach ($value as $item) {
+                if ($this->has_incomplete_class($item, $depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     // Deny direct web access to cache files on Apache and IIS; index.php keeps
     // directory listings closed everywhere else.
     private function protect_cache_dir() {
@@ -13794,8 +13833,13 @@ class WP_Object_Cache {
             try {
                 $raw = $this->redis->get($internal_key);
                 if ($raw !== false && $raw !== null) {
-                    $value = @unserialize($raw);
-                    $found = true;
+                    list($value, $ok) = $this->decode_payload($raw);
+                    if ($ok) {
+                        $found = true;
+                    } else {
+                        // Untrusted payload: drop it and recompute the value.
+                        $this->redis->del($internal_key);
+                    }
                 }
             } catch (Exception $e) {}
         } elseif ($this->memcached) {
@@ -13817,8 +13861,12 @@ class WP_Object_Cache {
                 if ($content && strlen($content) > 10) {
                     $exp = intval(substr($content, 0, 10));
                     if ($exp === 0 || $exp > time()) {
-                        $value = @unserialize(substr($content, 10));
-                        $found = true;
+                        list($value, $ok) = $this->decode_payload(substr($content, 10));
+                        if ($ok) {
+                            $found = true;
+                        } else {
+                            @unlink($file);
+                        }
                     } else {
                         @unlink($file);
                     }
@@ -14089,7 +14137,7 @@ class WP_Object_Cache {
                 if ($raw === false || $raw === null) {
                     return false;
                 }
-                $val = @unserialize($raw);
+                $val = @unserialize($raw, ['allowed_classes' => false]);
                 if (!is_numeric($val)) {
                     return false;
                 }
@@ -14121,7 +14169,7 @@ class WP_Object_Cache {
                 @unlink($file);
                 return false;
             }
-            $val = @unserialize(substr($content, 10));
+            $val = @unserialize(substr($content, 10), ['allowed_classes' => false]);
             if (!is_numeric($val)) {
                 return false;
             }
@@ -14347,8 +14395,11 @@ No, but it is recommended on Nginx. Rendered pages and object-cache entries live
 location ^~ /wp-content/uploads/mwp-cache/ { deny all; return 403; }
 Cache file names are salted HMACs and cannot be guessed, so this is defence in depth rather than the only protection.
 
+= Are cached pages served to logged-in users? =
+No, by default. "Bypass cache for logged-in administrators and users" ships enabled, so every request with a login cookie skips the page cache and is rendered for that specific user; only anonymous visitors get cached HTML. Clearing the checkbox caches front-end pages for signed-in users too, which is what a membership site without per-user markup may want - but anything rendered from the current user (admin bar, private content) can then leak between accounts. Object-cache payloads are also unserialized with allowed_classes disabled, so an entry that contains a PHP object is discarded and recomputed instead of instantiated.
+
 = Is the PHP snippet box sandboxed? =
-No, and it cannot be. A PHP snippet runs through eval() with the same privileges as WordPress itself, so it is equivalent to editing a plugin file: it can read the database, write files and take the whole site down. It is limited to administrators who can already install plugins, and it is not a security boundary. Type CSS, JS or HTML snippets instead unless you specifically need PHP, and set define('MWPAS_DISABLE_PHP_SNIPPETS', true); in wp-config.php to switch the feature off entirely.
+No, and it cannot be. A PHP snippet runs through eval() with the same privileges as WordPress itself, so it is equivalent to editing a plugin file: it can read the database, write files and take the whole site down. This is a deliberate product decision for the stable release, not a defect: the feature exists for administrators who want a scratchpad without FTP access. It is gated in three ways - creating, importing or enabling a PHP snippet requires the unfiltered_html capability (plus manage_options for the Studio screen), the runtime checks the same gates before every eval(), and define('MWPAS_DISABLE_PHP_SNIPPETS', true); in wp-config.php switches the whole feature off so a broken snippet is recoverable without touching the database. It is still not a security boundary. Type CSS, JS or HTML snippets instead unless you specifically need PHP.
 
 == License ==
 
@@ -14366,6 +14417,13 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 4. Caching and performance acceleration controls.
 
 == Changelog ==
+
+= 1.5.0-rc.6 =
+* Security: the object-cache drop-in now deserializes cache payloads with allowed_classes disabled. A payload that cannot be read safely (including a class object such as __PHP_Incomplete_Class) is treated as a cache miss and recomputed, and the unreadable entry is deleted. Object payloads therefore no longer survive a cache round-trip; that is intentional.
+* Documented: the PHP snippet box is a stable-release product decision, not a security boundary. It is administrator-level eval gated by manage_options and unfiltered_html, refuses to create or enable PHP snippets when MWPAS_DISABLE_PHP_SNIPPETS is defined, and can be switched off with the mwp_php_snippets_enabled filter. Both readme FAQs now spell this out.
+* Documented: the readme states that logged-in users bypass the page cache by default (bypassForLoggedIn ships enabled) and that the object-cache drop-in does not store class objects.
+* Added: a PHPUnit smoke suite for settings save/import and the PHP snippet gates, plus a Composer/PHPUnit dev setup. Run npm run test:php; it builds the release ZIP, unpacks it and runs the suite against that exact artifact.
+* Chore: the release ships a settled dependency set (react 19.3.1, @vitejs/plugin-react 6.3.0, tailwindcss and @tailwindcss/vite 4.3.5, @types/node 26.6.11).
 
 = 1.5.0-rc.5 =
 * Security: turning off XML-RPC now closes xmlrpc.php itself. The toggle previously only applied the xmlrpc_enabled filter, which still left unauthenticated calls such as demo.sayHello, system.listMethods and system.multicall answering 200. Every request to the endpoint now returns 403 before the XML-RPC server starts; a site that needs it back can add add_filter('mwp_block_xmlrpc_requests', '__return_false'); to a mu-plugin.

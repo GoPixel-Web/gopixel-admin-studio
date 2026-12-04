@@ -153,6 +153,26 @@ New installs are opt-in. Since 1.3.5, demo post types, taxonomies, field groups,
 - **Nginx cache deny.** The page and object cache write to `wp-content/uploads/mwp-cache/` behind `.htaccess`, `web.config` and `index.php` guards, which Nginx ignores. `readme.txt` now documents `location ^~ /wp-content/uploads/mwp-cache/ { deny all; return 403; }` as defence in depth on top of the salted HMAC file names.
 - **Path corrected.** The Caching screen no longer points at `/wp-content/cache/mwp-cache/` for a folder that lives in uploads.
 
+## Stable-release decisions (1.5.0-rc.6)
+
+Three items from the rc.5 security audit are signed off here so the release does not ship with undocumented posture. None of them changes behaviour that was already shipped in rc.5.
+
+- **PHP snippets stay administrator-level `eval`.** They are a power feature for site owners, not a sandbox. The gates are `manage_options` plus `unfiltered_html`, the feature can be switched off with `define('MWPAS_DISABLE_PHP_SNIPPETS', true);` in `wp-config.php` or the `mwp_php_snippets_enabled` filter, and the readme says plainly that the box is not a security boundary. The kill switch also refuses to create, enable or import PHP snippets while it is defined, so it cannot be defeated through the import screen.
+- **The drop-in no longer trusts serialized payloads.** It deserializes with `allowed_classes` disabled and treats anything unreadable, including a `__PHP_Incomplete_Class`, as a cache miss: the entry is deleted and the value is recomputed. The trade-off is that class objects no longer survive the object cache, which the readme states.
+- **Logged-in page-cache bypass is a default, not a toggle that was forgotten.** `bypassForLoggedIn` ships `true` and the Caching screen exposes it; users can deliberately turn it off when they want cached HTML served to signed-in visitors. The readme documents the default and the trade-off.
+
+## Tests
+
+`npm run test:php` builds the release ZIP, unpacks it into `tests/.build/` and runs the PHPUnit smoke suite against that exact artifact, so the suite covers the file layout that ships rather than a fresh render of the generator. It needs PHP 8.2+ with `openssl`, `zip` and `mbstring` (Composer), plus PHPUnit installed once with `composer install`.
+
+If the host PHP lacks those extensions, install and run PHPUnit in a container instead:
+
+```bash
+docker run --rm -v "$PWD:/app" -w /app wordpress:cli-php8.4 sh -c "curl -sS https://getcomposer.org/installer -o /tmp/ci.php && php /tmp/ci.php --install-dir=/tmp --quiet && php /tmp/composer.phar install --no-interaction && php vendor/bin/phpunit"
+```
+
+The suite stubs the WordPress API and covers the settings save path (capability and nonce gates, TTL clamping, checkbox handling), config import (capability gate, unknown values rejected) and the snippet gates (the `unfiltered_html` requirement for adding and saving snippets, the `MWPAS_DISABLE_PHP_SNIPPETS` kill switch dropping PHP on create, toggle and import, and the two feature filters). It is a smoke suite, not a replacement for the live test matrix.
+
 ## Requirements
 
 | | |

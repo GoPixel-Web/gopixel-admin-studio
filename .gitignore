@@ -4,6 +4,8 @@ build/
 dist/
 release/
 coverage/
+vendor/
+tests/.build/
 .DS_Store
 *.log
 .env*
