@@ -8401,9 +8401,19 @@ class Modern_WP_Security {
 
         if (!empty($sec['disableXmlRpc'])) {
             add_filter('xmlrpc_enabled', '__return_false');
+            // xmlrpc_enabled / xmlrpc_methods only stop methods that need a
+            // login; demo.*, system.listMethods and system.multicall still
+            // answer. Close the endpoint itself for the setting to mean
+            // "XML-RPC off". The filter is the documented break-glass switch.
+            if (apply_filters('mwp_block_xmlrpc_requests', true)) {
+                add_action('init', [__CLASS__, 'block_xmlrpc_requests'], 1);
+            }
         }
         if (!empty($sec['obfuscateAuthorSlugs'])) {
             add_action('template_redirect', [__CLASS__, 'obfuscate_author_archives']);
+            // /wp-json/wp/v2/users answers anonymously with user_login slugs, so
+            // the author-archive 404 above would still leave enumeration open.
+            add_filter('rest_endpoints', [__CLASS__, 'restrict_public_user_endpoints']);
         }
         if (!empty($sec['obfuscateEmailAddresses'])) {
             add_filter('the_content', [__CLASS__, 'obfuscate_emails_in_content'], 99);
@@ -8438,6 +8448,36 @@ class Modern_WP_Security {
         add_filter('login_headertext', [__CLASS__, 'filter_login_headertext']);
         add_filter('login_message', [__CLASS__, 'filter_login_message']);
         add_action('login_footer', [__CLASS__, 'render_login_footer']);
+    }
+
+    /**
+     * Refuse every request to xmlrpc.php while XML-RPC is disabled.
+     *
+     * Runs before WordPress parses the request, replies 403 in plain text and
+     * never boots the XML-RPC server. Logged-in users are not exempt: the
+     * setting disables the endpoint for everyone. Use the
+     * mwp_block_xmlrpc_requests filter to turn this off in an emergency.
+     */
+    public static function block_xmlrpc_requests() {
+        if (empty($_SERVER['REQUEST_URI'])) {
+            return;
+        }
+        $path = wp_parse_url(wp_unslash($_SERVER['REQUEST_URI']), PHP_URL_PATH);
+        if (!is_string($path) || $path === '') {
+            return;
+        }
+        if (strtolower(basename($path)) !== 'xmlrpc.php') {
+            return;
+        }
+
+        status_header(403);
+        nocache_headers();
+        header('Content-Type: text/plain; charset=utf-8');
+        header('X-Robots-Tag: noindex, nofollow');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {
+            echo 'XML-RPC is disabled on this site.';
+        }
+        exit;
     }
 
     /**
@@ -8624,6 +8664,9 @@ class Modern_WP_Security {
             // "Undefined variable $user_login" warning inside the login form.
             $user_login = '';
             $user_email = '';
+            // Same for $error: the login form footer reads it before any
+            // login failure has been recorded on a plain GET.
+            $error = '';
             require_once ABSPATH . 'wp-login.php';
             exit;
         }
@@ -8817,6 +8860,42 @@ class Modern_WP_Security {
             }
             exit;
         }
+    }
+
+    public static function restrict_public_user_endpoints($endpoints) {
+        if (!is_array($endpoints)) {
+            return $endpoints;
+        }
+        // Permission callbacks run after cookie auth, so capabilities are known
+        // by the time this closure runs; filtering the routes themselves would
+        // hide /users from administrators as well.
+        foreach ($endpoints as $route => $handlers) {
+            if (!is_array($handlers) || !preg_match('#^/wp/v2/users(/|$)#', (string) $route)) {
+                continue;
+            }
+            foreach ($handlers as $index => $handler) {
+                // Keys such as 'namespace' hold route metadata, not handlers.
+                if (!is_numeric($index) || !is_array($handler)) {
+                    continue;
+                }
+                $original = $handler['permission_callback'] ?? null;
+                $endpoints[$route][$index]['permission_callback'] = function ($request) use ($original, $route) {
+                    if (current_user_can('list_users')) {
+                        return $original ? call_user_func($original, $request) : true;
+                    }
+                    // A signed-in user still needs /users/me; it only ever returns that user.
+                    if (is_user_logged_in() && preg_match('#^/wp/v2/users/me(/|$)#', $route)) {
+                        return $original ? call_user_func($original, $request) : true;
+                    }
+                    return new WP_Error(
+                        'rest_forbidden',
+                        __('Sorry, you are not allowed to enumerate the users on this site.', 'gopixel-wp-admin-studio'),
+                        ['status' => is_user_logged_in() ? 403 : 401]
+                    );
+                };
+            }
+        }
+        return $endpoints;
     }
 
     public static function render_login_styles() {
@@ -14287,6 +14366,11 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 4. Caching and performance acceleration controls.
 
 == Changelog ==
+
+= 1.5.0-rc.5 =
+* Security: turning off XML-RPC now closes xmlrpc.php itself. The toggle previously only applied the xmlrpc_enabled filter, which still left unauthenticated calls such as demo.sayHello, system.listMethods and system.multicall answering 200. Every request to the endpoint now returns 403 before the XML-RPC server starts; a site that needs it back can add add_filter('mwp_block_xmlrpc_requests', '__return_false'); to a mu-plugin.
+* Security: the author-enumeration block now also covers the REST API. /author/admin/ returned 404, but GET /wp-json/wp/v2/users still answered anonymously with each account's user_login slug; the users endpoints are removed for visitors and for roles without list_users, while /wp/v2/users/me keeps working for signed-in users.
+* Fixed: a plain GET on the custom login slug no longer writes "Undefined variable" PHP warnings into debug.log; the include path now initialises the variables wp-login.php reads on a login form that has not been submitted yet.
 
 = 1.5.0-rc.4 =
 * Security: the geo firewall's third-party IP lookup can now be switched off site-wide with define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php or the mwp_geo_lookup_enabled filter, independently of the saved firewall settings, so visitor IPs never leave the server. The firewall setting names the provider it contacts.
