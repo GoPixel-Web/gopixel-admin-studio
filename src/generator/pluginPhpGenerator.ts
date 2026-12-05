@@ -7671,6 +7671,63 @@ class Modern_WP_Admin_Theme {
                 border-color: rgba(255, 255, 255, 0.12) !important;
                 color: #e2e8f0 !important;
             }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-wrap .components-toggle-group-control,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .components-toggle-group-control {
+                background: rgba(30, 41, 59, 0.6) !important;
+                border-color: rgba(255, 255, 255, 0.12) !important;
+                box-shadow: none !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-wrap .components-toggle-group-control .components-toggle-group-control-option-base:not([aria-checked="true"]):not([aria-pressed="true"]),
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .components-toggle-group-control .components-toggle-group-control-option-base:not([aria-checked="true"]):not([aria-pressed="true"]) {
+                background: transparent !important;
+                color: #cbd5e1 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-wrap .components-toggle-group-control .components-toggle-group-control-option-base:not([aria-checked="true"]):not([aria-pressed="true"]):hover,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .components-toggle-group-control .components-toggle-group-control-option-base:not([aria-checked="true"]):not([aria-pressed="true"]):hover {
+                background: rgba(255, 255, 255, 0.08) !important;
+                color: #f1f5f9 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-notice,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-panel .rank-math-notice,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-panel .rank-math-notice.is-info,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-panel .rank-math-notice.notice-info {
+                background: rgba(30, 41, 59, 0.8) !important;
+                border-color: rgba(255, 255, 255, 0.12) !important;
+                color: #e2e8f0 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-notice .components-notice__content,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-notice p {
+                color: #cbd5e1 !important;
+            }
+            /* Rank Math's option-panel.css paints the options form itself (#fff field-wrap,
+               #f8f9fa tab header, #fbfbfb form footer), which sits outside the tab strip
+               covered above; override those surfaces so the settings screens match. */
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-panel .components-tab-panel__tab-content .field-wrap,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-ui .form-table {
+                background: rgba(15, 23, 42, 0.72) !important;
+                border-color: rgba(255, 255, 255, 0.12) !important;
+                color: #e2e8f0 !important;
+                box-shadow: none !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-header,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-ui.form-footer,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-ui .form-footer,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) form.form-footer {
+                background: rgba(30, 41, 59, 0.6) !important;
+                border-color: rgba(255, 255, 255, 0.12) !important;
+                color: #cbd5e1 !important;
+                box-shadow: none !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-header h2,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-header p,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-ui .form-table th,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-ui .form-table td .description {
+                color: #cbd5e1 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-ui .form-table td h3,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-ui .form-table td strong {
+                color: #f1f5f9 !important;
+            }
             /* --- Light: shared surfaces --- */
             body.wp-admin.mwp-theme-active.mwp-theme-light .wp-filter,
             body.wp-admin.mwp-theme-active.mwp-theme-light .widgets-holder-wrap,
@@ -14564,6 +14621,10 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 4. Caching and performance acceleration controls.
 
 == Changelog ==
+
+= 1.5.0 =
+* Stable release of the 1.5 line. Rolls up the 1.5.0-rc.7 compatibility work: the dark and glass themes now cover Bricks 2.4.x and Rank Math 3.x admin screens, including Rank Math's own options form, toggle groups and info notices, and the --wp-components-color-* tokens keep @wordpress/components based screens on the active theme. The light theme still leaves those plugins' surfaces as they ship.
+* Verified on a live WordPress 7.1.5 install with Elementor Pro 4.4.2, Rank Math Pro 3.0.126 and Bricks 2.4.6 active together, and on the packaged build for the object-cache drop-in and the PHPUnit suite. Requirements are unchanged: WordPress 6.0+ and PHP 7.4+.
 
 = 1.5.0-rc.7 =
 * Fixed: the dark and glass themes now reach Bricks 2.4.x and Rank Math 3.x admin screens. Both plugins rendered light panels inside the dark admin shell, which left their settings, dashboard and SEO screens unreadable on a dark site. Bricks 2.4.x paints its admin from a --brx-admin-* token layer and Rank Math paints its React screens from hard-coded light values; the Studio now overrides those tokens and surfaces for every screen those plugins ship.
