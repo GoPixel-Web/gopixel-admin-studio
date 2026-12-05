@@ -7524,6 +7524,153 @@ class Modern_WP_Admin_Theme {
                 --e-a-dark-color-txt: #cbd5e1;
                 --e-a-dark-color-txt-hover: #f1f5f9;
             }
+            /* --- Dark: @wordpress/components tokens, so React admin apps built on Gutenberg
+                   components (Rank Math, Elementor Home, and others) paint their panels dark too --- */
+            body.mwp-theme-active:not(.mwp-theme-light) {
+                --wp-components-color-background: rgba(15, 23, 42, 0.72);
+                --wp-components-color-foreground: #e2e8f0;
+                --wp-components-color-foreground-inverted: #020617;
+                --wp-components-color-gray-100: rgba(30, 41, 59, 0.6);
+                --wp-components-color-gray-400: rgba(148, 163, 184, 0.55);
+                --wp-components-color-gray-600: #94a3b8;
+                --wp-components-color-gray-700: #cbd5e1;
+                --wp-components-color-gray-800: #e2e8f0;
+            }
+            body.wp-admin.mwp-theme-active.mwp-theme-light {
+                --wp-components-color-background: #ffffff;
+                --wp-components-color-foreground: #0f172a;
+                --wp-components-color-foreground-inverted: #ffffff;
+                --wp-components-color-gray-100: #f1f5f9;
+                --wp-components-color-gray-400: #94a3b8;
+                --wp-components-color-gray-600: #64748b;
+                --wp-components-color-gray-700: #334155;
+                --wp-components-color-gray-800: #1e293b;
+            }
+            /* --- Dark: Bricks 2.x admin screens. Bricks paints its admin UI (settings, license,
+                   system info) from a --brx-admin-* token layer declared on body, so overriding the
+                   tokens covers every screen instead of chasing individual selectors --- */
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) {
+                --brx-admin-bg: rgba(15, 23, 42, 0.72);
+                --brx-admin-bg-page: transparent;
+                --brx-admin-bg-muted: rgba(30, 41, 59, 0.6);
+                --brx-admin-bg-hover: rgba(255, 255, 255, 0.06);
+                --brx-admin-fg: #e2e8f0;
+                --brx-admin-fg-muted: #94a3b8;
+                --brx-admin-fg-faint: #64748b;
+                --brx-admin-border: rgba(255, 255, 255, 0.12);
+                --brx-admin-border-muted: rgba(255, 255, 255, 0.08);
+                --brx-admin-border-input: rgba(255, 255, 255, 0.2);
+                --brx-admin-info-bg: rgba(59, 130, 246, 0.16);
+                --brx-admin-info-text: #93c5fd;
+                --brx-admin-success-bg: rgba(16, 185, 129, 0.16);
+                --brx-admin-success-text: #6ee7b7;
+                --brx-admin-warning-bg: rgba(245, 158, 11, 0.16);
+                --brx-admin-warning-text: #fcd34d;
+                --brx-admin-warning-fg: #fde68a;
+                --brx-admin-error-bg: rgba(239, 68, 68, 0.16);
+                --brx-admin-error-text: #fca5a5;
+                --brx-admin-elevation-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+                --brx-admin-elevation-md: 0 2px 6px rgba(0, 0, 0, 0.4);
+                --brx-admin-elevation-lg: 0 8px 28px rgba(0, 0, 0, 0.45);
+                /* legacy --bricks-* names a few Bricks 2.x admin screens still read */
+                --bricks-bg-light: rgba(15, 23, 42, 0.72);
+                --bricks-border-color: rgba(255, 255, 255, 0.12);
+                --bricks-text-dark: #e2e8f0;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .bricks-admin-wrapper,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .bricks-settings-header,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .bricks-settings-heading {
+                background: transparent !important;
+                color: #e2e8f0 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #bricks-settings .bricks-custom-capabilities-wrapper .bricks-custom-capabilities-transfer-message {
+                background: rgba(30, 41, 59, 0.8) !important;
+                border-color: rgba(255, 255, 255, 0.12) !important;
+                color: #cbd5e1 !important;
+            }
+            /* --- Dark: Rank Math admin app (React, ships hard-coded light surfaces) --- */
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light).rank-math-page #wpwrap,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light).rank-math-page #wpfooter {
+                background: transparent !important;
+                color: #cbd5e1 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-header,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-box,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-gray-box,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tabs-content:not(.rank-math-custom),
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-box-tabs > a.active-tab,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-accordion,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .consent-box,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .dashboard-wrapper,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .dashboard-wrapper:before,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .module-listing .rank-math-box .status,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-import-export .rank-math-settings-backup-form .list-table.with-action {
+                background: rgba(15, 23, 42, 0.72) !important;
+                border-color: rgba(255, 255, 255, 0.12) !important;
+                color: #e2e8f0 !important;
+                box-shadow: none !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-box footer,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-box-tabs,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tabs-navigation:not(.rank-math-custom) a,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab:not(.rank-math-options-panel-content) {
+                background: rgba(30, 41, 59, 0.6) !important;
+                border-color: rgba(255, 255, 255, 0.12) !important;
+                color: #cbd5e1 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tabs-navigation:not(.rank-math-custom) a.active,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab:not(.rank-math-options-panel-content).is-active,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tabs-navigation:not(.rank-math-custom) a:hover,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab:not(.rank-math-options-panel-content):hover {
+                background: rgba(255, 255, 255, 0.08) !important;
+                color: #f1f5f9 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .button,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .button-secondary,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .is-secondary,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-variables-dropdown input[type="text"] {
+                background: rgba(30, 41, 59, 0.8) !important;
+                border-color: rgba(255, 255, 255, 0.16) !important;
+                color: #e2e8f0 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .button:hover,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .button-secondary:hover:not(:disabled),
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page .is-secondary:hover:not(:disabled) {
+                background: rgba(255, 255, 255, 0.1) !important;
+                color: #f1f5f9 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page input[type="text"],
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page input[type="search"],
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page input[type="number"],
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page input[type="url"],
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page textarea,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-page select,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-variables-dropdown {
+                background: rgba(15, 23, 42, 0.6) !important;
+                border-color: rgba(255, 255, 255, 0.16) !important;
+                color: #e2e8f0 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-panel .components-tab-panel__tabs,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-panel .components-tab-panel__tabs-item {
+                background: transparent !important;
+                border-color: rgba(255, 255, 255, 0.12) !important;
+                color: #94a3b8 !important;
+                box-shadow: none !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-panel .components-tab-panel__tabs-item:hover {
+                background: rgba(255, 255, 255, 0.06) !important;
+                color: #e2e8f0 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-panel .components-tab-panel__tabs-item.is-active {
+                background: rgba(255, 255, 255, 0.08) !important;
+                color: #f1f5f9 !important;
+                box-shadow: inset 0 -2px 0 rgba(139, 92, 246, 0.85) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .rank-math-tab-panel .components-tab-panel__tab-content {
+                background: transparent !important;
+                border-color: rgba(255, 255, 255, 0.12) !important;
+                color: #e2e8f0 !important;
+            }
             /* --- Light: shared surfaces --- */
             body.wp-admin.mwp-theme-active.mwp-theme-light .wp-filter,
             body.wp-admin.mwp-theme-active.mwp-theme-light .widgets-holder-wrap,
@@ -14417,6 +14564,11 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 4. Caching and performance acceleration controls.
 
 == Changelog ==
+
+= 1.5.0-rc.7 =
+* Fixed: the dark and glass themes now reach Bricks 2.4.x and Rank Math 3.x admin screens. Both plugins rendered light panels inside the dark admin shell, which left their settings, dashboard and SEO screens unreadable on a dark site. Bricks 2.4.x paints its admin from a --brx-admin-* token layer and Rank Math paints its React screens from hard-coded light values; the Studio now overrides those tokens and surfaces for every screen those plugins ship.
+* Improved: the dark theme also sets the --wp-components-color-* tokens that @wordpress/components based plugin screens read, so React admin apps (Rank Math's dashboard and sidebar, Elementor Home, and others) follow the active theme instead of staying white.
+* Verified against a live WordPress 7.1.5 install with Elementor Pro 4.4.2, Rank Math Pro 3.0.126 and Bricks 2.4.6 active together: no fatals, notices or warnings, page cache still served X-MWP-Cache: HIT (Disk), and the admin still answers 200 on every screen of all three plugins.
 
 = 1.5.0-rc.6 =
 * Security: the object-cache drop-in now deserializes cache payloads with allowed_classes disabled. A payload that cannot be read safely (including a class object such as __PHP_Incomplete_Class) is treated as a cache miss and recomputed, and the unreadable entry is deleted. Object payloads therefore no longer survive a cache round-trip; that is intentional.
