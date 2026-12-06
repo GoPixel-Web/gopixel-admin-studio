@@ -14885,10 +14885,13 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Screenshots ==
 
-1. Glassmorphism admin dashboard with live health metrics and quick shortcuts.
-2. Visual Custom Post Types and custom fields builder.
-3. Security suite with login URL customization and brute-force protection.
-4. Caching and performance acceleration controls.
+1. Maintenance mode with the HTTPS 503 guard and custom page copy.
+2. White Label branding for the admin bar, login screen and footer.
+3. Glassmorphism dashboard with theme health metrics and module shortcuts.
+4. Twelve dark and light glass presets with blur, opacity and sidebar controls.
+5. The module grid: theme, content, security, caching and maintenance tools.
+6. Dark-mode dashboard with cache and PHP engine readouts.
+7. The branded 503 page visitors see while maintenance mode is on.
 
 == Changelog ==
 
@@ -14896,7 +14899,7 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Chore: removed the third-party trial-site link from the readme and builder.
 
 = 1.5.2 =
-* Privacy: the country firewall's ipwho.is geolocation lookup is now opt-in. It ships disabled in the default settings, so a new install makes no third-party request until an administrator enables "Fall back to an HTTPS IP geolocation lookup". The option, the FAQ and the Privacy section say so explicitly; sites that already enabled it keep their saved choice.
+* Privacy: the country firewall's ipwho.is geolocation lookup is now opt-in and ships disabled, so a new install makes no third-party request until an administrator enables it. Saved choices are kept.
 
 = 1.5.1 =
 * Directory preparation: the plugin now releases as GoPixel WP Admin Studio, so the plugin name, slug, folder and text domain all match.
@@ -14905,7 +14908,7 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Chore: the release history from 1.5.0-rc.7 back to 1.0.0 moved into changelog.txt to keep readme.txt small.
 
 = 1.5.0 =
-* Stable release of the 1.5 line. Rolls up the 1.5.0-rc.7 compatibility work: the dark and glass themes now cover Bricks 2.4.x and Rank Math 3.x admin screens, including Rank Math's own options form, toggle groups and info notices, and the --wp-components-color-* tokens keep @wordpress/components based screens on the active theme. The light theme still leaves those plugins' surfaces as they ship.
+* Stable release of the 1.5 line. Rolls up the 1.5.0-rc.7 compatibility work: the dark and glass themes now cover Bricks 2.4.x and Rank Math 3.x admin screens, including Rank Math's options form, toggle groups and info notices, and the --wp-components-color-* tokens keep @wordpress/components screens on the active theme. The light theme leaves those plugins' surfaces as they ship.
 * Verified on a live WordPress 7.1.5 install with Elementor Pro 4.4.2, Rank Math Pro 3.0.126 and Bricks 2.4.6 active together, and on the packaged build for the object-cache drop-in and the PHPUnit suite. Requirements are unchanged: WordPress 6.0+ and PHP 7.4+.
 
 Older release notes (1.5.0-rc.7 through 1.0.0) ship in changelog.txt inside the plugin ZIP.

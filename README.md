@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/banner.svg" alt="GoPixel WP Admin Studio" width="100%" />
+  <img src="docs/wordpress-org/banner-1544x500.png" alt="GoPixel WP Admin Studio" width="100%" />
 </div>
 
 <h3 align="center">Design, secure and accelerate WordPress from one glassmorphism builder.</h3>
@@ -22,6 +22,36 @@ Everything is configured in the bundled visual builder and exported as a single 
 **Keywords:** WordPress admin theme · dark mode admin · custom post types · custom fields · ACF alternative · WordPress security · login customizer · Redis object cache · page cache · white label · code snippets · bloat cleaner.
 
 **Install:** [download the ZIP from Releases](https://github.com/GoPixel-Web/gopixel-admin-studio/releases/latest) → **Plugins → Add New → Upload Plugin** → activate → open **Admin Studio** in the dashboard.
+
+## Screenshots
+
+**1. Maintenance mode with the HTTPS 503 guard and custom page copy.**
+
+![Maintenance mode with the HTTPS 503 guard](docs/wordpress-org/screenshot-1.png)
+
+**2. White Label branding for the admin bar, login screen and footer.**
+
+![White Label settings](docs/wordpress-org/screenshot-2.png)
+
+**3. Glassmorphism dashboard with theme health metrics and module shortcuts.**
+
+![Glassmorphism dashboard](docs/wordpress-org/screenshot-3.png)
+
+**4. Twelve dark and light glass presets with blur, opacity and sidebar controls.**
+
+![Theme presets and glass tuning](docs/wordpress-org/screenshot-4.png)
+
+**5. The module grid: theme, content, security, caching and maintenance tools.**
+
+![Module grid](docs/wordpress-org/screenshot-5.png)
+
+**6. Dark-mode dashboard with cache and PHP engine readouts.**
+
+![Dark-mode dashboard](docs/wordpress-org/screenshot-6.png)
+
+**7. The branded 503 page visitors see while maintenance mode is on.**
+
+![Maintenance page](docs/wordpress-org/screenshot-7.png)
 
 ## What this repository is
 
@@ -81,7 +111,8 @@ src/
 └── version.ts                  APP_VERSION and PLUGIN_VERSION
 scripts/build-plugin.ts         headless ZIP build for CI
 .github/workflows/release.yml   tag-driven release pipeline
-docs/banner.svg                 this README's banner
+docs/banner.svg                 source art for the banner
+docs/wordpress-org/             banner, icon and screenshot images used by this README and the WordPress.org listing
 ```
 
 ## How generation works
