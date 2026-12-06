@@ -20,6 +20,16 @@
 
 ---
 
+## What is GoPixel WP Admin Studio?
+
+A free, GPL WordPress plugin that replaces the default admin experience. It ships a **glassmorphism dark-mode admin theme**, a custom post type and custom field builder (a self-hosted **ACF alternative**), a **login customizer**, a **security and login-hardening suite**, **Redis/object and page caching**, a bloat cleaner, code snippets, redirects, maintenance mode and **white label** mode.
+
+Everything is configured in the bundled visual builder and exported as a single installable ZIP: no account, no external service, no telemetry.
+
+**Keywords:** WordPress admin theme · dark mode admin · custom post types · custom fields · ACF alternative · WordPress security · login customizer · Redis object cache · page cache · white label · code snippets · bloat cleaner.
+
+**Install:** [download the ZIP from Releases](https://github.com/GoPixel-Web/gopixel-admin-studio/releases/latest) → **Plugins → Add New → Upload Plugin** → activate → open **Admin Studio** in the dashboard.
+
 ## What this repository is
 
 This repo holds **the builder that generates the plugin**, not hand-written plugin files.
