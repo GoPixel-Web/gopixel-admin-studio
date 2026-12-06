@@ -14837,8 +14837,6 @@ GoPixel WP Admin Studio completely redesigns the WordPress administrative panel 
 2. Click "Activate".
 3. Head to the "Admin Studio" menu in your WordPress dashboard to customize themes, register CPTs, and toggle features.
 
-No WordPress site handy? Spin up a free throwaway instance at https://tastewp.com and upload the ZIP there.
-
 == Frequently Asked Questions ==
 
 = Does this work with WordPress 6.7+? =

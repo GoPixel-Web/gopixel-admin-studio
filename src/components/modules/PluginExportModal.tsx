@@ -128,14 +128,6 @@ export const PluginExportModal: React.FC<PluginExportModalProps> = ({
               <p>1. Download the generated ZIP.</p>
               <p>2. In your WordPress site, go to <strong>Plugins → Add New → Upload Plugin</strong>.</p>
               <p>3. Choose <code>gopixel-wp-admin-studio.zip</code> and click <strong>Activate</strong>.</p>
-              <a
-                href="https://tastewp.com/r/0Ju0wOa5"
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 flex items-start gap-1.5 px-2.5 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/25 font-semibold leading-snug transition-colors"
-              >
-                🚀 Try it out on your free dummy site: Click here =&gt; https://tastewp.com
-              </a>
             </div>
           </div>
 
