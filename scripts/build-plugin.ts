@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
-import { generatePluginFiles } from '../src/generator/pluginPhpGenerator';
+import { generatePluginFiles, isBase64PluginFile } from '../src/generator/pluginPhpGenerator';
 import { INITIAL_CONFIG } from '../src/data/initialConfig';
 import { PLUGIN_VERSION } from '../src/version';
 
@@ -16,7 +16,7 @@ async function main() {
   if (!folder) throw new Error('Failed to create zip root folder');
 
   Object.entries(files).forEach(([filePath, content]) => {
-    folder.file(filePath, content);
+    folder.file(filePath, content, { base64: isBase64PluginFile(filePath) });
   });
 
   const buffer = await zip.generateAsync({

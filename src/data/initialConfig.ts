@@ -379,7 +379,7 @@ export const INITIAL_CONFIG: PluginConfig = {
     countries: [],
     message: 'Access from your region is not permitted.',
     useCloudflareHeader: false,
-    lookupApi: true,
+    lookupApi: false, // opt-in: no visitor IP is sent to ipwho.is unless enabled
   },
   snippets: [],
   customAdminCss: '',

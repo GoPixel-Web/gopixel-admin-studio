@@ -1,6 +1,6 @@
 import JSZip from 'jszip';
 import { PluginConfig } from '../types';
-import { generatePluginFiles } from './pluginPhpGenerator';
+import { generatePluginFiles, isBase64PluginFile } from './pluginPhpGenerator';
 
 export async function exportPluginZip(config: PluginConfig, filename = 'gopixel-wp-admin-studio.zip'): Promise<Blob> {
   const zip = new JSZip();
@@ -13,7 +13,7 @@ export async function exportPluginZip(config: PluginConfig, filename = 'gopixel-
   const files = generatePluginFiles(config);
 
   Object.entries(files).forEach(([filePath, content]) => {
-    pluginFolder.file(filePath, content);
+    pluginFolder.file(filePath, content, { base64: isBase64PluginFile(filePath) });
   });
 
   const blob = await zip.generateAsync({

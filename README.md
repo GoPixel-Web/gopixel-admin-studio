@@ -149,7 +149,7 @@ New installs are opt-in. Since 1.3.5, demo post types, taxonomies, field groups,
 
 ## Privacy and server hardening (1.5.0-rc.4)
 
-- **Geo lookup kill switch.** The country firewall's fallback lookup is the only path that sends a visitor IP off the server (over HTTPS to `ipwho.is`, cached 12 h). `define('MWPAS_DISABLE_GEO_LOOKUP', true);` in `wp-config.php` or the `mwp_geo_lookup_enabled` filter now disables it site-wide regardless of the saved settings, and the firewall fails open when the country is unknown. The admin toggle and the readme name the provider it contacts.
+- **Geo lookup kill switch.** The country firewall's fallback lookup is the only path that sends a visitor IP off the server (over HTTPS to `ipwho.is`, cached 12 h). `define('MWPAS_DISABLE_GEO_LOOKUP', true);` in `wp-config.php` or the `mwp_geo_lookup_enabled` filter now disables it site-wide regardless of the saved settings, and the firewall fails open when the country is unknown. The admin toggle and the readme name the provider it contacts. Since 1.5.2 the lookup is opt-in: the default setting is off, so a fresh install makes no request until an administrator enables it (sites that already enabled it keep that saved choice).
 - **Nginx cache deny.** The page and object cache write to `wp-content/uploads/mwp-cache/` behind `.htaccess`, `web.config` and `index.php` guards, which Nginx ignores. `readme.txt` now documents `location ^~ /wp-content/uploads/mwp-cache/ { deny all; return 403; }` as defence in depth on top of the salted HMAC file names.
 - **Path corrected.** The Caching screen no longer points at `/wp-content/cache/mwp-cache/` for a folder that lives in uploads.
 

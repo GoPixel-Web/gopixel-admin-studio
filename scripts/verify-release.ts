@@ -11,8 +11,12 @@ import JSZip from 'jszip';
  */
 
 const PLUGIN_SLUG = 'gopixel-wp-admin-studio';
-const EXPECTED_TAGS =
+// The plugin header may list the full feature set; the directory accepts at
+// most five readme tags, so the two lists are deliberately different.
+const EXPECTED_HEADER_TAGS =
   'admin theme, glassmorphism, custom post types, acf alternative, security, login customizer, bloat cleaner, cache, dark mode, redis, code snippets, white label';
+const EXPECTED_README_TAGS = 'admin theme, dark mode, custom post types, security, cache';
+const MAX_README_BYTES = 10240;
 
 const failures: string[] = [];
 
@@ -76,8 +80,17 @@ async function main(): Promise<void> {
 
   expect('readme.txt Stable tag', single(/^Stable tag:\s*(.+)$/m, readme), appVersion);
   expect('plugin header Version', single(/^\s*\*\s*Version:\s*(.+)$/m, plugin), appVersion);
-  expect('plugin header Tags', single(/^\s*\*\s*Tags:\s*(.+)$/m, plugin), EXPECTED_TAGS);
-  expect('readme.txt Tags', single(/^Tags:\s*(.+)$/m, readme), EXPECTED_TAGS);
+  expect('plugin header Tags', single(/^\s*\*\s*Tags:\s*(.+)$/m, plugin), EXPECTED_HEADER_TAGS);
+  expect('readme.txt Tags', single(/^Tags:\s*(.+)$/m, readme), EXPECTED_README_TAGS);
+
+  const readmeBytes = Buffer.byteLength(readme, 'utf8');
+  if (readmeBytes > MAX_README_BYTES) {
+    failures.push(`readme.txt is ${readmeBytes} bytes, over the ${MAX_README_BYTES}-byte directory limit.`);
+  }
+
+  if (!zip.file(`${PLUGIN_SLUG}/changelog.txt`)) {
+    failures.push(`${zipName}: full changelog.txt is missing.`);
+  }
 
   expect(
     'readme.txt changelog entry',

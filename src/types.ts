@@ -171,7 +171,7 @@ export interface GeoFirewallSettings {
   countries: string[];          // ISO 3166-1 alpha-2 codes
   message: string;              // shown on the 403 block screen
   useCloudflareHeader: boolean; // trust CF-IPCountry when the site is behind Cloudflare
-  lookupApi: boolean;           // fallback IP -> country lookup when no Cloudflare header is present
+  lookupApi: boolean;           // opt-in fallback IP -> country lookup (ipwho.is) when no Cloudflare header is present
 }
 
 export interface CodeSnippet {

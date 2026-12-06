@@ -3,6 +3,20 @@ import { GLASS_PRESETS } from '../data/initialConfig';
 import { COUNTRY_CODES } from '../data/countries';
 import { PLUGIN_VERSION } from '../version';
 import { LICENSE_TEXT } from './licenseText';
+import {
+  FONT_PLUS_JAKARTA_SANS_BASE64,
+  FONT_JETBRAINS_MONO_BASE64,
+  OFL_PLUS_JAKARTA_SANS,
+  OFL_JETBRAINS_MONO,
+} from './pluginFonts';
+
+/**
+ * Entries whose generator value is a base64 payload rather than UTF-8 text.
+ * Consumers must pass { base64: true } to JSZip for these paths.
+ */
+export function isBase64PluginFile(filePath: string): boolean {
+  return /\.woff2$/i.test(filePath);
+}
 
 export interface GeneratedPluginFiles {
   'gopixel-wp-admin-studio.php': string;
@@ -17,7 +31,12 @@ export interface GeneratedPluginFiles {
   'dropins/object-cache.php': string;
   'assets/css/admin-glass.css': string;
   'assets/js/admin-glass.js': string;
+  'assets/fonts/plus-jakarta-sans-latin.woff2': string;
+  'assets/fonts/jetbrains-mono-latin.woff2': string;
+  'assets/fonts/OFL-PlusJakartaSans.txt': string;
+  'assets/fonts/OFL-JetBrainsMono.txt': string;
   'readme.txt': string;
+  'changelog.txt': string;
   'uninstall.php': string;
   'LICENSE': string;
 }
@@ -54,9 +73,9 @@ export function generatePluginFiles(rawConfig: PluginConfig): GeneratedPluginFil
   // 1. Main bootstrap file
   const mainPhp = `<?php
 /**
- * Plugin Name:       GoPixel WP Admin Studio & Toolkit
+ * Plugin Name:       GoPixel WP Admin Studio
  * Plugin URI:        https://github.com/GoPixel-Web/gopixel-admin-studio
- * Description:       Supercharge WordPress with an ultra-modern glassmorphism admin panel, Custom Content Types (CPT & custom fields alternative to ACF Pro), security hardening, code snippets manager, login customizer, bloat remover, and maintenance suite. Try it out on your free dummy site: https://tastewp.com/r/0Ju0wOa5
+ * Description:       Supercharge WordPress with an ultra-modern glassmorphism admin panel, Custom Content Types (CPT & custom fields alternative to ACF Pro), security hardening, code snippets manager, login customizer, bloat remover, and maintenance suite.
  * Version:           ${PLUGIN_VERSION}
  * Requires at least: 6.0
  * Requires PHP:      7.4
@@ -2494,7 +2513,9 @@ final class Modern_WP_Admin_Studio {
             'countries' => [],
             'message' => 'Access from your region is not permitted.',
             'useCloudflareHeader' => false,
-            'lookupApi' => true,
+            // Opt-in: no visitor IP leaves the server unless an administrator
+            // ticks the geolocation lookup on this screen.
+            'lookupApi' => false,
         ], (array) ($config['firewall'] ?? []));
         $fw_enabled = !empty($fw['enabled']);
         $fw_mode = ($fw['mode'] ?? 'block') === 'allow' ? 'allow' : 'block';
@@ -2597,7 +2618,7 @@ final class Modern_WP_Admin_Studio {
                                 </label>
                                 <label style="display: block;">
                                     <input type="checkbox" name="fw_lookup_api" value="1" <?php checked(!empty($fw['lookupApi'])); ?> />
-                                    <?php esc_html_e('Fall back to an HTTPS IP geolocation lookup when no Cloudflare header is present (visitor IPs are sent to ipwho.is, cached 12 hours, unknown locations fail open). Leave this off if visitor IPs must never leave your server; define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php disables the lookup site-wide.', 'gopixel-wp-admin-studio'); ?>
+                                    <?php esc_html_e('Opt-in: fall back to an HTTPS IP geolocation lookup when no Cloudflare header is present. Off by default - only when you enable it is the visitor IP sent to ipwho.is (cached 12 hours, unknown locations fail open). Leave it off if visitor IPs must never leave your server; define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php disables the lookup site-wide.', 'gopixel-wp-admin-studio'); ?>
                                 </label>
                             </td>
                         </tr>
@@ -4810,17 +4831,12 @@ class Modern_WP_Admin_Theme {
     }
 
     public static function enqueue_glass_assets() {
-        // Enqueue Google Fonts (Plus Jakarta Sans & JetBrains Mono) for authentic Studio typography
-        wp_enqueue_style(
-            'mwp-google-fonts',
-            'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap',
-            [],
-            null
-        );
+        // Typography ships in assets/fonts and is declared at the top of
+        // admin-glass.css, so the admin makes no external font request.
         wp_enqueue_style(
             'mwp-admin-glass',
             MWPAS_PLUGIN_URL . 'assets/css/admin-glass.css',
-            ['mwp-google-fonts'],
+            [],
             MWPAS_VERSION . '.' . time()
         );
         wp_enqueue_script(
@@ -4834,15 +4850,9 @@ class Modern_WP_Admin_Theme {
 
     public static function enqueue_login_glass() {
         wp_enqueue_style(
-            'mwp-google-fonts',
-            'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap',
-            [],
-            null
-        );
-        wp_enqueue_style(
             'mwp-login-glass',
             MWPAS_PLUGIN_URL . 'assets/css/admin-glass.css',
-            ['mwp-google-fonts'],
+            [],
             MWPAS_VERSION . '.' . time()
         );
     }
@@ -11531,6 +11541,25 @@ class Modern_WP_WhiteLabel {
   // 9. CSS asset
   const isLightMode = config.theme.mode === 'light';
   const adminGlassCss = `/* GoPixel WP Admin Studio - Glassmorphism UI (Scoped under .mwp-theme-active) */
+
+/* Self-hosted admin typefaces (SIL OFL 1.1, see assets/fonts/OFL-*.txt).
+   Paths are relative to this stylesheet, so the admin and the login screen
+   never request a font from fonts.googleapis.com. */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('../fonts/plus-jakarta-sans-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../fonts/jetbrains-mono-latin.woff2') format('woff2');
+}
+
 :root {
   --mwp-primary: ${config.theme.primaryColor};
   --mwp-accent: ${config.theme.accentColor};
@@ -14537,94 +14566,9 @@ function wp_cache_reset() {
 `;
 
   // 12. Readme file
-  const readmeTxt = `=== GoPixel WP Admin Studio & Toolkit ===
-Contributors: gopixel
-Donate link: https://gopixel.in
-Tags: admin theme, glassmorphism, custom post types, acf alternative, security, login customizer, bloat cleaner, cache, dark mode, redis, code snippets, white label
-Requires at least: 6.0
-Tested up to: 7.1
-Requires PHP: 7.4
-Stable tag: ${PLUGIN_VERSION}
-License: GPLv2 or later
-License URI: https://www.gnu.org/licenses/gpl-2.0.html
-
-A unified, ultra-modern glassmorphism WordPress admin suite with integrated CPT & Custom Fields, Security Hardening, Snippets Manager, and Optimizer.
-
-<strong>🚀 Try it out on your free dummy site:</strong> <a href="https://tastewp.com/r/0Ju0wOa5">Click here =&gt; https://tastewp.com</a>
-
-<strong>☕ Enjoying the plugin?</strong> <a href="https://ko-fi.com/B7Y52BSYP0" target="_blank" rel="noopener"><img height="36" style="border:0;height:36px;vertical-align:middle" src="https://storage.ko-fi.com/cdn/kofi6.png?v=6" alt="Buy Me a Coffee at ko-fi.com" /></a>
-
-== Description ==
-
-GoPixel WP Admin Studio & Toolkit completely redesigns the WordPress administrative panel with glassmorphism effects, customizable sidebar widths (up to 300px), vibrant color themes, and modular tools:
-* Custom Content Types: Register CPTs, taxonomies, and custom field groups with page builder integrations (Bricks, Breakdance, Oxygen, Elementor, WPML).
-* Content Duplication & Drag-and-Drop ordering.
-* SVG & AVIF upload support with sanitization.
-* Admin bar cleaner and custom links.
-* Admin Notices drawer.
-* Security Suite: Change login URL, limit login attempts, password policy, XML-RPC protection.
-* Optimizer: Disable Gutenberg, REST API non-auth, feeds, embeds, and 15+ smaller components.
-* Caching & Acceleration: Page Caching, LiteSpeed headers & ESI, and Redis/Memcached object-cache drop-in.
-* Code Snippets manager: CSS, JS, HTML, PHP. PHP snippets are raw code executed on your server, exactly like editing a plugin file - see the FAQ before using them.
-* Maintenance Mode & 301/302 Redirect Manager.
-* White Label: an optional, fully opt-in layer that replaces WordPress branding with your own name, logo, footer, login branding and email sender name. Nothing is forced - every area has its own switch and the master switch is off by default.
-
-== Installation ==
-
-1. Upload \`gopixel-wp-admin-studio.zip\` via Plugins -> Add New -> Upload Plugin.
-2. Click "Activate".
-3. Head to the "Admin Studio" menu in your WordPress dashboard to customize themes, register CPTs, and toggle features.
-
-No WordPress site handy? <strong>Try it out on your free dummy site:</strong> <a href="https://tastewp.com/r/0Ju0wOa5">Click here =&gt; https://tastewp.com</a>
-
-== Frequently Asked Questions ==
-
-= Does this work with WordPress 6.7+? =
-Yes. The plugin supports WordPress 6.0 and newer and was tested up to WordPress 7.1.
-
-= Can I use this on multisite? =
-Yes, per site. Activate the plugin on each site you want to customize: settings, snippets, fields, caching and the object-cache drop-in are stored per site. There is no network-wide settings screen, and the plugin does not claim network activation (Network: false).
-
-= How do I enable persistent object caching? =
-Navigate to Admin Studio -> Caching & Redis, toggle Redis or Memcached, and click Install Object Cache Drop-in.
-
-= Does changing the login URL stop brute-force attacks? =
-No. The custom login slug hides the default entrance from bots and scanners that only know /wp-login.php, but direct POST requests and \?action= requests to wp-login.php are deliberately let through so other plugins keep working. Treat it as noise reduction, not access control; use the login-attempt limiter and strong passwords for protection.
-
-= Does the country firewall send visitor IPs to a third party? =
-Only if you leave "Fall back to an HTTPS IP geolocation lookup" enabled. Without a Cloudflare header, the visitor IP is sent over HTTPS to ipwho.is and the answer is cached for 12 hours; nothing else is recorded. Turn the option off, or add define("MWPAS_DISABLE_GEO_LOOKUP", true); to wp-config.php (the mwp_geo_lookup_enabled filter does the same from code) and no request is made. The firewall then relies on the CF-IPCountry header only and fails open - visitors whose country cannot be determined are allowed through.
-
-= Do I have to configure my web server for the cache?
-No, but it is recommended on Nginx. Rendered pages and object-cache entries live in wp-content/uploads/mwp-cache/ next to .htaccess, web.config and index.php guards. Apache and IIS act on those files; Nginx ignores them, so add this to your server block and reload:
-location ^~ /wp-content/uploads/mwp-cache/ { deny all; return 403; }
-Cache file names are salted HMACs and cannot be guessed, so this is defence in depth rather than the only protection.
-
-= Are cached pages served to logged-in users? =
-No, by default. "Bypass cache for logged-in administrators and users" ships enabled, so every request with a login cookie skips the page cache and is rendered for that specific user; only anonymous visitors get cached HTML. Clearing the checkbox caches front-end pages for signed-in users too, which is what a membership site without per-user markup may want - but anything rendered from the current user (admin bar, private content) can then leak between accounts. Object-cache payloads are also unserialized with allowed_classes disabled, so an entry that contains a PHP object is discarded and recomputed instead of instantiated.
-
-= Is the PHP snippet box sandboxed? =
-No, and it cannot be. A PHP snippet runs through eval() with the same privileges as WordPress itself, so it is equivalent to editing a plugin file: it can read the database, write files and take the whole site down. This is a deliberate product decision for the stable release, not a defect: the feature exists for administrators who want a scratchpad without FTP access. It is gated in three ways - creating, importing or enabling a PHP snippet requires the unfiltered_html capability (plus manage_options for the Studio screen), the runtime checks the same gates before every eval(), and define('MWPAS_DISABLE_PHP_SNIPPETS', true); in wp-config.php switches the whole feature off so a broken snippet is recoverable without touching the database. It is still not a security boundary. Type CSS, JS or HTML snippets instead unless you specifically need PHP.
-
-== License ==
-
-GoPixel WP Admin Studio & Toolkit is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version.
-
-This plugin is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
-
-The full licence text ships with the plugin in LICENSE and is also available at https://www.gnu.org/licenses/gpl-2.0.html.
-
-== Screenshots ==
-
-1. Glassmorphism admin dashboard with live health metrics and quick shortcuts.
-2. Visual Custom Post Types and custom fields builder.
-3. Security suite with login URL customization and brute-force protection.
-4. Caching and performance acceleration controls.
-
-== Changelog ==
-
-= 1.5.0 =
-* Stable release of the 1.5 line. Rolls up the 1.5.0-rc.7 compatibility work: the dark and glass themes now cover Bricks 2.4.x and Rank Math 3.x admin screens, including Rank Math's own options form, toggle groups and info notices, and the --wp-components-color-* tokens keep @wordpress/components based screens on the active theme. The light theme still leaves those plugins' surfaces as they ship.
-* Verified on a live WordPress 7.1.5 install with Elementor Pro 4.4.2, Rank Math Pro 3.0.126 and Bricks 2.4.6 active together, and on the packaged build for the object-cache drop-in and the PHPUnit suite. Requirements are unchanged: WordPress 6.0+ and PHP 7.4+.
+  // Full pre-1.5.1 release history. It ships as changelog.txt instead of
+  // readme.txt so the readme stays small enough for the directory parser.
+  const changelogTxt = `=== Changelog (older releases) ===
 
 = 1.5.0-rc.7 =
 * Fixed: the dark and glass themes now reach Bricks 2.4.x and Rank Math 3.x admin screens. Both plugins rendered light panels inside the dark admin shell, which left their settings, dashboard and SEO screens unreadable on a dark site. Bricks 2.4.x paints its admin from a --brx-admin-* token layer and Rank Math paints its React screens from hard-coded light values; the Studio now overrides those tokens and surfaces for every screen those plugins ship.
@@ -14857,89 +14801,121 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Ultra-modern glassmorphism admin panel with customizable Lite and Dark modes.
 * Comprehensive Security Hardening suite (login cloaking, brute force limiter, 2FA, password policy).
 * Built-in Code Snippets Manager, Performance Optimizer, and Redis/Memcached Object Cache drop-in.
+`;
+
+  const readmeTxt = `=== GoPixel WP Admin Studio ===
+Contributors: gopixel
+Donate link: https://gopixel.in
+Tags: admin theme, dark mode, custom post types, security, cache
+Requires at least: 6.0
+Tested up to: 7.1
+Requires PHP: 7.4
+Stable tag: ${PLUGIN_VERSION}
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Glassmorphism admin theme with custom post types, custom fields, security hardening, code snippets, caching and white label tools.
+
+== Description ==
+
+GoPixel WP Admin Studio completely redesigns the WordPress administrative panel with glassmorphism effects, customizable sidebar widths (up to 300px), vibrant color themes, and modular tools:
+* Custom Content Types: Register CPTs, taxonomies, and custom field groups with page builder integrations (Bricks, Breakdance, Oxygen, Elementor, WPML).
+* Content Duplication & Drag-and-Drop ordering.
+* SVG & AVIF upload support with sanitization.
+* Admin bar cleaner and custom links.
+* Admin Notices drawer.
+* Security Suite: Change login URL, limit login attempts, password policy, XML-RPC protection.
+* Optimizer: Disable Gutenberg, REST API non-auth, feeds, embeds, and 15+ smaller components.
+* Caching & Acceleration: Page Caching, LiteSpeed headers & ESI, and Redis/Memcached object-cache drop-in.
+* Code Snippets manager: CSS, JS, HTML, PHP. PHP snippets are raw code executed on your server, exactly like editing a plugin file - see the FAQ before using them.
+* Maintenance Mode & 301/302 Redirect Manager.
+* White Label: an optional, fully opt-in layer that replaces WordPress branding with your own name, logo, footer, login branding and email sender name. Nothing is forced - every area has its own switch and the master switch is off by default.
+
+== Installation ==
+
+1. Upload \`gopixel-wp-admin-studio.zip\` via Plugins -> Add New -> Upload Plugin.
+2. Click "Activate".
+3. Head to the "Admin Studio" menu in your WordPress dashboard to customize themes, register CPTs, and toggle features.
+
+No WordPress site handy? Spin up a free throwaway instance at https://tastewp.com and upload the ZIP there.
+
+== Frequently Asked Questions ==
+
+= Does this work with WordPress 6.7+? =
+Yes. The plugin supports WordPress 6.0 and newer and was tested up to WordPress 7.1.
+
+= Can I use this on multisite? =
+Yes, per site. Activate the plugin on each site you want to customize: settings, snippets, fields, caching and the object-cache drop-in are stored per site. There is no network-wide settings screen, and the plugin does not claim network activation (Network: false).
+
+= How do I enable persistent object caching? =
+Navigate to Admin Studio -> Caching & Redis, toggle Redis or Memcached, and click Install Object Cache Drop-in.
+
+= Does changing the login URL stop brute-force attacks? =
+No. The custom login slug hides the default entrance from bots and scanners that only know /wp-login.php, but direct POST requests and \?action= requests to wp-login.php are deliberately let through so other plugins keep working. Treat it as noise reduction, not access control; use the login-attempt limiter and strong passwords for protection.
+
+= Does the country firewall send visitor IPs to a third party? =
+Only if you switch it on. The "Fall back to an HTTPS IP geolocation lookup" option ships disabled, so a new install makes no such request. When you enable it and a request carries no Cloudflare header, the visitor IP is sent over HTTPS to ipwho.is and the answer is cached for 12 hours; nothing else is recorded. With the option off no request is made and the firewall relies on the CF-IPCountry header only, failing open when the country is unknown. define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php (or the mwp_geo_lookup_enabled filter) blocks the lookup site-wide even when the option is on.
+
+= Do I have to configure my web server for the cache?
+No, but it is recommended on Nginx. Rendered pages and object-cache entries live in wp-content/uploads/mwp-cache/ next to .htaccess, web.config and index.php guards. Apache and IIS act on those files; Nginx ignores them, so add this to your server block and reload:
+location ^~ /wp-content/uploads/mwp-cache/ { deny all; return 403; }
+Cache file names are salted HMACs and cannot be guessed, so this is defence in depth rather than the only protection.
+
+= Are cached pages served to logged-in users? =
+No, by default. "Bypass cache for logged-in administrators and users" ships enabled, so every request with a login cookie skips the page cache and is rendered for that specific user; only anonymous visitors get cached HTML. Clearing the checkbox caches front-end pages for signed-in users too, which is what a membership site without per-user markup may want - but anything rendered from the current user (admin bar, private content) can then leak between accounts. Object-cache payloads are also unserialized with allowed_classes disabled, so an entry that contains a PHP object is discarded and recomputed instead of instantiated.
+
+= Is the PHP snippet box sandboxed? =
+No, and it cannot be. A PHP snippet runs through eval() with the same privileges as WordPress itself, so it is equivalent to editing a plugin file: it can read the database, write files and take the whole site down. This is a deliberate product decision for the stable release, not a defect: the feature exists for administrators who want a scratchpad without FTP access. It is gated in three ways - creating, importing or enabling a PHP snippet requires the unfiltered_html capability (plus manage_options for the Studio screen), the runtime checks the same gates before every eval(), and define('MWPAS_DISABLE_PHP_SNIPPETS', true); in wp-config.php switches the whole feature off so a broken snippet is recoverable without touching the database. It is still not a security boundary. Type CSS, JS or HTML snippets instead unless you specifically need PHP.
+
+== Privacy ==
+
+This plugin runs on your own server. Nothing is sent anywhere unless you switch on a feature that needs a third-party service, and every one of those is listed here:
+
+* Country firewall geolocation: opt-in and off by default. Only when you enable the "Fall back to an HTTPS IP geolocation lookup" option is the visitor IP address sent over HTTPS to ipwho.is (https://ipwho.is), and the country answer is cached for 12 hours. This is the only third-party front-end request the plugin can make. With the option off, or with define('MWPAS_DISABLE_GEO_LOOKUP', true); in wp-config.php, no request is made.
+* Cloudflare cache purge: only runs when you save a Cloudflare API token and press Purge, and it posts to api.cloudflare.com.
+* Varnish purge: only runs when you configure a Varnish host and port, and the plugin opens a socket to that host.
+* Google Fonts: not used. Both admin typefaces ship inside the plugin as local WOFF2 files.
+* What is stored on your site: settings and snippets in the options table, and the page/object cache in wp-content/uploads/mwp-cache/. No telemetry, usage data or credentials are sent to the plugin author. Deleting the plugin removes its options, transients, cache files and the object-cache drop-in.
+
+== License ==
+
+GoPixel WP Admin Studio is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 2 of the License, or (at your option) any later version.
+
+This plugin is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+The full licence text ships with the plugin in LICENSE and is also available at https://www.gnu.org/licenses/gpl-2.0.html.
+
+== Screenshots ==
+
+1. Glassmorphism admin dashboard with live health metrics and quick shortcuts.
+2. Visual Custom Post Types and custom fields builder.
+3. Security suite with login URL customization and brute-force protection.
+4. Caching and performance acceleration controls.
+
+== Changelog ==
+
+= 1.5.2 =
+* Privacy: the country firewall's ipwho.is geolocation lookup is now opt-in. It ships disabled in the default settings, so a new install makes no third-party request until an administrator enables "Fall back to an HTTPS IP geolocation lookup". The option, the FAQ and the Privacy section say so explicitly; sites that already enabled it keep their saved choice.
+
+= 1.5.1 =
+* Directory preparation: the plugin now releases as GoPixel WP Admin Studio, so the plugin name, slug, folder and text domain all match.
+* Privacy: a new Privacy section documents the optional ipwho.is geo lookup, the Cloudflare and Varnish purge calls, and the MWPAS_DISABLE_GEO_LOOKUP kill switch.
+* Fonts: Plus Jakarta Sans and JetBrains Mono now ship inside the plugin instead of loading from fonts.googleapis.com, so the admin and login screens make no third-party request.
+* Chore: the release history from 1.5.0-rc.7 back to 1.0.0 moved into changelog.txt to keep readme.txt small.
+
+= 1.5.0 =
+* Stable release of the 1.5 line. Rolls up the 1.5.0-rc.7 compatibility work: the dark and glass themes now cover Bricks 2.4.x and Rank Math 3.x admin screens, including Rank Math's own options form, toggle groups and info notices, and the --wp-components-color-* tokens keep @wordpress/components based screens on the active theme. The light theme still leaves those plugins' surfaces as they ship.
+* Verified on a live WordPress 7.1.5 install with Elementor Pro 4.4.2, Rank Math Pro 3.0.126 and Bricks 2.4.6 active together, and on the packaged build for the object-cache drop-in and the PHPUnit suite. Requirements are unchanged: WordPress 6.0+ and PHP 7.4+.
+
+Older release notes (1.5.0-rc.7 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
 == Upgrade Notice ==
 
-= 1.3.8 =
-Admin Menu Visibility can now hide the GoPixel Studio menu from non-administrator roles. Administrators always keep access, so you can never lock yourself out.
+= 1.5.2 =
+Privacy release: the ipwho.is geo lookup is now off by default and only contacts the provider when enabled in the country firewall settings. Saved settings are unchanged.
 
-= 1.3.7 =
-Fixes a fatal dashboard error ("Unknown format specifier") when White Label text replacement is enabled and the brand name contains a percent sign.
-
-= 1.3.6 =
-Fixes exported ZIPs: your configured post types, fields, options pages, snippets, redirects, custom code and settings are now included instead of being removed by the previous hardening defaults.
-
-= 1.3.5 =
-Hardening release: safe opt-in defaults, SVG uploads disabled by default, stricter duplicate-post permissions, HTTPS geolocation and clean uninstall. Existing saved settings are unchanged.
-
-= 1.3.4 =
-Fixes Settings and Tools flyout menus bouncing vertically on hover by locking flyout margins against WordPress core's built-in submenu adjustment.
-
-= 1.3.3 =
-Fixes jittery admin menu flyouts: submenus now get one stable vertical position per opening instead of recalculating while you hover.
-
-= 1.3.2 =
-Fixes the Upload Plugin screen in dark mode: the upload box is dark now and the Install Now button is visible again.
-
-= 1.3.1 =
-Fixes Welcome panel contrast in light mode: the banner now uses the light surface with readable heading, link and Dismiss colors.
-
-= 1.3.0 =
-Adds an optional White Label module: replace WordPress branding in the admin bar, footer, login screen, dashboard, core wording and email sender name - all off by default and individually switchable.
-
-= 1.2.4 =
-Critical hotfix: 1.2.3 could replace the WordPress admin menu array with a string when menu visibility rules were active, crashing wp-admin with other admin-menu plugins such as Elementor. Update immediately.
-
-= 1.2.3 =
-Menu visibility toggles apply straight away now: saving reloads the admin menu, the toggle board remembers its role selection, and hidden items stay listed so you can switch them back on.
-
-= 1.2.2 =
-Menu Visibility now lists every admin menu item by its real name with a hide/show switch per item (submenus included), and the country picker gains Select All / Deselect All.
-
-= 1.2.1 =
-Admin Menu Visibility and Country Firewall now have their own pages inside GoPixel Studio, so you can manage both features straight from wp-admin - plus a contrast fix for the link on the new WordPress 7.x dashboard welcome widget.
-
-= 1.2.0 =
-Adds per-role admin menu visibility rules and a country-level firewall: block whole countries (or allowlist a few) from the front-end by IP geolocation, with Cloudflare header support and a safe fail-open lookup fallback.
-
-= 1.1.2 =
-Global Options Pages now render real, saveable settings forms - attach field groups to any options page and read the saved values anywhere with the [mwp_option] shortcode.
-
-= 1.1.1 =
-Fixes the last two white panels: the Menus "Menu structure" create panel and the Site Health progress header band.
-
-= 1.1.0 =
-Covers the last light-text-on-white spots: Dashboard Activity widget, Media Attachment details modal, Site Health and Elementor admin pages - plus a hard-locked admin footer on the plugin's own screens.
-
-= 1.0.9 =
-Fixes white panels and washed-out text in the Appearance > Menus create-menu area, and hardens the admin footer alignment beside the admin menu.
-
-= 1.0.8 =
-Fixes admin footer alignment, custom login page warnings and labels, block editor text visibility, Nav Menus readability, and the Maintenance page title field.
-
-= 1.0.7 =
-Fixes unreadable text on third-party white promo banners (Elementor) and improves Dark mode contrast on the Plugins screen.
-
-= 1.0.6 =
-Adds full theme coverage for Media, Plugins, Themes, Widgets and Nav Menus screens, an optional admin logo, role-based admin bar hiding, and fixes light-mode toggle visibility.
-
-= 1.0.5 =
-Fixes black space visual artifact on hover and ensures clean submenu transitions without adjacent item collision.
-
-= 1.0.4 =
-Hover grace delay and enhanced contrast update.
-
-= 1.0.3 =
-Bug fix release ensuring permanently deleted Custom Post Types remain deleted and theme color option names are visible across all modes.
-
-= 1.0.2 =
-Critical update ensuring lower admin menu flyout submenus (Settings, Tools, etc.) remain fully visible within the viewport.
-
-= 1.0.1 =
-Maintenance update resolving admin menu hover positioning and submenu stacking.
-
-= 1.0.0 =
-Initial production release for WordPress 6.0 - 6.7+.
+= 1.5.1 =
+Directory compliance release: plugin renamed to GoPixel WP Admin Studio, fonts self-hosted, Privacy section added. Existing settings are unchanged.
 `;
 
 const uninstallPhp = `<?php
@@ -15042,7 +15018,12 @@ if (file_exists($mwp_cache_config)) {
     'dropins/object-cache.php': objectCacheDropinPhp,
     'assets/css/admin-glass.css': adminGlassCss,
     'assets/js/admin-glass.js': adminGlassJs,
+    'assets/fonts/plus-jakarta-sans-latin.woff2': FONT_PLUS_JAKARTA_SANS_BASE64,
+    'assets/fonts/jetbrains-mono-latin.woff2': FONT_JETBRAINS_MONO_BASE64,
+    'assets/fonts/OFL-PlusJakartaSans.txt': OFL_PLUS_JAKARTA_SANS,
+    'assets/fonts/OFL-JetBrainsMono.txt': OFL_JETBRAINS_MONO,
     'readme.txt': readmeTxt,
+    'changelog.txt': changelogTxt,
     'uninstall.php': uninstallPhp,
     'LICENSE': LICENSE_TEXT,
   };
