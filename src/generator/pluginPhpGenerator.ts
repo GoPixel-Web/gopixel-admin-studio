@@ -14892,6 +14892,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.5.3 =
+* Chore: removed the third-party trial-site link from the readme and builder.
+
 = 1.5.2 =
 * Privacy: the country firewall's ipwho.is geolocation lookup is now opt-in. It ships disabled in the default settings, so a new install makes no third-party request until an administrator enables "Fall back to an HTTPS IP geolocation lookup". The option, the FAQ and the Privacy section say so explicitly; sites that already enabled it keep their saved choice.
 
@@ -14908,6 +14911,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 Older release notes (1.5.0-rc.7 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
 == Upgrade Notice ==
+
+= 1.5.3 =
+Housekeeping: trial-site link removed. Settings unchanged.
 
 = 1.5.2 =
 Privacy release: the ipwho.is geo lookup is now off by default and only contacts the provider when enabled in the country firewall settings. Saved settings are unchanged.
