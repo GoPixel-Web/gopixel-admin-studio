@@ -14852,7 +14852,7 @@ Navigate to Admin Studio -> Caching & Redis, toggle Redis or Memcached, and clic
 No. The custom login slug hides the default entrance from bots and scanners that only know /wp-login.php, but direct POST requests and \?action= requests to wp-login.php are deliberately let through so other plugins keep working. Treat it as noise reduction, not access control; use the login-attempt limiter and strong passwords for protection.
 
 = Does the country firewall send visitor IPs to a third party? =
-Only if you switch it on. The "Fall back to an HTTPS IP geolocation lookup" option ships disabled, so a new install makes no such request. When you enable it and a request carries no Cloudflare header, the visitor IP is sent over HTTPS to ipwho.is and the answer is cached for 12 hours; nothing else is recorded. With the option off no request is made and the firewall relies on the CF-IPCountry header only, failing open when the country is unknown. define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php (or the mwp_geo_lookup_enabled filter) blocks the lookup site-wide even when the option is on.
+Only if you switch it on. The "Fall back to an HTTPS IP geolocation lookup" option ships disabled, so a new install makes no such request; when you enable it and a request carries no Cloudflare header, the visitor IP is sent over HTTPS to ipwho.is and the answer is cached for 12 hours. The Privacy section lists the details and the kill switch.
 
 = Do I have to configure my web server for the cache?
 No, but it is recommended on Nginx. Rendered pages and object-cache entries live in wp-content/uploads/mwp-cache/ next to .htaccess, web.config and index.php guards. Apache and IIS act on those files; Nginx ignores them, so add this to your server block and reload:
@@ -14895,6 +14895,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.5.4 =
+* Refresh: new listing banner, icon and seven screenshots, with the Screenshots section updated to match them.
+
 = 1.5.3 =
 * Chore: removed the third-party trial-site link from the readme and builder.
 
@@ -14908,15 +14911,15 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Chore: the release history from 1.5.0-rc.7 back to 1.0.0 moved into changelog.txt to keep readme.txt small.
 
 = 1.5.0 =
-* Stable release of the 1.5 line. Rolls up the 1.5.0-rc.7 compatibility work: the dark and glass themes now cover Bricks 2.4.x and Rank Math 3.x admin screens, including Rank Math's options form, toggle groups and info notices, and the --wp-components-color-* tokens keep @wordpress/components screens on the active theme. The light theme leaves those plugins' surfaces as they ship.
+* Stable release of the 1.5 line. The dark and glass themes cover Bricks 2.4.x and Rank Math 3.x admin screens, including Rank Math's options form, toggle groups and info notices, and the --wp-components-color-* tokens keep @wordpress/components screens on the active theme. The light theme leaves those plugins' surfaces as they ship.
 * Verified on a live WordPress 7.1.5 install with Elementor Pro 4.4.2, Rank Math Pro 3.0.126 and Bricks 2.4.6 active together, and on the packaged build for the object-cache drop-in and the PHPUnit suite. Requirements are unchanged: WordPress 6.0+ and PHP 7.4+.
 
 Older release notes (1.5.0-rc.7 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
 == Upgrade Notice ==
 
-= 1.5.3 =
-Housekeeping: trial-site link removed. Settings unchanged.
+= 1.5.4 =
+Artwork refresh: new listing banner, icon and screenshots. Settings unchanged.
 
 = 1.5.2 =
 Privacy release: the ipwho.is geo lookup is now off by default and only contacts the provider when enabled in the country firewall settings. Saved settings are unchanged.
