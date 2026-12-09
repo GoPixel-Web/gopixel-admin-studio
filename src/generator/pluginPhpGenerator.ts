@@ -2657,7 +2657,7 @@ final class Modern_WP_Admin_Studio {
                                 </label>
                                 <label style="display: block;">
                                     <input type="checkbox" name="fw_lookup_api" value="1" <?php checked(!empty($fw['lookupApi'])); ?> />
-                                    <?php esc_html_e('Opt-in: fall back to an HTTPS IP geolocation lookup when no Cloudflare header is present. Off by default - only when you enable it is the visitor IP sent to ipwho.is (cached 12 hours, unknown locations fail open). Leave it off if visitor IPs must never leave your server; define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php disables the lookup site-wide.', 'gopixel-wp-admin-studio'); ?>
+                                    <?php esc_html_e('Opt-in: fall back to an HTTPS IP geolocation lookup when no Cloudflare header is present. Off by default - only when you enable it is the visitor IP sent to ipwhois.io (API host ipwho.is) (cached 12 hours, unknown locations fail open). Leave it off if visitor IPs must never leave your server; define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php disables the lookup site-wide.', 'gopixel-wp-admin-studio'); ?>
                                 </label>
                             </td>
                         </tr>
@@ -2759,7 +2759,7 @@ final class Modern_WP_Admin_Studio {
                             <?php esc_html_e('Clickable Dynamic Replacement Tags (Insert into inputs):', 'gopixel-wp-admin-studio'); ?>
                         </div>
                         <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                            <button type="button" class="button button-small" onclick="insertFooterTag('{year}');" style="font-family: monospace; font-size: 11px;">{year} (<?php echo date('Y'); ?>)</button>
+                            <button type="button" class="button button-small" onclick="insertFooterTag('{year}');" style="font-family: monospace; font-size: 11px;">{year} (<?php echo esc_html(wp_date('Y')); ?>)</button>
                             <button type="button" class="button button-small" onclick="insertFooterTag('{site_name}');" style="font-family: monospace; font-size: 11px;">{site_name} (<?php echo esc_html(get_bloginfo('name')); ?>)</button>
                             <button type="button" class="button button-small" onclick="insertFooterTag('{wp_version}');" style="font-family: monospace; font-size: 11px;">{wp_version} (v<?php echo esc_html(get_bloginfo('version')); ?>)</button>
                             <button type="button" class="button button-small" onclick="insertFooterTag('{php_version}');" style="font-family: monospace; font-size: 11px;">{php_version} (PHP <?php echo esc_html(phpversion()); ?>)</button>
@@ -9865,6 +9865,13 @@ class Modern_WP_Caching {
     }
 
     public static function save_cache_buffer($buffer) {
+        // Check again here: forms, membership plugins and shortcodes set
+        // DONOTCACHEPAGE while the page is built, which is after the
+        // template_redirect check in is_cacheable() has already passed.
+        if (defined('DONOTCACHEPAGE') && DONOTCACHEPAGE) {
+            return $buffer;
+        }
+
         if (empty($buffer) || strlen($buffer) < 250) {
             return $buffer;
         }
@@ -14121,16 +14128,22 @@ class WP_Object_Cache {
         if ($allowed !== null) {
             return $allowed;
         }
-        $allowed = [
+        $list = [
             'stdClass', 'WP_Post', 'WP_User', 'WP_Term', 'WP_Comment', 'WP_Error',
             'WP_Query', 'WP_Post_Type', 'WP_Taxonomy', 'WP_Role', 'WP_Roles',
             'WP_Block_Type', 'WP_Block_List', 'WP_Block_Parser_Block', 'WP_Block_Parser_Frame',
         ];
         if (function_exists('apply_filters')) {
-            $allowed = (array) apply_filters('mwp_object_cache_allowed_classes', $allowed);
+            $list = (array) apply_filters('mwp_object_cache_allowed_classes', $list);
         }
-        $allowed = array_values(array_filter(array_map('strval', $allowed)));
-        return $allowed;
+        $list = array_values(array_filter(array_map('strval', $list)));
+        // The drop-in can read the cache before plugins load, so a plugin's
+        // filter is often not registered yet. Keep the list only once plugins
+        // are loaded; until then rebuild it on each call.
+        if (function_exists('did_action') && did_action('plugins_loaded')) {
+            $allowed = $list;
+        }
+        return $list;
     }
 
     // @return array [value, ok]
@@ -14722,6 +14735,12 @@ function wp_cache_reset() {
   // readme.txt so the readme stays small enough for the directory parser.
   const changelogTxt = `=== Changelog (older releases) ===
 
+= 1.5.4 =
+* Refresh: new listing banner, icon and seven screenshots, with the Screenshots section updated to match them.
+
+= 1.5.3 =
+* Chore: removed the third-party trial-site link from the readme and builder.
+
 = 1.5.2 =
 * Privacy: the country firewall's ipwho.is geolocation lookup is now opt-in and ships disabled, so a new install makes no third-party request until an administrator enables it. Saved choices are kept.
 
@@ -15017,7 +15036,7 @@ Navigate to Admin Studio -> Caching & Redis, toggle Redis or Memcached, and clic
 No. The custom login slug hides the default entrance from bots and scanners that only know /wp-login.php, but direct POST requests and \?action= requests to wp-login.php are deliberately let through so other plugins keep working. Treat it as noise reduction, not access control; use the login-attempt limiter and strong passwords for protection.
 
 = Does the country firewall send visitor IPs to a third party? =
-Only if you switch it on. The "Fall back to an HTTPS IP geolocation lookup" option ships disabled, so a new install makes no such request; when you enable it and a request carries no Cloudflare header, the visitor IP is sent over HTTPS to ipwho.is and the answer is cached for 12 hours. The Privacy section lists the details and the kill switch.
+Only if you switch it on. The "Fall back to an HTTPS IP geolocation lookup" option ships disabled, so a new install makes no such request; when you enable it and a request carries no Cloudflare header, the visitor IP is sent over HTTPS to ipwhois.io and the answer is cached for 12 hours. The Privacy section lists the details and the kill switch.
 
 = Do I have to configure my web server for the cache?
 No, but it is recommended on Nginx. Rendered pages and object-cache entries live in wp-content/uploads/mwp-cache/ next to .htaccess, web.config and index.php guards. Apache and IIS act on those files; Nginx ignores them, so add this to your server block and reload:
@@ -15034,7 +15053,7 @@ No, and it cannot be. A PHP snippet runs through eval() with the same privileges
 
 This plugin runs on your own server. Nothing is sent anywhere unless you switch on a feature that needs a third-party service, and every one of those is listed here:
 
-* Country firewall geolocation: opt-in and off by default. Only when you enable the "Fall back to an HTTPS IP geolocation lookup" option is the visitor IP address sent over HTTPS to ipwho.is (https://ipwhois.io), and the country answer is cached for 12 hours. This is the only third-party front-end request the plugin can make. With the option off, or with define('MWPAS_DISABLE_GEO_LOOKUP', true); in wp-config.php, no request is made. Provider terms: https://ipwhois.io/terms and https://ipwhois.io/privacy.
+* Country firewall geolocation: opt-in and off by default. Only when you enable the "Fall back to an HTTPS IP geolocation lookup" option is the visitor IP address sent over HTTPS to ipwhois.io (API host ipwho.is), and the country answer is cached for 12 hours. This is the only third-party front-end request the plugin can make. With the option off, or with define('MWPAS_DISABLE_GEO_LOOKUP', true); in wp-config.php, no request is made. Provider terms: https://ipwhois.io/terms and https://ipwhois.io/privacy.
 * Cloudflare cache purge: runs when you press Purge, and also automatically while "Automatically purge cache when a Post, Page, or Custom Content Type is published or updated" is switched on, which is the default. The request clears the whole zone and goes to api.cloudflare.com, and also fires on a theme switch or a plugin activation. Cloudflare terms: https://www.cloudflare.com/website-terms/ and https://www.cloudflare.com/privacypolicy/.
 * Varnish purge: only runs when you configure a Varnish host and port, and the plugin opens a socket to that host.
 * Google Fonts: not used. Both admin typefaces ship inside the plugin as local WOFF2 files.
@@ -15060,6 +15079,10 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.5.6 =
+* Fix: the page cache checks DONOTCACHEPAGE again when the page is saved, so pages a form, membership plugin or shortcode marks private are not cached.
+* Fix: the object-cache allowlist filter applies when a plugin adds it, and the footer year uses wp_date().
+
 = 1.5.5 =
 * Security: SVG uploads are accepted by file extension only, and .svgz stays blocked.
 * Fix: custom post types added from the WordPress screen now register as public, with a 20-character slug limit and labels that follow the saved names.
@@ -15070,15 +15093,12 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Privacy: the readme lists the ipwho.is and Cloudflare terms and privacy links, and the Cloudflare purge text now matches the code.
 * Changed: the admin notices drawer is off by default, the object-cache drop-in is removed on deactivation, and "Disable all updates" shows a warning.
 
-= 1.5.4 =
-* Refresh: new listing banner, icon and seven screenshots, with the Screenshots section updated to match them.
-
-= 1.5.3 =
-* Chore: removed the third-party trial-site link from the readme and builder.
-
-Older release notes (1.5.0-rc.7 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
+Older release notes (1.5.4 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
 == Upgrade Notice ==
+
+= 1.5.6 =
+Cache fix: pages marked DONOTCACHEPAGE while they render are no longer cached. Settings and options are kept.
 
 = 1.5.5 =
 Security and bug-fix release: SVG upload gate, custom post types, object cache, login URL and cache exclusions. The notices drawer now starts off. Saved settings are kept.

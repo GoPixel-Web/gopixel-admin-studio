@@ -207,6 +207,15 @@ A pre-submission audit of 1.5.4 found one vulnerability and several functional b
 - **"Disable all updates" warning.** The option blocks core security releases too, and both the settings screen and the builder say so in red.
 - **Plugin Check items.** Request values are sanitized at read time, labels use literal strings with `sprintf`, `parse_url()` became `wp_parse_url()`, and the plugin's own page scripts print through `wp_print_inline_script_tag()` instead of a hand-written `<script>` tag. The readme lists the ipwho.is and Cloudflare terms and privacy links, and the Cloudflare purge text matches the code (post update, theme switch, plugin (de)activation). `Tested up to` is 7.2.
 
+## Cache fix (1.5.6)
+
+A second audit of 1.5.5 found one page-cache problem and three small items. 1.5.6 fixes them.
+
+- **DONOTCACHEPAGE too late.** `is_cacheable()` ran at `template_redirect`, before the page was built. Forms, membership plugins and shortcodes set that constant while the page renders, so their pages were still cached. `save_cache_buffer()` now checks it again before it writes a file.
+- **Object-cache allowlist filter.** The drop-in built its class list on the first cache read, which is usually before plugins load, so `mwp_object_cache_allowed_classes` never ran. The list is rebuilt on each call until `plugins_loaded`, then kept.
+- **Footer year.** The footer tag helper uses `wp_date('Y')` instead of `date('Y')`, so the year follows the site time zone.
+- **Provider name.** The readme calls the geolocation provider `ipwhois.io` everywhere, with `ipwho.is` named once as the API host.
+
 ## Tests
 
 `npm run test:php` builds the release ZIP, unpacks it into `tests/.build/` and runs the PHPUnit smoke suite against that exact artifact, so the suite covers the file layout that ships rather than a fresh render of the generator. It needs PHP 8.2+ with `openssl`, `zip` and `mbstring` (Composer), plus PHPUnit installed once with `composer install`.
