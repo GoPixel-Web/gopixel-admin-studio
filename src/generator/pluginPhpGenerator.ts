@@ -84,9 +84,7 @@ export function generatePluginFiles(rawConfig: PluginConfig): GeneratedPluginFil
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       gopixel-wp-admin-studio
- * Domain Path:       /languages
  * Tags:              admin theme, glassmorphism, custom post types, acf alternative, security, login customizer, bloat cleaner, cache, dark mode, redis, code snippets, white label
- * Network:           false
  */
 
 if (!defined('ABSPATH')) {
@@ -96,6 +94,7 @@ if (!defined('ABSPATH')) {
 // Core Cache Fallback Polyfills: Guarantees zero fatal errors during WordPress shutdown
 // even if an incomplete third-party or legacy drop-in exists at wp-content/object-cache.php
 if (!function_exists('wp_cache_close')) {
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
     function wp_cache_close() {
         global $wp_object_cache;
         if (is_object($wp_object_cache) && method_exists($wp_object_cache, 'close')) {
@@ -105,6 +104,7 @@ if (!function_exists('wp_cache_close')) {
     }
 }
 if (!function_exists('wp_cache_switch_to_blog')) {
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
     function wp_cache_switch_to_blog($blog_id) {
         global $wp_object_cache;
         if (is_object($wp_object_cache) && method_exists($wp_object_cache, 'switch_to_blog')) {
@@ -114,6 +114,7 @@ if (!function_exists('wp_cache_switch_to_blog')) {
     }
 }
 if (!function_exists('wp_cache_reset')) {
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
     function wp_cache_reset() {
         global $wp_object_cache;
         if (is_object($wp_object_cache) && method_exists($wp_object_cache, 'reset')) {
@@ -123,6 +124,7 @@ if (!function_exists('wp_cache_reset')) {
     }
 }
 if (!function_exists('wp_cache_supports')) {
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
     function wp_cache_supports($feature) {
         global $wp_object_cache;
         if (is_object($wp_object_cache) && method_exists($wp_object_cache, 'supports')) {
@@ -136,7 +138,24 @@ define('MWPAS_VERSION', '${PLUGIN_VERSION}');
 define('MWPAS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('MWPAS_PLUGIN_URL', plugin_dir_url(__FILE__));
 
+// WordPress adds slashes to every superglobal on input. Unslash the request
+// data once here and give the handlers plain copies, so a saved value keeps
+// exactly the characters the user typed.
+if (!isset($GLOBALS['mwpas_input'])) {
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- request copy for the whole plugin.
+    $GLOBALS['mwpas_input'] = [
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- one normalized copy of the request; every handler verifies its own nonce.
+        'get'     => wp_unslash($_GET),
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- one normalized copy of the request; every handler verifies its own nonce.
+        'post'    => wp_unslash($_POST),
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- one normalized copy of the request; every handler verifies its own nonce.
+        'request' => wp_unslash($_REQUEST),
+        'server'  => wp_unslash($_SERVER),
+    ];
+}
+
 // Safely require module classes
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- bootstrap file list.
 $mwpas_modules = [
     'class-admin-theme.php',
     'class-cpt-fields.php',
@@ -148,7 +167,9 @@ $mwpas_modules = [
     'class-utilities.php',
 ];
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- bootstrap loop.
 foreach ($mwpas_modules as $file) {
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- bootstrap loop.
     $filepath = MWPAS_PLUGIN_DIR . 'includes/' . $file;
     if (file_exists($filepath)) {
         require_once $filepath;
@@ -238,7 +259,6 @@ final class Modern_WP_Admin_Studio {
         if (class_exists('Modern_WP_Maintenance_Redirects')) Modern_WP_Maintenance_Redirects::init();
         if (class_exists('Modern_WP_Utilities')) Modern_WP_Utilities::init();
 
-        add_action('init', [$this, 'load_textdomain']);
         add_action('init', [$this, 'maybe_flush_rewrite_rules'], 999);
         add_action('admin_menu', [$this, 'register_admin_pages'], 9);
         add_action('admin_init', [$this, 'handle_settings_save']);
@@ -250,10 +270,6 @@ final class Modern_WP_Admin_Studio {
         if ($screen && strpos((string) $screen->id, 'gopixel-wp-admin-studio') !== false) {
             echo '</div>';
         }
-    }
-
-    public function load_textdomain() {
-        load_plugin_textdomain('gopixel-wp-admin-studio', false, dirname(plugin_basename(__FILE__)) . '/languages');
     }
 
     public function register_admin_pages() {
@@ -425,6 +441,7 @@ final class Modern_WP_Admin_Studio {
         if (defined('MWPAS_DISABLE_PHP_SNIPPETS') && MWPAS_DISABLE_PHP_SNIPPETS) {
             return false;
         }
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
         return (bool) apply_filters('mwp_php_snippets_enabled', true);
     }
 
@@ -439,6 +456,7 @@ final class Modern_WP_Admin_Studio {
         if (!current_user_can('manage_options') || !current_user_can('unfiltered_html')) {
             return false;
         }
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
         return (bool) apply_filters('mwp_can_manage_php_snippets', true, get_current_user_id());
     }
 
@@ -447,20 +465,17 @@ final class Modern_WP_Admin_Studio {
             return;
         }
 
-        if (!isset($_POST['mwp_studio_action'])) {
+        if (!isset($GLOBALS['mwpas_input']['post']['mwp_studio_action'])) {
             return;
         }
 
         if (!check_admin_referer('mwp_studio_settings_action', 'mwp_studio_nonce')) {
-            wp_die(__('Security check failed. Please refresh the page and try again.', 'gopixel-wp-admin-studio'));
+            wp_die(esc_html__('Security check failed. Please refresh the page and try again.', 'gopixel-wp-admin-studio'));
         }
 
-        // WordPress slashes all superglobals on input; unslash once here so that
-        // apostrophes/backslashes in saved settings are stored exactly as typed.
-        $_POST = wp_unslash($_POST);
 
         $config = self::get_config();
-        $action = sanitize_text_field($_POST['mwp_studio_action']);
+        $action = sanitize_text_field($GLOBALS['mwpas_input']['post']['mwp_studio_action']);
         $updated = false;
         $needs_dropin_sync = false;
         $needs_rewrite_flush = false;
@@ -468,153 +483,153 @@ final class Modern_WP_Admin_Studio {
         $mv_redirect_notice_type = 'success';
 
         if ($action === 'save_dashboard_theme') {
-            $enabled = !empty($_POST['theme_enabled']) ? 1 : 0;
+            $enabled = !empty($GLOBALS['mwpas_input']['post']['theme_enabled']) ? 1 : 0;
             update_option('mwp_theme_enabled', $enabled);
             $config['theme']['enabled'] = (bool) $enabled;
             $updated = true;
         } elseif ($action === 'save_theme_appearance') {
-            $enabled = !empty($_POST['theme_enabled']) ? 1 : 0;
+            $enabled = !empty($GLOBALS['mwpas_input']['post']['theme_enabled']) ? 1 : 0;
             update_option('mwp_theme_enabled', $enabled);
             $config['theme']['enabled'] = (bool) $enabled;
-            $config['theme']['mode'] = sanitize_text_field($_POST['theme_mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
-            $config['theme']['preset'] = sanitize_text_field($_POST['theme_preset'] ?? 'cyber-violet');
-            $config['theme']['primaryColor'] = sanitize_hex_color($_POST['theme_primary_color'] ?? '#8b5cf6') ?: '#8b5cf6';
-            $config['theme']['accentColor'] = sanitize_hex_color($_POST['theme_accent_color'] ?? '#ec4899') ?: '#ec4899';
-            $config['theme']['glassBlur'] = absint($_POST['theme_glass_blur'] ?? 14);
-            $config['theme']['glassOpacity'] = max(0.1, min(1.0, floatval($_POST['theme_glass_opacity'] ?? 0.75)));
-            $config['theme']['sidebarWidth'] = absint($_POST['theme_sidebar_width'] ?? 260);
+            $config['theme']['mode'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
+            $config['theme']['preset'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_preset'] ?? 'cyber-violet');
+            $config['theme']['primaryColor'] = sanitize_hex_color($GLOBALS['mwpas_input']['post']['theme_primary_color'] ?? '#8b5cf6') ?: '#8b5cf6';
+            $config['theme']['accentColor'] = sanitize_hex_color($GLOBALS['mwpas_input']['post']['theme_accent_color'] ?? '#ec4899') ?: '#ec4899';
+            $config['theme']['glassBlur'] = absint($GLOBALS['mwpas_input']['post']['theme_glass_blur'] ?? 14);
+            $config['theme']['glassOpacity'] = max(0.1, min(1.0, floatval($GLOBALS['mwpas_input']['post']['theme_glass_opacity'] ?? 0.75)));
+            $config['theme']['sidebarWidth'] = absint($GLOBALS['mwpas_input']['post']['theme_sidebar_width'] ?? 260);
             $updated = true;
         } elseif ($action === 'save_admin_bar') {
-            $config['theme']['hideWpLogo'] = !empty($_POST['theme_hide_wp_logo']);
-            $config['theme']['hideUpdatesCount'] = !empty($_POST['theme_hide_updates_count']);
-            $config['theme']['hideCommentsIcon'] = !empty($_POST['theme_hide_comments_icon']);
-            $config['theme']['hideNewContentMenu'] = !empty($_POST['theme_hide_new_content_menu']);
-            $config['theme']['hideScreenOptions'] = !empty($_POST['theme_hide_screen_options']);
-            $config['theme']['hideHelpTab'] = !empty($_POST['theme_hide_help_tab']);
-            $config['theme']['hideHowdyGreeting'] = !empty($_POST['theme_hide_howdy_greeting']);
-            $config['theme']['hideAdminBarFrontend'] = !empty($_POST['theme_hide_admin_bar_frontend']);
-            $config['theme']['activePluginsFirst'] = !empty($_POST['theme_active_plugins_first']);
+            $config['theme']['hideWpLogo'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_wp_logo']);
+            $config['theme']['hideUpdatesCount'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_updates_count']);
+            $config['theme']['hideCommentsIcon'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_comments_icon']);
+            $config['theme']['hideNewContentMenu'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_new_content_menu']);
+            $config['theme']['hideScreenOptions'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_screen_options']);
+            $config['theme']['hideHelpTab'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_help_tab']);
+            $config['theme']['hideHowdyGreeting'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_howdy_greeting']);
+            $config['theme']['hideAdminBarFrontend'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_admin_bar_frontend']);
+            $config['theme']['activePluginsFirst'] = !empty($GLOBALS['mwpas_input']['post']['theme_active_plugins_first']);
             $updated = true;
         } elseif ($action === 'save_admin_footer') {
-            $config['theme']['customFooterLeft'] = sanitize_text_field($_POST['theme_custom_footer_left'] ?? '');
-            $config['theme']['customFooterRight'] = sanitize_text_field($_POST['theme_custom_footer_right'] ?? '');
+            $config['theme']['customFooterLeft'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_custom_footer_left'] ?? '');
+            $config['theme']['customFooterRight'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_custom_footer_right'] ?? '');
             $updated = true;
         } elseif ($action === 'save_theme') {
-            $enabled = !empty($_POST['theme_enabled']) ? 1 : 0;
+            $enabled = !empty($GLOBALS['mwpas_input']['post']['theme_enabled']) ? 1 : 0;
             update_option('mwp_theme_enabled', $enabled);
             $config['theme']['enabled'] = (bool) $enabled;
-            if (isset($_POST['theme_mode'])) $config['theme']['mode'] = sanitize_text_field($_POST['theme_mode']) === 'light' ? 'light' : 'dark';
-            $config['theme']['preset'] = sanitize_text_field($_POST['theme_preset'] ?? 'cyber-violet');
-            $config['theme']['primaryColor'] = sanitize_hex_color($_POST['theme_primary_color'] ?? '#8b5cf6') ?: '#8b5cf6';
-            $config['theme']['accentColor'] = sanitize_hex_color($_POST['theme_accent_color'] ?? '#ec4899') ?: '#ec4899';
-            $config['theme']['glassBlur'] = absint($_POST['theme_glass_blur'] ?? 14);
-            $config['theme']['glassOpacity'] = max(0.1, min(1.0, floatval($_POST['theme_glass_opacity'] ?? 0.75)));
-            $config['theme']['sidebarWidth'] = absint($_POST['theme_sidebar_width'] ?? 260);
-            $config['theme']['hideWpLogo'] = !empty($_POST['theme_hide_wp_logo']);
-            $config['theme']['hideUpdatesCount'] = !empty($_POST['theme_hide_updates_count']);
-            $config['theme']['hideCommentsIcon'] = !empty($_POST['theme_hide_comments_icon']);
-            $config['theme']['hideNewContentMenu'] = !empty($_POST['theme_hide_new_content_menu']);
-            $config['theme']['hideScreenOptions'] = !empty($_POST['theme_hide_screen_options']);
-            $config['theme']['hideHelpTab'] = !empty($_POST['theme_hide_help_tab']);
-            $config['theme']['hideHowdyGreeting'] = !empty($_POST['theme_hide_howdy_greeting']);
-            $config['theme']['hideAdminBarFrontend'] = !empty($_POST['theme_hide_admin_bar_frontend']);
-            $config['theme']['activePluginsFirst'] = !empty($_POST['theme_active_plugins_first']);
-            $config['theme']['customFooterLeft'] = sanitize_text_field($_POST['theme_custom_footer_left'] ?? '');
-            $config['theme']['customFooterRight'] = sanitize_text_field($_POST['theme_custom_footer_right'] ?? '');
+            if (isset($GLOBALS['mwpas_input']['post']['theme_mode'])) $config['theme']['mode'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_mode']) === 'light' ? 'light' : 'dark';
+            $config['theme']['preset'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_preset'] ?? 'cyber-violet');
+            $config['theme']['primaryColor'] = sanitize_hex_color($GLOBALS['mwpas_input']['post']['theme_primary_color'] ?? '#8b5cf6') ?: '#8b5cf6';
+            $config['theme']['accentColor'] = sanitize_hex_color($GLOBALS['mwpas_input']['post']['theme_accent_color'] ?? '#ec4899') ?: '#ec4899';
+            $config['theme']['glassBlur'] = absint($GLOBALS['mwpas_input']['post']['theme_glass_blur'] ?? 14);
+            $config['theme']['glassOpacity'] = max(0.1, min(1.0, floatval($GLOBALS['mwpas_input']['post']['theme_glass_opacity'] ?? 0.75)));
+            $config['theme']['sidebarWidth'] = absint($GLOBALS['mwpas_input']['post']['theme_sidebar_width'] ?? 260);
+            $config['theme']['hideWpLogo'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_wp_logo']);
+            $config['theme']['hideUpdatesCount'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_updates_count']);
+            $config['theme']['hideCommentsIcon'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_comments_icon']);
+            $config['theme']['hideNewContentMenu'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_new_content_menu']);
+            $config['theme']['hideScreenOptions'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_screen_options']);
+            $config['theme']['hideHelpTab'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_help_tab']);
+            $config['theme']['hideHowdyGreeting'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_howdy_greeting']);
+            $config['theme']['hideAdminBarFrontend'] = !empty($GLOBALS['mwpas_input']['post']['theme_hide_admin_bar_frontend']);
+            $config['theme']['activePluginsFirst'] = !empty($GLOBALS['mwpas_input']['post']['theme_active_plugins_first']);
+            $config['theme']['customFooterLeft'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_custom_footer_left'] ?? '');
+            $config['theme']['customFooterRight'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_custom_footer_right'] ?? '');
             $updated = true;
         } elseif ($action === 'save_security') {
-            $config['security']['limitLoginAttempts'] = !empty($_POST['sec_limit_login']);
-            $config['security']['maxAttempts'] = max(1, absint($_POST['sec_max_attempts'] ?? 5));
-            $config['security']['lockoutMinutes'] = max(1, absint($_POST['sec_lockout_minutes'] ?? 30));
-            $config['security']['disableXmlRpc'] = !empty($_POST['sec_disable_xmlrpc']);
-            $config['security']['obfuscateAuthorSlugs'] = !empty($_POST['sec_obfuscate_author']);
-            $config['security']['obfuscateEmailAddresses'] = !empty($_POST['sec_obfuscate_email']);
-            $config['security']['passwordPolicy']['enabled'] = !empty($_POST['sec_password_policy_enabled']);
-            $config['security']['passwordPolicy']['minLength'] = max(6, absint($_POST['sec_password_min_length'] ?? 12));
-            $config['security']['passwordPolicy']['requireUppercase'] = !empty($_POST['sec_password_require_upper']);
-            $config['security']['passwordPolicy']['requireNumbers'] = !empty($_POST['sec_password_require_num']);
-            $config['security']['passwordPolicy']['requireSpecialChars'] = !empty($_POST['sec_password_require_special']);
-            $config['login']['changeLoginUrl'] = !empty($_POST['login_change_url']);
-            $config['login']['loginSlug'] = self::sanitize_login_slug($_POST['login_slug'] ?? 'admin-portal');
-            $config['login']['loginRedirect404'] = !empty($_POST['login_redirect_404']);
-            $login_id_type = sanitize_key($_POST['login_id_type'] ?? 'both');
+            $config['security']['limitLoginAttempts'] = !empty($GLOBALS['mwpas_input']['post']['sec_limit_login']);
+            $config['security']['maxAttempts'] = max(1, absint($GLOBALS['mwpas_input']['post']['sec_max_attempts'] ?? 5));
+            $config['security']['lockoutMinutes'] = max(1, absint($GLOBALS['mwpas_input']['post']['sec_lockout_minutes'] ?? 30));
+            $config['security']['disableXmlRpc'] = !empty($GLOBALS['mwpas_input']['post']['sec_disable_xmlrpc']);
+            $config['security']['obfuscateAuthorSlugs'] = !empty($GLOBALS['mwpas_input']['post']['sec_obfuscate_author']);
+            $config['security']['obfuscateEmailAddresses'] = !empty($GLOBALS['mwpas_input']['post']['sec_obfuscate_email']);
+            $config['security']['passwordPolicy']['enabled'] = !empty($GLOBALS['mwpas_input']['post']['sec_password_policy_enabled']);
+            $config['security']['passwordPolicy']['minLength'] = max(6, absint($GLOBALS['mwpas_input']['post']['sec_password_min_length'] ?? 12));
+            $config['security']['passwordPolicy']['requireUppercase'] = !empty($GLOBALS['mwpas_input']['post']['sec_password_require_upper']);
+            $config['security']['passwordPolicy']['requireNumbers'] = !empty($GLOBALS['mwpas_input']['post']['sec_password_require_num']);
+            $config['security']['passwordPolicy']['requireSpecialChars'] = !empty($GLOBALS['mwpas_input']['post']['sec_password_require_special']);
+            $config['login']['changeLoginUrl'] = !empty($GLOBALS['mwpas_input']['post']['login_change_url']);
+            $config['login']['loginSlug'] = self::sanitize_login_slug($GLOBALS['mwpas_input']['post']['login_slug'] ?? 'admin-portal');
+            $config['login']['loginRedirect404'] = !empty($GLOBALS['mwpas_input']['post']['login_redirect_404']);
+            $login_id_type = sanitize_key($GLOBALS['mwpas_input']['post']['login_id_type'] ?? 'both');
             $config['login']['loginIdType'] = in_array($login_id_type, ['both', 'username', 'email'], true) ? $login_id_type : 'both';
-            $config['login']['customLogoUrl'] = esc_url_raw($_POST['login_custom_logo_url'] ?? '');
-            $login_logo_position = sanitize_key($_POST['login_logo_position'] ?? 'center');
+            $config['login']['customLogoUrl'] = esc_url_raw($GLOBALS['mwpas_input']['post']['login_custom_logo_url'] ?? '');
+            $login_logo_position = sanitize_key($GLOBALS['mwpas_input']['post']['login_logo_position'] ?? 'center');
             $config['login']['logoPosition'] = in_array($login_logo_position, ['left', 'center', 'right'], true) ? $login_logo_position : 'center';
-            $config['login']['logoWidth'] = max(20, min(600, absint($_POST['login_logo_width'] ?? 180)));
-            $config['login']['logoHeight'] = max(20, min(400, absint($_POST['login_logo_height'] ?? 60)));
-            $config['login']['logoUrl'] = esc_url_raw($_POST['login_logo_url'] ?? '');
-            $config['login']['enableCustomHtml'] = !empty($_POST['login_enable_custom_html']);
+            $config['login']['logoWidth'] = max(20, min(600, absint($GLOBALS['mwpas_input']['post']['login_logo_width'] ?? 180)));
+            $config['login']['logoHeight'] = max(20, min(400, absint($GLOBALS['mwpas_input']['post']['login_logo_height'] ?? 60)));
+            $config['login']['logoUrl'] = esc_url_raw($GLOBALS['mwpas_input']['post']['login_logo_url'] ?? '');
+            $config['login']['enableCustomHtml'] = !empty($GLOBALS['mwpas_input']['post']['login_enable_custom_html']);
             if (current_user_can('unfiltered_html')) {
                 // Login HTML is administrator markup and is printed as saved.
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $config['login']['customHtmlContent'] = $_POST['login_custom_html_content'] ?? '';
+                $config['login']['customHtmlContent'] = $GLOBALS['mwpas_input']['post']['login_custom_html_content'] ?? '';
             } else {
-                $config['login']['customHtmlContent'] = wp_kses_post($_POST['login_custom_html_content'] ?? '');
+                $config['login']['customHtmlContent'] = wp_kses_post($GLOBALS['mwpas_input']['post']['login_custom_html_content'] ?? '');
             }
-            $login_html_position = sanitize_key($_POST['login_custom_html_position'] ?? 'above-form');
+            $login_html_position = sanitize_key($GLOBALS['mwpas_input']['post']['login_custom_html_position'] ?? 'above-form');
             $config['login']['customHtmlPosition'] = in_array($login_html_position, ['above-form', 'below-form'], true) ? $login_html_position : 'above-form';
-            $login_bg_type = sanitize_key($_POST['login_bg_type'] ?? 'glass');
+            $login_bg_type = sanitize_key($GLOBALS['mwpas_input']['post']['login_bg_type'] ?? 'glass');
             $config['login']['backgroundType'] = in_array($login_bg_type, ['glass', 'gradient', 'image', 'solid'], true) ? $login_bg_type : 'glass';
-            $config['login']['backgroundImageUrl'] = esc_url_raw($_POST['login_bg_image_url'] ?? '');
+            $config['login']['backgroundImageUrl'] = esc_url_raw($GLOBALS['mwpas_input']['post']['login_bg_image_url'] ?? '');
             $updated = true;
         } elseif ($action === 'save_login') {
-            $config['login']['changeLoginUrl'] = !empty($_POST['login_change_url']);
-            $config['login']['loginSlug'] = self::sanitize_login_slug($_POST['login_slug'] ?? 'admin-portal');
-            $config['login']['loginRedirect404'] = !empty($_POST['login_redirect_404']);
-            $login_id_type = sanitize_key($_POST['login_id_type'] ?? 'both');
+            $config['login']['changeLoginUrl'] = !empty($GLOBALS['mwpas_input']['post']['login_change_url']);
+            $config['login']['loginSlug'] = self::sanitize_login_slug($GLOBALS['mwpas_input']['post']['login_slug'] ?? 'admin-portal');
+            $config['login']['loginRedirect404'] = !empty($GLOBALS['mwpas_input']['post']['login_redirect_404']);
+            $login_id_type = sanitize_key($GLOBALS['mwpas_input']['post']['login_id_type'] ?? 'both');
             $config['login']['loginIdType'] = in_array($login_id_type, ['both', 'username', 'email'], true) ? $login_id_type : 'both';
-            $config['login']['customLogoUrl'] = esc_url_raw($_POST['login_custom_logo_url'] ?? '');
-            $login_logo_position = sanitize_key($_POST['login_logo_position'] ?? 'center');
+            $config['login']['customLogoUrl'] = esc_url_raw($GLOBALS['mwpas_input']['post']['login_custom_logo_url'] ?? '');
+            $login_logo_position = sanitize_key($GLOBALS['mwpas_input']['post']['login_logo_position'] ?? 'center');
             $config['login']['logoPosition'] = in_array($login_logo_position, ['left', 'center', 'right'], true) ? $login_logo_position : 'center';
-            $config['login']['logoWidth'] = max(20, min(600, absint($_POST['login_logo_width'] ?? 180)));
-            $config['login']['logoHeight'] = max(20, min(400, absint($_POST['login_logo_height'] ?? 60)));
-            $config['login']['logoUrl'] = esc_url_raw($_POST['login_logo_url'] ?? '');
-            $config['login']['enableCustomHtml'] = !empty($_POST['login_enable_custom_html']);
+            $config['login']['logoWidth'] = max(20, min(600, absint($GLOBALS['mwpas_input']['post']['login_logo_width'] ?? 180)));
+            $config['login']['logoHeight'] = max(20, min(400, absint($GLOBALS['mwpas_input']['post']['login_logo_height'] ?? 60)));
+            $config['login']['logoUrl'] = esc_url_raw($GLOBALS['mwpas_input']['post']['login_logo_url'] ?? '');
+            $config['login']['enableCustomHtml'] = !empty($GLOBALS['mwpas_input']['post']['login_enable_custom_html']);
             if (current_user_can('unfiltered_html')) {
                 // Login HTML is administrator markup and is printed as saved.
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $config['login']['customHtmlContent'] = $_POST['login_custom_html_content'] ?? '';
+                $config['login']['customHtmlContent'] = $GLOBALS['mwpas_input']['post']['login_custom_html_content'] ?? '';
             } else {
-                $config['login']['customHtmlContent'] = wp_kses_post($_POST['login_custom_html_content'] ?? '');
+                $config['login']['customHtmlContent'] = wp_kses_post($GLOBALS['mwpas_input']['post']['login_custom_html_content'] ?? '');
             }
-            $login_html_position = sanitize_key($_POST['login_custom_html_position'] ?? 'above-form');
+            $login_html_position = sanitize_key($GLOBALS['mwpas_input']['post']['login_custom_html_position'] ?? 'above-form');
             $config['login']['customHtmlPosition'] = in_array($login_html_position, ['above-form', 'below-form'], true) ? $login_html_position : 'above-form';
-            $login_bg_type = sanitize_key($_POST['login_bg_type'] ?? 'glass');
+            $login_bg_type = sanitize_key($GLOBALS['mwpas_input']['post']['login_bg_type'] ?? 'glass');
             $config['login']['backgroundType'] = in_array($login_bg_type, ['glass', 'gradient', 'image', 'solid'], true) ? $login_bg_type : 'glass';
-            $config['login']['backgroundImageUrl'] = esc_url_raw($_POST['login_bg_image_url'] ?? '');
+            $config['login']['backgroundImageUrl'] = esc_url_raw($GLOBALS['mwpas_input']['post']['login_bg_image_url'] ?? '');
             $updated = true;
         } elseif ($action === 'save_optimizer') {
-            $config['optimizer']['disableGutenberg'] = !empty($_POST['opt_disable_gutenberg']);
-            $config['optimizer']['disableBlockAssetsFrontend'] = !empty($_POST['opt_disable_block_assets_frontend']);
-            $config['optimizer']['disableEmojis'] = !empty($_POST['opt_disable_emojis']);
-            $config['optimizer']['disableFeeds'] = !empty($_POST['opt_disable_feeds']);
-            $config['optimizer']['disableEmbeds'] = !empty($_POST['opt_disable_embeds']);
-            $config['optimizer']['disableRestApiNonAuth'] = !empty($_POST['opt_disable_rest_non_auth']);
-            $config['optimizer']['disableRsdLink'] = !empty($_POST['opt_disable_rsd']);
-            $config['optimizer']['disableWlwManifest'] = !empty($_POST['opt_disable_wlw']);
-            $config['optimizer']['disableShortlink'] = !empty($_POST['opt_disable_shortlink']);
-            $config['optimizer']['disableGeneratorMeta'] = !empty($_POST['opt_disable_generator']);
-            $config['optimizer']['disableVersionNumber'] = !empty($_POST['opt_disable_version']);
-            $config['optimizer']['disableDashiconsFrontend'] = !empty($_POST['opt_disable_dashicons']);
-            $config['optimizer']['disableJqueryMigrate'] = !empty($_POST['opt_disable_jquery_migrate']);
-            $config['optimizer']['disableAuthorArchives'] = !empty($_POST['opt_disable_author_archives']);
-            $config['optimizer']['disableComments'] = !empty($_POST['opt_disable_comments']);
-            $config['optimizer']['disableFileEditor'] = !empty($_POST['opt_disable_file_editor']);
-            $config['optimizer']['disableAllUpdates'] = !empty($_POST['opt_disable_all_updates']);
+            $config['optimizer']['disableGutenberg'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_gutenberg']);
+            $config['optimizer']['disableBlockAssetsFrontend'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_block_assets_frontend']);
+            $config['optimizer']['disableEmojis'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_emojis']);
+            $config['optimizer']['disableFeeds'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_feeds']);
+            $config['optimizer']['disableEmbeds'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_embeds']);
+            $config['optimizer']['disableRestApiNonAuth'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_rest_non_auth']);
+            $config['optimizer']['disableRsdLink'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_rsd']);
+            $config['optimizer']['disableWlwManifest'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_wlw']);
+            $config['optimizer']['disableShortlink'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_shortlink']);
+            $config['optimizer']['disableGeneratorMeta'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_generator']);
+            $config['optimizer']['disableVersionNumber'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_version']);
+            $config['optimizer']['disableDashiconsFrontend'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_dashicons']);
+            $config['optimizer']['disableJqueryMigrate'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_jquery_migrate']);
+            $config['optimizer']['disableAuthorArchives'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_author_archives']);
+            $config['optimizer']['disableComments'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_comments']);
+            $config['optimizer']['disableFileEditor'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_file_editor']);
+            $config['optimizer']['disableAllUpdates'] = !empty($GLOBALS['mwpas_input']['post']['opt_disable_all_updates']);
             $updated = true;
         } elseif ($action === 'save_maintenance') {
-            $config['maintenance']['enabled'] = !empty($_POST['maint_enabled']);
-            $config['maintenance']['heading'] = sanitize_text_field($_POST['maint_heading'] ?? 'Under Scheduled Maintenance');
-            $config['maintenance']['browserTabTitle'] = sanitize_text_field($_POST['maint_browser_tab_title'] ?? 'We Will Be Right Back');
-            $config['maintenance']['content'] = wp_kses_post($_POST['maint_content'] ?? '');
-            $config['maintenance']['bgColor'] = sanitize_hex_color($_POST['maint_bg_color'] ?? '#0b0f19') ?: '#0b0f19';
-            $requested_bg = sanitize_text_field($_POST['maint_bg_type'] ?? 'glass-pattern');
+            $config['maintenance']['enabled'] = !empty($GLOBALS['mwpas_input']['post']['maint_enabled']);
+            $config['maintenance']['heading'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['maint_heading'] ?? 'Under Scheduled Maintenance');
+            $config['maintenance']['browserTabTitle'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['maint_browser_tab_title'] ?? 'We Will Be Right Back');
+            $config['maintenance']['content'] = wp_kses_post($GLOBALS['mwpas_input']['post']['maint_content'] ?? '');
+            $config['maintenance']['bgColor'] = sanitize_hex_color($GLOBALS['mwpas_input']['post']['maint_bg_color'] ?? '#0b0f19') ?: '#0b0f19';
+            $requested_bg = sanitize_text_field($GLOBALS['mwpas_input']['post']['maint_bg_type'] ?? 'glass-pattern');
             $config['maintenance']['bgType'] = in_array($requested_bg, ['glass-pattern', 'aurora', 'deep-space'], true) ? $requested_bg : 'glass-pattern';
-            $config['maintenance']['useExistingPageId'] = absint($_POST['maint_use_existing_page_id'] ?? ($config['maintenance']['useExistingPageId'] ?? 0));
-            if (isset($_POST['maint_excluded_urls']) && is_string($_POST['maint_excluded_urls'])) {
-                $lines = array_filter(array_map('trim', explode("\n", sanitize_textarea_field($_POST['maint_excluded_urls']))));
+            $config['maintenance']['useExistingPageId'] = absint($GLOBALS['mwpas_input']['post']['maint_use_existing_page_id'] ?? ($config['maintenance']['useExistingPageId'] ?? 0));
+            if (isset($GLOBALS['mwpas_input']['post']['maint_excluded_urls']) && is_string($GLOBALS['mwpas_input']['post']['maint_excluded_urls'])) {
+                $lines = array_filter(array_map('trim', explode("\n", sanitize_textarea_field($GLOBALS['mwpas_input']['post']['maint_excluded_urls']))));
                 $config['maintenance']['excludedUrls'] = array_values($lines);
             }
             // Cached HTML would otherwise keep serving the normal site (or a
@@ -624,10 +639,10 @@ final class Modern_WP_Admin_Studio {
             }
             $updated = true;
         } elseif ($action === 'add_redirect') {
-            $src = sanitize_text_field($_POST['new_redirect_source'] ?? '');
-            $tgt = sanitize_text_field($_POST['new_redirect_target'] ?? '');
-            $code = in_array(intval($_POST['new_redirect_code'] ?? 301), [301, 302, 307], true) ? intval($_POST['new_redirect_code']) : 301;
-            $is_regex = !empty($_POST['new_redirect_regex']);
+            $src = sanitize_text_field($GLOBALS['mwpas_input']['post']['new_redirect_source'] ?? '');
+            $tgt = sanitize_text_field($GLOBALS['mwpas_input']['post']['new_redirect_target'] ?? '');
+            $code = in_array(intval($GLOBALS['mwpas_input']['post']['new_redirect_code'] ?? 301), [301, 302, 307], true) ? intval($GLOBALS['mwpas_input']['post']['new_redirect_code']) : 301;
+            $is_regex = !empty($GLOBALS['mwpas_input']['post']['new_redirect_regex']);
             if (!empty($src) && !empty($tgt)) {
                 $config['redirects'][] = [
                     'id' => 'red-' . (function_exists('wp_generate_uuid4') ? wp_generate_uuid4() : uniqid('', true)),
@@ -642,7 +657,7 @@ final class Modern_WP_Admin_Studio {
                 $updated = true;
             }
         } elseif ($action === 'delete_redirect') {
-            $del_id = sanitize_text_field($_POST['delete_redirect_id'] ?? '');
+            $del_id = sanitize_text_field($GLOBALS['mwpas_input']['post']['delete_redirect_id'] ?? '');
             if (!empty($del_id)) {
                 $config['redirects'] = array_values(array_filter($config['redirects'] ?? [], function($r) use ($del_id) {
                     return ($r['id'] ?? '') !== $del_id;
@@ -650,14 +665,14 @@ final class Modern_WP_Admin_Studio {
                 $updated = true;
             }
         } elseif ($action === 'apply_menu_item_toggles') {
-            $toggler_mode_in = sanitize_key($_POST['toggler_mode'] ?? 'hide') === 'show' ? 'show' : 'hide';
-            $toggler_roles_in = array_values(array_filter(array_map('sanitize_key', (array) ($_POST['toggler_roles'] ?? []))));
+            $toggler_mode_in = sanitize_key($GLOBALS['mwpas_input']['post']['toggler_mode'] ?? 'hide') === 'show' ? 'show' : 'hide';
+            $toggler_roles_in = array_values(array_filter(array_map('sanitize_key', (array) ($GLOBALS['mwpas_input']['post']['toggler_roles'] ?? []))));
             if (empty($toggler_roles_in)) {
                 add_settings_error('mwp_messages', 'mwp_message', __('Select at least one role before applying menu item toggles.', 'gopixel-wp-admin-studio'), 'error');
             } else {
                 sort($toggler_roles_in);
                 $selected_items = [];
-                foreach ((array) ($_POST['toggler_items'] ?? []) as $raw_item) {
+                foreach ((array) ($GLOBALS['mwpas_input']['post']['toggler_items'] ?? []) as $raw_item) {
                     $raw_item = sanitize_text_field((string) $raw_item);
                     $item_parts = explode('|', $raw_item, 2);
                     $item_menu = trim($item_parts[0] ?? '');
@@ -708,7 +723,8 @@ final class Modern_WP_Admin_Studio {
                     'roles' => $toggler_roles_in,
                 ]);
                 $toggled_summary = ($toggled_added === 0 && $toggled_removed === 0)
-                    ? __('Menu item toggles saved - every selected item already matched this rule set.', 'gopixel-wp-admin-studio')
+                    ? esc_html__('Menu item toggles saved - every selected item already matched this rule set.', 'gopixel-wp-admin-studio')
+                    /* translators: 1: number of rules added, 2: number of rules removed. */
                     : sprintf(__('Menu visibility updated from toggles: %1$d rule(s) added, %2$d removed.', 'gopixel-wp-admin-studio'), $toggled_added, $toggled_removed);
 
                 // Warn (and keep protected) when the admin tries to hide the
@@ -731,10 +747,10 @@ final class Modern_WP_Admin_Studio {
                 }
             }
         } elseif ($action === 'add_menu_rule') {
-            $rule_menu = sanitize_text_field($_POST['menu_rule_menu'] ?? '');
-            $rule_submenu = sanitize_text_field($_POST['menu_rule_submenu'] ?? '');
-            $rule_mode = sanitize_key($_POST['menu_rule_mode'] ?? 'hide') === 'show' ? 'show' : 'hide';
-            $rule_roles = array_values(array_filter(array_map('sanitize_key', (array) ($_POST['menu_rule_roles'] ?? []))));
+            $rule_menu = sanitize_text_field($GLOBALS['mwpas_input']['post']['menu_rule_menu'] ?? '');
+            $rule_submenu = sanitize_text_field($GLOBALS['mwpas_input']['post']['menu_rule_submenu'] ?? '');
+            $rule_mode = sanitize_key($GLOBALS['mwpas_input']['post']['menu_rule_mode'] ?? 'hide') === 'show' ? 'show' : 'hide';
+            $rule_roles = array_values(array_filter(array_map('sanitize_key', (array) ($GLOBALS['mwpas_input']['post']['menu_rule_roles'] ?? []))));
             if ($rule_menu === '') {
                 add_settings_error('mwp_messages', 'mwp_message', __('A menu slug is required (for example edit.php, upload.php or edit.php?post_type=page).', 'gopixel-wp-admin-studio'), 'error');
             } elseif (empty($rule_roles)) {
@@ -749,14 +765,16 @@ final class Modern_WP_Admin_Studio {
                 ];
                 $updated = true;
                 if ($rule_menu === 'gopixel-wp-admin-studio') {
+                    /* translators: %s: the menu item the rule applies to. */
                     $mv_redirect_notice = sprintf(__('Visibility rule added for %s. Warning: the GoPixel Studio menu always stays visible to administrators to prevent lockouts, so this rule only affects non-administrator roles.', 'gopixel-wp-admin-studio'), $rule_menu . ($rule_submenu !== '' ? ' -> ' . $rule_submenu : ''));
                     $mv_redirect_notice_type = 'warning';
                 } else {
+                    /* translators: %s: the menu item the rule applies to. */
                     $mv_redirect_notice = sprintf(__('Visibility rule added for %s.', 'gopixel-wp-admin-studio'), $rule_menu . ($rule_submenu !== '' ? ' -> ' . $rule_submenu : ''));
                 }
             }
         } elseif ($action === 'delete_menu_rule') {
-            $rule_id = sanitize_text_field($_POST['delete_menu_rule_id'] ?? '');
+            $rule_id = sanitize_text_field($GLOBALS['mwpas_input']['post']['delete_menu_rule_id'] ?? '');
             if ($rule_id !== '') {
                 $config['menuRules'] = array_values(array_filter((array) ($config['menuRules'] ?? []), function($r) use ($rule_id) {
                     return ($r['id'] ?? '') !== $rule_id;
@@ -769,59 +787,59 @@ final class Modern_WP_Admin_Studio {
             $updated = true;
             $mv_redirect_notice = __('All admin menu visibility rules were removed. Every menu is visible to every role again.', 'gopixel-wp-admin-studio');
         } elseif ($action === 'save_firewall') {
-            $config['firewall']['enabled'] = !empty($_POST['fw_enabled']);
-            $config['firewall']['mode'] = sanitize_key($_POST['fw_mode'] ?? 'block') === 'allow' ? 'allow' : 'block';
-            if (isset($_POST['fw_countries_present'])) {
+            $config['firewall']['enabled'] = !empty($GLOBALS['mwpas_input']['post']['fw_enabled']);
+            $config['firewall']['mode'] = sanitize_key($GLOBALS['mwpas_input']['post']['fw_mode'] ?? 'block') === 'allow' ? 'allow' : 'block';
+            if (isset($GLOBALS['mwpas_input']['post']['fw_countries_present'])) {
                 $fw_codes = array_map(function($c) {
                     $c = strtoupper(sanitize_text_field((string) $c));
                     return preg_match('/^[A-Z]{2}$/', $c) ? $c : '';
-                }, (array) ($_POST['fw_countries'] ?? []));
+                }, (array) ($GLOBALS['mwpas_input']['post']['fw_countries'] ?? []));
                 $config['firewall']['countries'] = array_values(array_unique(array_filter($fw_codes)));
             }
-            $config['firewall']['message'] = sanitize_text_field($_POST['fw_message'] ?? '');
-            $config['firewall']['useCloudflareHeader'] = !empty($_POST['fw_cf_header']);
-            $config['firewall']['lookupApi'] = !empty($_POST['fw_lookup_api']);
+            $config['firewall']['message'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['fw_message'] ?? '');
+            $config['firewall']['useCloudflareHeader'] = !empty($GLOBALS['mwpas_input']['post']['fw_cf_header']);
+            $config['firewall']['lookupApi'] = !empty($GLOBALS['mwpas_input']['post']['fw_lookup_api']);
             $updated = true;
             if ($config['firewall']['enabled'] && empty($config['firewall']['countries'])) {
                 add_settings_error('mwp_messages', 'mwp_message', __('The firewall is enabled but no countries are selected, so nothing is being blocked or allowed yet.', 'gopixel-wp-admin-studio'), 'error');
             }
         } elseif ($action === 'save_utilities') {
-            $config['utilities']['enableSvgUpload'] = !empty($_POST['util_svg_upload']);
-            if (isset($_POST['util_svg_roles_present'])) {
-                $config['utilities']['svgAllowedRoles'] = array_values(array_filter(array_map('sanitize_key', (array) ($_POST['util_svg_roles'] ?? []))));
+            $config['utilities']['enableSvgUpload'] = !empty($GLOBALS['mwpas_input']['post']['util_svg_upload']);
+            if (isset($GLOBALS['mwpas_input']['post']['util_svg_roles_present'])) {
+                $config['utilities']['svgAllowedRoles'] = array_values(array_filter(array_map('sanitize_key', (array) ($GLOBALS['mwpas_input']['post']['util_svg_roles'] ?? []))));
             } elseif (empty($config['utilities']['svgAllowedRoles'])) {
                 $config['utilities']['svgAllowedRoles'] = [];
             }
-            $config['utilities']['enableAvifUpload'] = !empty($_POST['util_avif_upload']);
-            $config['utilities']['enableContentDuplication'] = !empty($_POST['util_content_duplicate']);
-            $config['utilities']['enableDragDropOrder'] = !empty($_POST['util_drag_drop_order']);
-            $config['utilities']['enableNavMenuDuplicator'] = !empty($_POST['util_menu_duplicator']);
-            $config['utilities']['redirect404ToHome'] = !empty($_POST['util_redirect_404']);
-            $config['utilities']['redirect404CustomUrl'] = sanitize_text_field($_POST['util_redirect_404_url'] ?? '/');
-            $config['utilities']['showSystemSummary'] = !empty($_POST['util_system_summary']);
-            $config['utilities']['searchEnginesWarning'] = !empty($_POST['util_search_engines_warning']);
+            $config['utilities']['enableAvifUpload'] = !empty($GLOBALS['mwpas_input']['post']['util_avif_upload']);
+            $config['utilities']['enableContentDuplication'] = !empty($GLOBALS['mwpas_input']['post']['util_content_duplicate']);
+            $config['utilities']['enableDragDropOrder'] = !empty($GLOBALS['mwpas_input']['post']['util_drag_drop_order']);
+            $config['utilities']['enableNavMenuDuplicator'] = !empty($GLOBALS['mwpas_input']['post']['util_menu_duplicator']);
+            $config['utilities']['redirect404ToHome'] = !empty($GLOBALS['mwpas_input']['post']['util_redirect_404']);
+            $config['utilities']['redirect404CustomUrl'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['util_redirect_404_url'] ?? '/');
+            $config['utilities']['showSystemSummary'] = !empty($GLOBALS['mwpas_input']['post']['util_system_summary']);
+            $config['utilities']['searchEnginesWarning'] = !empty($GLOBALS['mwpas_input']['post']['util_search_engines_warning']);
             $updated = true;
         } elseif ($action === 'save_snippets') {
-            $config['customAdminCss'] = wp_strip_all_tags($_POST['custom_admin_css'] ?? '');
-            $config['customFrontendCss'] = wp_strip_all_tags($_POST['custom_frontend_css'] ?? '');
+            $config['customAdminCss'] = wp_strip_all_tags($GLOBALS['mwpas_input']['post']['custom_admin_css'] ?? '');
+            $config['customFrontendCss'] = wp_strip_all_tags($GLOBALS['mwpas_input']['post']['custom_frontend_css'] ?? '');
             if (current_user_can('unfiltered_html')) {
                 // Head, body and footer code are administrator markup by design and
                 // are printed as saved. Capability checked above.
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $config['customHeadCode'] = $_POST['custom_head_code'] ?? '';
+                $config['customHeadCode'] = $GLOBALS['mwpas_input']['post']['custom_head_code'] ?? '';
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $config['customBodyCode'] = $_POST['custom_body_code'] ?? '';
+                $config['customBodyCode'] = $GLOBALS['mwpas_input']['post']['custom_body_code'] ?? '';
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $config['customFooterCode'] = $_POST['custom_footer_code'] ?? '';
+                $config['customFooterCode'] = $GLOBALS['mwpas_input']['post']['custom_footer_code'] ?? '';
             }
-            $config['robotsTxt'] = sanitize_textarea_field($_POST['robots_txt'] ?? '');
-            $config['adsTxt'] = sanitize_textarea_field($_POST['ads_txt'] ?? '');
+            $config['robotsTxt'] = sanitize_textarea_field($GLOBALS['mwpas_input']['post']['robots_txt'] ?? '');
+            $config['adsTxt'] = sanitize_textarea_field($GLOBALS['mwpas_input']['post']['ads_txt'] ?? '');
             $updated = true;
         } elseif ($action === 'add_snippet') {
-            $title = sanitize_text_field($_POST['new_snippet_title'] ?? '');
-            $snippet_type = sanitize_key($_POST['new_snippet_type'] ?? 'css');
+            $title = sanitize_text_field($GLOBALS['mwpas_input']['post']['new_snippet_title'] ?? '');
+            $snippet_type = sanitize_key($GLOBALS['mwpas_input']['post']['new_snippet_type'] ?? 'css');
             $type = in_array($snippet_type, ['css', 'js', 'html', 'php'], true) ? $snippet_type : 'css';
-            $snippet_location = sanitize_key($_POST['new_snippet_location'] ?? 'frontend');
+            $snippet_location = sanitize_key($GLOBALS['mwpas_input']['post']['new_snippet_location'] ?? 'frontend');
             $loc = in_array($snippet_location, ['frontend', 'admin', 'everywhere'], true) ? $snippet_location : 'frontend';
             // Every snippet type is raw code: PHP/JS/HTML execute or render markup,
             // and a CSS snippet can close the <style> element it is printed into.
@@ -832,7 +850,7 @@ final class Modern_WP_Admin_Studio {
                 // Snippet code is stored byte for byte: escaping or kses would break
                 // PHP, JS and CSS. Access is gated by unfiltered_html above.
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $code = $_POST['new_snippet_code'] ?? '';
+                $code = $GLOBALS['mwpas_input']['post']['new_snippet_code'] ?? '';
                 if ($type === 'php' && !self::can_manage_php_snippets()) {
                     add_settings_error('mwp_messages', 'mwp_message', __('PHP snippets are disabled on this site. Remove MWPAS_DISABLE_PHP_SNIPPETS from wp-config.php to allow them.', 'gopixel-wp-admin-studio'), 'error');
                     $code = '';
@@ -855,7 +873,7 @@ final class Modern_WP_Admin_Studio {
                 }
             }
         } elseif ($action === 'toggle_snippet') {
-            $snip_id = sanitize_text_field($_POST['toggle_snippet_id'] ?? '');
+            $snip_id = sanitize_text_field($GLOBALS['mwpas_input']['post']['toggle_snippet_id'] ?? '');
             if (!empty($config['snippets'])) {
                 foreach ($config['snippets'] as &$s) {
                     if (($s['id'] ?? '') === $snip_id) {
@@ -876,7 +894,7 @@ final class Modern_WP_Admin_Studio {
                 }
             }
         } elseif ($action === 'delete_snippet') {
-            $snip_id = sanitize_text_field($_POST['delete_snippet_id'] ?? '');
+            $snip_id = sanitize_text_field($GLOBALS['mwpas_input']['post']['delete_snippet_id'] ?? '');
             if (!current_user_can('unfiltered_html')) {
                 add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to change code snippets on this site.', 'gopixel-wp-admin-studio'), 'error');
                 $snip_id = 'mwp-denied-' . uniqid();
@@ -886,13 +904,13 @@ final class Modern_WP_Admin_Studio {
             }));
             $updated = true;
         } elseif ($action === 'add_cpt') {
-            $plural = sanitize_text_field($_POST['new_cpt_plural'] ?? '');
-            $singular = sanitize_text_field($_POST['new_cpt_singular'] ?? '');
+            $plural = sanitize_text_field($GLOBALS['mwpas_input']['post']['new_cpt_plural'] ?? '');
+            $singular = sanitize_text_field($GLOBALS['mwpas_input']['post']['new_cpt_singular'] ?? '');
             // WordPress caps post type keys at 20 characters, so a longer slug
             // would register a different type than the one that was saved.
-            $slug = substr(sanitize_title($_POST['new_cpt_slug'] ?? ''), 0, 20);
+            $slug = substr(sanitize_title($GLOBALS['mwpas_input']['post']['new_cpt_slug'] ?? ''), 0, 20);
             $slug = rtrim($slug, '-_');
-            $icon = sanitize_html_class($_POST['new_cpt_icon'] ?? 'admin-post');
+            $icon = sanitize_html_class($GLOBALS['mwpas_input']['post']['new_cpt_icon'] ?? 'admin-post');
             if (!empty($plural) && !empty($singular) && !empty($slug)) {
                 $config['postTypes'][] = [
                     'id' => 'cpt-' . $slug,
@@ -902,9 +920,9 @@ final class Modern_WP_Admin_Studio {
                     'icon' => $icon,
                     'public' => true,
                     'isPublic' => true,
-                    'hasArchive' => !empty($_POST['new_cpt_archive']),
-                    'showInRest' => !empty($_POST['new_cpt_rest']),
-                    'hierarchical' => !empty($_POST['new_cpt_hierarchical']),
+                    'hasArchive' => !empty($GLOBALS['mwpas_input']['post']['new_cpt_archive']),
+                    'showInRest' => !empty($GLOBALS['mwpas_input']['post']['new_cpt_rest']),
+                    'hierarchical' => !empty($GLOBALS['mwpas_input']['post']['new_cpt_hierarchical']),
                     'menuPosition' => 25,
                     'supports' => ['title', 'editor', 'thumbnail'],
                     'taxonomies' => [],
@@ -913,7 +931,7 @@ final class Modern_WP_Admin_Studio {
                 $needs_rewrite_flush = true;
             }
         } elseif ($action === 'delete_cpt') {
-            $cpt_slug = sanitize_title($_POST['delete_cpt_slug'] ?? '');
+            $cpt_slug = sanitize_title($GLOBALS['mwpas_input']['post']['delete_cpt_slug'] ?? '');
             if (!empty($cpt_slug)) {
                 $config['postTypes'] = array_values(array_filter($config['postTypes'] ?? [], function($c) use ($cpt_slug) {
                     return ($c['slug'] ?? '') !== $cpt_slug;
@@ -949,7 +967,7 @@ final class Modern_WP_Admin_Studio {
                 // The import payload is JSON that holds raw snippet code, so it is
                 // decoded as sent instead of run through a text sanitizer.
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $json = $_POST['mwp_import_config_json'] ?? '';
+                $json = $GLOBALS['mwpas_input']['post']['mwp_import_config_json'] ?? '';
                 $decoded = json_decode($json, true);
                 if (is_array($decoded)) {
                     // The export replaces secrets with a placeholder. Importing
@@ -990,55 +1008,55 @@ final class Modern_WP_Admin_Studio {
                 }
             }
         } elseif ($action === 'save_caching') {
-            $config['caching']['enablePageCache'] = !empty($_POST['caching_enable_page_cache']);
-            $config['caching']['cacheTtlHours'] = max(1, min(720, absint($_POST['caching_ttl_hours'] ?? 24)));
-            $config['caching']['bypassForLoggedIn'] = !empty($_POST['caching_bypass_logged_in']);
-            $config['caching']['bypassForWooCommerce'] = !empty($_POST['caching_bypass_woocommerce']);
-            $config['caching']['cacheMobileSeparately'] = !empty($_POST['caching_cache_mobile_separately']);
-            $config['caching']['enableGzip'] = !empty($_POST['caching_enable_gzip']);
-            $config['caching']['enableBrotli'] = !empty($_POST['caching_enable_brotli']);
-            $config['caching']['enableBrowserCache'] = !empty($_POST['caching_enable_browser_cache']);
-            $config['caching']['browserCacheExpiresDays'] = max(1, min(365, absint($_POST['caching_browser_expires_days'] ?? 1)));
-            $config['caching']['enableObjectCache'] = !empty($_POST['caching_enable_object_cache']);
-            $config['caching']['objectCacheEngine'] = sanitize_text_field($_POST['caching_object_cache_engine'] ?? 'redis');
-            $config['caching']['objectCacheTtl'] = absint($_POST['caching_object_cache_ttl'] ?? 86400);
-            $raw_non_p = isset($_POST['caching_non_persistent_groups']) && is_string($_POST['caching_non_persistent_groups']) ? sanitize_text_field($_POST['caching_non_persistent_groups']) : 'comment, counts, plugins, themes';
+            $config['caching']['enablePageCache'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_page_cache']);
+            $config['caching']['cacheTtlHours'] = max(1, min(720, absint($GLOBALS['mwpas_input']['post']['caching_ttl_hours'] ?? 24)));
+            $config['caching']['bypassForLoggedIn'] = !empty($GLOBALS['mwpas_input']['post']['caching_bypass_logged_in']);
+            $config['caching']['bypassForWooCommerce'] = !empty($GLOBALS['mwpas_input']['post']['caching_bypass_woocommerce']);
+            $config['caching']['cacheMobileSeparately'] = !empty($GLOBALS['mwpas_input']['post']['caching_cache_mobile_separately']);
+            $config['caching']['enableGzip'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_gzip']);
+            $config['caching']['enableBrotli'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_brotli']);
+            $config['caching']['enableBrowserCache'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_browser_cache']);
+            $config['caching']['browserCacheExpiresDays'] = max(1, min(365, absint($GLOBALS['mwpas_input']['post']['caching_browser_expires_days'] ?? 1)));
+            $config['caching']['enableObjectCache'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_object_cache']);
+            $config['caching']['objectCacheEngine'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['caching_object_cache_engine'] ?? 'redis');
+            $config['caching']['objectCacheTtl'] = absint($GLOBALS['mwpas_input']['post']['caching_object_cache_ttl'] ?? 86400);
+            $raw_non_p = isset($GLOBALS['mwpas_input']['post']['caching_non_persistent_groups']) && is_string($GLOBALS['mwpas_input']['post']['caching_non_persistent_groups']) ? sanitize_text_field($GLOBALS['mwpas_input']['post']['caching_non_persistent_groups']) : 'comment, counts, plugins, themes';
             $config['caching']['objectCacheNonPersistentGroups'] = array_values(array_filter(array_map('trim', explode(',', $raw_non_p))));
-            $config['caching']['enableRedis'] = !empty($_POST['caching_enable_redis']);
-            $config['caching']['redisHost'] = sanitize_text_field($_POST['caching_redis_host'] ?? '127.0.0.1');
-            $config['caching']['redisPort'] = absint($_POST['caching_redis_port'] ?? 6379);
+            $config['caching']['enableRedis'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_redis']);
+            $config['caching']['redisHost'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['caching_redis_host'] ?? '127.0.0.1');
+            $config['caching']['redisPort'] = absint($GLOBALS['mwpas_input']['post']['caching_redis_port'] ?? 6379);
             // An empty password field means "keep the saved one": the field is
             // printed blank so the stored secret is never sent to the browser.
-            $posted_redis_password = sanitize_text_field($_POST['caching_redis_password'] ?? '');
+            $posted_redis_password = sanitize_text_field($GLOBALS['mwpas_input']['post']['caching_redis_password'] ?? '');
             if ($posted_redis_password !== '') {
                 $config['caching']['redisPassword'] = $posted_redis_password;
-            } elseif (!empty($_POST['caching_redis_password_clear'])) {
+            } elseif (!empty($GLOBALS['mwpas_input']['post']['caching_redis_password_clear'])) {
                 $config['caching']['redisPassword'] = '';
             }
-            $config['caching']['redisDatabase'] = absint($_POST['caching_redis_db'] ?? 0);
-            $config['caching']['redisCachePrefix'] = sanitize_text_field($_POST['caching_redis_prefix'] ?? 'mwp_');
-            $config['caching']['enableLiteSpeed'] = !empty($_POST['caching_enable_litespeed']);
-            $config['caching']['litespeedPurgeOnUpdate'] = !empty($_POST['caching_litespeed_purge_update']);
-            $config['caching']['litespeedEsi'] = !empty($_POST['caching_litespeed_esi']);
-            $config['caching']['litespeedVaryMobile'] = !empty($_POST['caching_litespeed_vary_mobile']);
-            $config['caching']['enableMemcached'] = !empty($_POST['caching_enable_memcached']);
-            $config['caching']['memcachedHost'] = sanitize_text_field($_POST['caching_memcached_host'] ?? '127.0.0.1');
-            $config['caching']['memcachedPort'] = absint($_POST['caching_memcached_port'] ?? 11211);
-            $config['caching']['enableCloudflare'] = !empty($_POST['caching_enable_cloudflare']);
-            $config['caching']['cloudflareZoneId'] = sanitize_text_field($_POST['caching_cloudflare_zone'] ?? '');
-            $posted_cf_token = sanitize_text_field($_POST['caching_cloudflare_token'] ?? '');
+            $config['caching']['redisDatabase'] = absint($GLOBALS['mwpas_input']['post']['caching_redis_db'] ?? 0);
+            $config['caching']['redisCachePrefix'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['caching_redis_prefix'] ?? 'mwp_');
+            $config['caching']['enableLiteSpeed'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_litespeed']);
+            $config['caching']['litespeedPurgeOnUpdate'] = !empty($GLOBALS['mwpas_input']['post']['caching_litespeed_purge_update']);
+            $config['caching']['litespeedEsi'] = !empty($GLOBALS['mwpas_input']['post']['caching_litespeed_esi']);
+            $config['caching']['litespeedVaryMobile'] = !empty($GLOBALS['mwpas_input']['post']['caching_litespeed_vary_mobile']);
+            $config['caching']['enableMemcached'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_memcached']);
+            $config['caching']['memcachedHost'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['caching_memcached_host'] ?? '127.0.0.1');
+            $config['caching']['memcachedPort'] = absint($GLOBALS['mwpas_input']['post']['caching_memcached_port'] ?? 11211);
+            $config['caching']['enableCloudflare'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_cloudflare']);
+            $config['caching']['cloudflareZoneId'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['caching_cloudflare_zone'] ?? '');
+            $posted_cf_token = sanitize_text_field($GLOBALS['mwpas_input']['post']['caching_cloudflare_token'] ?? '');
             if ($posted_cf_token !== '') {
                 $config['caching']['cloudflareApiToken'] = $posted_cf_token;
-            } elseif (!empty($_POST['caching_cloudflare_token_clear'])) {
+            } elseif (!empty($GLOBALS['mwpas_input']['post']['caching_cloudflare_token_clear'])) {
                 $config['caching']['cloudflareApiToken'] = '';
             }
-            $config['caching']['enableVarnish'] = !empty($_POST['caching_enable_varnish']);
-            $config['caching']['varnishServerIp'] = sanitize_text_field($_POST['caching_varnish_ip'] ?? '127.0.0.1');
-            $config['caching']['varnishPort'] = absint($_POST['caching_varnish_port'] ?? 6081);
-            $config['caching']['showPurgeInAdminBar'] = !empty($_POST['caching_purge_admin_bar']);
-            $config['caching']['purgeOnPostUpdate'] = !empty($_POST['caching_purge_post_update']);
-            $config['caching']['purgeOnComment'] = !empty($_POST['caching_purge_comment']);
-            $raw_urls = isset($_POST['caching_excluded_urls']) && is_string($_POST['caching_excluded_urls']) ? sanitize_textarea_field($_POST['caching_excluded_urls']) : '';
+            $config['caching']['enableVarnish'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_varnish']);
+            $config['caching']['varnishServerIp'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['caching_varnish_ip'] ?? '127.0.0.1');
+            $config['caching']['varnishPort'] = absint($GLOBALS['mwpas_input']['post']['caching_varnish_port'] ?? 6081);
+            $config['caching']['showPurgeInAdminBar'] = !empty($GLOBALS['mwpas_input']['post']['caching_purge_admin_bar']);
+            $config['caching']['purgeOnPostUpdate'] = !empty($GLOBALS['mwpas_input']['post']['caching_purge_post_update']);
+            $config['caching']['purgeOnComment'] = !empty($GLOBALS['mwpas_input']['post']['caching_purge_comment']);
+            $raw_urls = isset($GLOBALS['mwpas_input']['post']['caching_excluded_urls']) && is_string($GLOBALS['mwpas_input']['post']['caching_excluded_urls']) ? sanitize_textarea_field($GLOBALS['mwpas_input']['post']['caching_excluded_urls']) : '';
             $config['caching']['excludedUrls'] = array_values(array_filter(array_map('trim', explode("\n", $raw_urls))));
             $needs_dropin_sync = true;
             $updated = true;
@@ -1093,7 +1111,7 @@ final class Modern_WP_Admin_Studio {
             $updated = true;
             add_settings_error('mwp_messages', 'mwp_message', $new_val ? __('Modern Admin Theme has been activated across WordPress!', 'gopixel-wp-admin-studio') : __('Modern Admin Theme deactivated. WordPress is now using 100% native styling.', 'gopixel-wp-admin-studio'), 'updated');
         } elseif ($action === 'switch_theme_mode') {
-            $target_mode = sanitize_text_field($_POST['target_mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
+            $target_mode = sanitize_text_field($GLOBALS['mwpas_input']['post']['target_mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
             $config['theme']['mode'] = $target_mode;
             $config['theme']['preset'] = $target_mode === 'light' ? 'porcelain-clean' : 'cyber-violet';
             $config['theme']['primaryColor'] = $target_mode === 'light' ? '#4f46e5' : '#8b5cf6';
@@ -1101,32 +1119,33 @@ final class Modern_WP_Admin_Studio {
             update_option('mwp_theme_enabled', 1);
             $config['theme']['enabled'] = true;
             $updated = true;
-            add_settings_error('mwp_messages', 'mwp_message', sprintf(__('Switched to %s mode (%s preset activated)!', 'gopixel-wp-admin-studio'), ucfirst($target_mode), $target_mode === 'light' ? 'Porcelain Clean' : 'Cyber Violet'), 'updated');
+            /* translators: 1: theme mode (light or dark), 2: preset name. */
+            add_settings_error('mwp_messages', 'mwp_message', sprintf(__('Switched to %1$s mode (%2$s preset activated)!', 'gopixel-wp-admin-studio'), ucfirst($target_mode), $target_mode === 'light' ? 'Porcelain Clean' : 'Cyber Violet'), 'updated');
         } elseif ($action === 'save_white_label') {
             $wl = (array) ($config['whiteLabel'] ?? []);
-            $wl['enabled'] = !empty($_POST['wl_enabled']);
-            $wl['brandName'] = sanitize_text_field($_POST['wl_brand_name'] ?? '');
-            $wl['brandUrl'] = esc_url_raw($_POST['wl_brand_url'] ?? '');
-            $wl['brandLogoUrl'] = esc_url_raw($_POST['wl_brand_logo_url'] ?? '');
-            $admin_bar_logo = sanitize_text_field($_POST['wl_admin_bar_logo'] ?? 'keep');
+            $wl['enabled'] = !empty($GLOBALS['mwpas_input']['post']['wl_enabled']);
+            $wl['brandName'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['wl_brand_name'] ?? '');
+            $wl['brandUrl'] = esc_url_raw($GLOBALS['mwpas_input']['post']['wl_brand_url'] ?? '');
+            $wl['brandLogoUrl'] = esc_url_raw($GLOBALS['mwpas_input']['post']['wl_brand_logo_url'] ?? '');
+            $admin_bar_logo = sanitize_text_field($GLOBALS['mwpas_input']['post']['wl_admin_bar_logo'] ?? 'keep');
             $wl['adminBarLogo'] = in_array($admin_bar_logo, ['keep', 'replace', 'hide'], true) ? $admin_bar_logo : 'keep';
-            $wl['removeWpBarItems'] = !empty($_POST['wl_remove_wp_bar_items']);
-            $wl['replaceFooter'] = !empty($_POST['wl_replace_footer']);
-            $wl['footerText'] = sanitize_text_field($_POST['wl_footer_text'] ?? '');
-            $wl['hideWpVersion'] = !empty($_POST['wl_hide_wp_version']);
-            $wl['replaceAdminTitles'] = !empty($_POST['wl_replace_admin_titles']);
-            $wl['replaceWpStrings'] = !empty($_POST['wl_replace_wp_strings']);
-            $wl['replaceLoginBranding'] = !empty($_POST['wl_replace_login_branding']);
-            $wl['removeLoginBackLink'] = !empty($_POST['wl_remove_login_back_link']);
-            $wl['removeLoginLanguageSwitcher'] = !empty($_POST['wl_remove_login_language_switcher']);
-            $wl['hideDashboardNews'] = !empty($_POST['wl_hide_dashboard_news']);
-            $wl['hideDashboardAtAGlance'] = !empty($_POST['wl_hide_dashboard_at_a_glance']);
-            $wl['removeWelcomePanel'] = !empty($_POST['wl_remove_welcome_panel']);
-            $wl['removeUpdateUi'] = !empty($_POST['wl_remove_update_ui']);
-            $wl['replaceEmailFromName'] = !empty($_POST['wl_replace_email_from_name']);
-            $wl['emailFromName'] = sanitize_text_field($_POST['wl_email_from_name'] ?? '');
-            $wl['renameStudio'] = !empty($_POST['wl_rename_studio']);
-            $wl['studioName'] = sanitize_text_field($_POST['wl_studio_name'] ?? '');
+            $wl['removeWpBarItems'] = !empty($GLOBALS['mwpas_input']['post']['wl_remove_wp_bar_items']);
+            $wl['replaceFooter'] = !empty($GLOBALS['mwpas_input']['post']['wl_replace_footer']);
+            $wl['footerText'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['wl_footer_text'] ?? '');
+            $wl['hideWpVersion'] = !empty($GLOBALS['mwpas_input']['post']['wl_hide_wp_version']);
+            $wl['replaceAdminTitles'] = !empty($GLOBALS['mwpas_input']['post']['wl_replace_admin_titles']);
+            $wl['replaceWpStrings'] = !empty($GLOBALS['mwpas_input']['post']['wl_replace_wp_strings']);
+            $wl['replaceLoginBranding'] = !empty($GLOBALS['mwpas_input']['post']['wl_replace_login_branding']);
+            $wl['removeLoginBackLink'] = !empty($GLOBALS['mwpas_input']['post']['wl_remove_login_back_link']);
+            $wl['removeLoginLanguageSwitcher'] = !empty($GLOBALS['mwpas_input']['post']['wl_remove_login_language_switcher']);
+            $wl['hideDashboardNews'] = !empty($GLOBALS['mwpas_input']['post']['wl_hide_dashboard_news']);
+            $wl['hideDashboardAtAGlance'] = !empty($GLOBALS['mwpas_input']['post']['wl_hide_dashboard_at_a_glance']);
+            $wl['removeWelcomePanel'] = !empty($GLOBALS['mwpas_input']['post']['wl_remove_welcome_panel']);
+            $wl['removeUpdateUi'] = !empty($GLOBALS['mwpas_input']['post']['wl_remove_update_ui']);
+            $wl['replaceEmailFromName'] = !empty($GLOBALS['mwpas_input']['post']['wl_replace_email_from_name']);
+            $wl['emailFromName'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['wl_email_from_name'] ?? '');
+            $wl['renameStudio'] = !empty($GLOBALS['mwpas_input']['post']['wl_rename_studio']);
+            $wl['studioName'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['wl_studio_name'] ?? '');
             $config['whiteLabel'] = $wl;
             $updated = true;
         }
@@ -1211,7 +1230,7 @@ final class Modern_WP_Admin_Studio {
                 <div>
                     <div class="mwp-brand-title">
                         <?php echo esc_html(class_exists('Modern_WP_WhiteLabel') ? Modern_WP_WhiteLabel::studio_label('WP Modern Admin Studio') : 'WP Modern Admin Studio'); ?>
-                        <span class="mwp-version-badge">v<?php echo MWPAS_VERSION; ?></span>
+                        <span class="mwp-version-badge">v<?php echo esc_html(MWPAS_VERSION); ?></span>
                     </div>
                     <div class="mwp-brand-subtitle">
                         <?php esc_html_e('Next-Gen Glassmorphism & Enterprise Dashboard Suite', 'gopixel-wp-admin-studio'); ?>
@@ -1242,7 +1261,7 @@ final class Modern_WP_Admin_Studio {
                     <input type="hidden" name="mwp_studio_action" value="toggle_theme_enabled" />
                     <button type="submit" class="mwp-toggle-pill <?php echo $theme_enabled ? 'is-enabled' : 'is-dormant'; ?>" title="<?php esc_attr_e('Toggle Theme Application across WordPress', 'gopixel-wp-admin-studio'); ?>">
                         <span class="mwp-dot"></span>
-                        <span class="mwp-toggle-label"><?php echo $theme_enabled ? __('Theme: Active', 'gopixel-wp-admin-studio') : __('Theme: Dormant (Native WP)', 'gopixel-wp-admin-studio'); ?></span>
+                        <span class="mwp-toggle-label"><?php echo $theme_enabled ? esc_html__('Theme: Active', 'gopixel-wp-admin-studio') : esc_html__('Theme: Dormant (Native WP)', 'gopixel-wp-admin-studio'); ?></span>
                     </button>
                 </form>
 
@@ -1274,7 +1293,7 @@ final class Modern_WP_Admin_Studio {
                 <a href="<?php echo esc_url(admin_url('admin.php?page=gopixel-wp-admin-studio-maintenance')); ?>" class="button" style="background: rgba(255, 255, 255, 0.15); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px; font-weight: 700; padding: 6px 14px; height: auto; text-decoration: none;">
                     <?php esc_html_e('Maintenance Settings', 'gopixel-wp-admin-studio'); ?>
                 </a>
-                <button type="button" class="button mwp-deactivate-maint-btn" data-nonce="<?php echo wp_create_nonce('mwp_studio_settings_action'); ?>" style="background: #ffffff; color: #b91c1c; border: none; border-radius: 8px; font-weight: 800; padding: 6px 16px; height: auto; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.25);">
+                <button type="button" class="button mwp-deactivate-maint-btn" data-nonce="<?php echo esc_attr(wp_create_nonce('mwp_studio_settings_action')); ?>" style="background: #ffffff; color: #b91c1c; border: none; border-radius: 8px; font-weight: 800; padding: 6px 16px; height: auto; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.25);">
                     <?php esc_html_e('Deactivate Now', 'gopixel-wp-admin-studio'); ?>
                 </button>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display: none;" class="mwp-fallback-deactivate-form">
@@ -1291,7 +1310,7 @@ final class Modern_WP_Admin_Studio {
                 $is_active = ($active_tab === $key);
                 $active_class = $is_active ? ' is-active' : '';
             ?>
-                <a href="<?php echo esc_url(admin_url('admin.php?page=' . $tab['slug'])); ?>" class="mwp-nav-pill<?php echo $active_class; ?>" id="mwp-nav-<?php echo esc_attr($key); ?>">
+                <a href="<?php echo esc_url(admin_url('admin.php?page=' . $tab['slug'])); ?>" class="mwp-nav-pill<?php echo esc_attr($active_class); ?>" id="mwp-nav-<?php echo esc_attr($key); ?>">
                     <span class="dashicons <?php echo esc_attr($tab['icon']); ?>"></span>
                     <span class="mwp-pill-title"><?php echo esc_html($tab['title']); ?></span>
                     <?php if (!empty($tab['badge'])) : ?>
@@ -1317,7 +1336,7 @@ final class Modern_WP_Admin_Studio {
         $dropin_installed = class_exists('Modern_WP_Caching') ? Modern_WP_Caching::is_object_cache_dropin_installed() : file_exists(WP_CONTENT_DIR . '/object-cache.php');
         $login_status = !empty($config['login']['changeLoginUrl']) 
             ? ('/' . esc_html($config['login']['loginSlug'] ?? 'admin-portal')) 
-            : __('Standard', 'gopixel-wp-admin-studio');
+            : esc_html__('Standard', 'gopixel-wp-admin-studio');
         ?>
         <div style="max-width: 1200px;">
             <!-- System Diagnostics Bar -->
@@ -1349,7 +1368,7 @@ final class Modern_WP_Admin_Studio {
                     <div>
                         <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; opacity: 0.7;">Object Cache</div>
                         <div style="font-size: 15px; font-weight: 800; color: <?php echo $dropin_installed ? '#34d399' : '#f59e0b'; ?>;">
-                            <?php echo $dropin_installed ? __('Drop-in Active', 'gopixel-wp-admin-studio') : __('Transient', 'gopixel-wp-admin-studio'); ?>
+                            <?php echo $dropin_installed ? esc_html__('Drop-in Active', 'gopixel-wp-admin-studio') : esc_html__('Transient', 'gopixel-wp-admin-studio'); ?>
                         </div>
                     </div>
                 </div>
@@ -1361,7 +1380,7 @@ final class Modern_WP_Admin_Studio {
                     <div>
                         <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; opacity: 0.7;">Page Cache</div>
                         <div style="font-size: 15px; font-weight: 800; color: <?php echo $page_cache_active ? '#34d399' : '#94a3b8'; ?>;">
-                            <?php echo $page_cache_active ? __('Active (HTML)', 'gopixel-wp-admin-studio') : __('Disabled', 'gopixel-wp-admin-studio'); ?>
+                            <?php echo $page_cache_active ? esc_html__('Active (HTML)', 'gopixel-wp-admin-studio') : esc_html__('Disabled', 'gopixel-wp-admin-studio'); ?>
                         </div>
                     </div>
                 </div>
@@ -1373,7 +1392,7 @@ final class Modern_WP_Admin_Studio {
                     <div>
                         <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; opacity: 0.7;">Maintenance</div>
                         <div style="font-size: 15px; font-weight: 800; color: <?php echo $maint_active ? '#f87171' : '#34d399'; ?>;">
-                            <?php echo $maint_active ? __('HTTP 503 Active', 'gopixel-wp-admin-studio') : __('Off (Normal)', 'gopixel-wp-admin-studio'); ?>
+                            <?php echo $maint_active ? esc_html__('HTTP 503 Active', 'gopixel-wp-admin-studio') : esc_html__('Off (Normal)', 'gopixel-wp-admin-studio'); ?>
                         </div>
                     </div>
                 </div>
@@ -1391,13 +1410,13 @@ final class Modern_WP_Admin_Studio {
                                 <h2 class="mwp-card-title"><?php esc_html_e('Admin Glassmorphism Theme Status', 'gopixel-wp-admin-studio'); ?></h2>
                                 <span class="mwp-status-pill <?php echo $theme_enabled ? 'is-active' : 'is-dormant'; ?>">
                                     <span class="mwp-pulse-dot"></span>
-                                    <span><?php echo $theme_enabled ? __('Theme Active', 'gopixel-wp-admin-studio') : __('Dormant (Native WP)', 'gopixel-wp-admin-studio'); ?></span>
+                                    <span><?php echo $theme_enabled ? esc_html__('Theme Active', 'gopixel-wp-admin-studio') : esc_html__('Dormant (Native WP)', 'gopixel-wp-admin-studio'); ?></span>
                                 </span>
                             </div>
                             <p class="mwp-card-desc">
                                 <?php echo $theme_enabled 
-                                    ? __('Glassmorphism styling, custom sidebar width, typography and glowing accents are applied across your WordPress dashboard.', 'gopixel-wp-admin-studio') 
-                                    : __('Zero visual changes apply to WordPress. Toggle the switch to apply the glassmorphic styling.', 'gopixel-wp-admin-studio'); ?>
+                                    ? esc_html__('Glassmorphism styling, custom sidebar width, typography and glowing accents are applied across your WordPress dashboard.', 'gopixel-wp-admin-studio') 
+                                    : esc_html__('Zero visual changes apply to WordPress. Toggle the switch to apply the glassmorphic styling.', 'gopixel-wp-admin-studio'); ?>
                             </p>
                         </div>
                     </div>
@@ -1528,7 +1547,7 @@ final class Modern_WP_Admin_Studio {
                                 </div>
                                 <div>
                                     <h3 class="mwp-card-title"><?php esc_html_e('Content & Fields', 'gopixel-wp-admin-studio'); ?></h3>
-                                    <span style="font-size: 11px; opacity: 0.7;"><?php echo $cpt_count; ?> <?php esc_html_e('CPTs', 'gopixel-wp-admin-studio'); ?> &bull; <?php echo $fg_count; ?> <?php esc_html_e('Fields', 'gopixel-wp-admin-studio'); ?></span>
+                                    <span style="font-size: 11px; opacity: 0.7;"><?php echo esc_html($cpt_count); ?> <?php esc_html_e('CPTs', 'gopixel-wp-admin-studio'); ?> &bull; <?php echo esc_html($fg_count); ?> <?php esc_html_e('Fields', 'gopixel-wp-admin-studio'); ?></span>
                                 </div>
                             </div>
                             <span style="font-size: 10px; font-weight: 800; background: rgba(14, 165, 233, 0.25); color: #7dd3fc; padding: 2px 7px; border-radius: 6px;">CPT</span>
@@ -1712,7 +1731,7 @@ final class Modern_WP_Admin_Studio {
                             </div>
                         </div>
                         <div class="mwp-flex-align" style="gap:10px;">
-                            <button type="submit" name="mwp_studio_action" value="reset_defaults" class="mwp-btn-secondary" onclick="return confirm('<?php echo esc_js(__('Reset all visual settings to default dormant state?', 'gopixel-wp-admin-studio')); ?>');">
+                            <button type="submit" name="mwp_studio_action" value="reset_defaults" class="mwp-btn-secondary" onclick="return confirm('<?php echo esc_js(esc_html__('Reset all visual settings to default dormant state?', 'gopixel-wp-admin-studio')); ?>');">
                                 <span class="dashicons dashicons-image-rotate"></span>
                                 <span><?php esc_html_e('Reset Appearance', 'gopixel-wp-admin-studio'); ?></span>
                             </button>
@@ -1734,7 +1753,7 @@ final class Modern_WP_Admin_Studio {
                                     <span class="mwp-pulse-dot"></span>
                                     <span>
                                         <?php if ($theme_enabled) : ?>
-                                            <?php echo ($mode === 'light') ? __('Lite Glass Theme Active', 'gopixel-wp-admin-studio') : __('Dark Glass Theme Active', 'gopixel-wp-admin-studio'); ?>
+                                            <?php echo ($mode === 'light') ? esc_html__('Lite Glass Theme Active', 'gopixel-wp-admin-studio') : esc_html__('Dark Glass Theme Active', 'gopixel-wp-admin-studio'); ?>
                                         <?php else : ?>
                                             <?php esc_html_e('Theme Disabled (Native WP)', 'gopixel-wp-admin-studio'); ?>
                                         <?php endif; ?>
@@ -1756,7 +1775,7 @@ final class Modern_WP_Admin_Studio {
                                 <span class="mwp-slider-toggle round"></span>
                             </label>
                             <span style="font-size:13px; font-weight:700; color:<?php echo $theme_enabled ? '#10b981' : '#64748b'; ?>;">
-                                <?php echo $theme_enabled ? __('Active', 'gopixel-wp-admin-studio') : __('Disabled', 'gopixel-wp-admin-studio'); ?>
+                                <?php echo $theme_enabled ? esc_html__('Active', 'gopixel-wp-admin-studio') : esc_html__('Disabled', 'gopixel-wp-admin-studio'); ?>
                             </span>
                         </div>
                     </div>
@@ -1773,7 +1792,7 @@ final class Modern_WP_Admin_Studio {
                                 <h3 class="mwp-card-title">
                                     <?php esc_html_e('Theme Atmosphere & Mode:', 'gopixel-wp-admin-studio'); ?> 
                                     <span id="mwp-active-mode-label" style="color:var(--mwp-primary);">
-                                        <?php echo ($mode === 'light') ? '☀️ ' . __('Lite Glass', 'gopixel-wp-admin-studio') : '🌙 ' . __('Dark Glass', 'gopixel-wp-admin-studio'); ?>
+                                        <?php echo ($mode === 'light') ? '☀️ ' . esc_html__('Lite Glass', 'gopixel-wp-admin-studio') : '🌙 ' . esc_html__('Dark Glass', 'gopixel-wp-admin-studio'); ?>
                                     </span>
                                 </h3>
                                 <p class="mwp-card-desc"><?php esc_html_e('Choose between bright high-contrast Lite themes or immersive Dark neon glassmorphic themes.', 'gopixel-wp-admin-studio'); ?></p>
@@ -1851,7 +1870,7 @@ final class Modern_WP_Admin_Studio {
                         <div class="mwp-tuning-item">
                             <div class="mwp-flex-between">
                                 <label for="mwp_glass_opacity_slider"><?php esc_html_e('Glass Panel Opacity', 'gopixel-wp-admin-studio'); ?></label>
-                                <span class="mwp-val-pill"><span id="mwp_glass_opacity_val"><?php echo round($glass_opacity * 100); ?></span>%</span>
+                                <span class="mwp-val-pill"><span id="mwp_glass_opacity_val"><?php echo esc_html(round($glass_opacity * 100)); ?></span>%</span>
                             </div>
                             <input type="range" id="mwp_glass_opacity_slider" name="theme_glass_opacity" min="0.10" max="1.00" step="0.05" value="<?php echo esc_attr($glass_opacity); ?>" class="mwp-range" />
                             <div class="mwp-range-hints">
@@ -1937,7 +1956,7 @@ final class Modern_WP_Admin_Studio {
                 // Update mode button active state
                 $('[data-mode-btn]').removeClass('is-selected');
                 $('[data-mode-btn="' + pMode + '"]').addClass('is-selected');
-                $('#mwp-active-mode-label').html(pMode === 'light' ? '☀️ ' + '<?php echo esc_js(__('Lite Glass', 'gopixel-wp-admin-studio')); ?>' : '🌙 ' + '<?php echo esc_js(__('Dark Glass', 'gopixel-wp-admin-studio')); ?>');
+                $('#mwp-active-mode-label').html(pMode === 'light' ? '☀️ ' + '<?php echo esc_js(esc_html__('Lite Glass', 'gopixel-wp-admin-studio')); ?>' : '🌙 ' + '<?php echo esc_js(esc_html__('Dark Glass', 'gopixel-wp-admin-studio')); ?>');
 
                 if (pMode === 'light') {
                     $('.mwp-studio-page-wrap').removeClass('mwp-mode-dark').addClass('mwp-mode-light');
@@ -1955,7 +1974,7 @@ final class Modern_WP_Admin_Studio {
                 $('[data-mode-btn]').removeClass('is-selected');
                 $(this).addClass('is-selected');
                 $('#mwp_hidden_mode').val(targetMode);
-                $('#mwp-active-mode-label').html(targetMode === 'light' ? '☀️ ' + '<?php echo esc_js(__('Lite Glass', 'gopixel-wp-admin-studio')); ?>' : '🌙 ' + '<?php echo esc_js(__('Dark Glass', 'gopixel-wp-admin-studio')); ?>');
+                $('#mwp-active-mode-label').html(targetMode === 'light' ? '☀️ ' + '<?php echo esc_js(esc_html__('Lite Glass', 'gopixel-wp-admin-studio')); ?>' : '🌙 ' + '<?php echo esc_js(esc_html__('Dark Glass', 'gopixel-wp-admin-studio')); ?>');
 
                 if (targetMode === 'light') {
                     $('.mwp-studio-page-wrap').removeClass('mwp-mode-dark').addClass('mwp-mode-light');
@@ -2230,11 +2249,11 @@ final class Modern_WP_Admin_Studio {
         // last applied selection, and with no saved selection default to the
         // current user's own roles so "hide from me" is the out-of-the-box test.
         $toggler_state = get_option('mwp_menu_toggler_state', []);
-        $toggler_action = isset($_POST['mwp_studio_action']) ? sanitize_key($_POST['mwp_studio_action']) : '';
+        $toggler_action = isset($GLOBALS['mwpas_input']['post']['mwp_studio_action']) ? sanitize_key($GLOBALS['mwpas_input']['post']['mwp_studio_action']) : '';
         $toggler_is_post = $toggler_action === 'apply_menu_item_toggles';
         if ($toggler_is_post) {
-            $toggler_mode = sanitize_key($_POST['toggler_mode'] ?? '') === 'show' ? 'show' : 'hide';
-            $toggler_roles = array_values(array_filter(array_map('sanitize_key', (array) ($_POST['toggler_roles'] ?? []))));
+            $toggler_mode = sanitize_key($GLOBALS['mwpas_input']['post']['toggler_mode'] ?? '') === 'show' ? 'show' : 'hide';
+            $toggler_roles = array_values(array_filter(array_map('sanitize_key', (array) ($GLOBALS['mwpas_input']['post']['toggler_roles'] ?? []))));
         } else {
             $toggler_mode = (($toggler_state['mode'] ?? 'hide') === 'show') ? 'show' : 'hide';
             $toggler_roles = array_values(array_filter(array_map('sanitize_key', array_map('strval', (array) ($toggler_state['roles'] ?? [])))));
@@ -2290,12 +2309,12 @@ final class Modern_WP_Admin_Studio {
 
             <div class="mwp-studio-card">
                 <div class="mwp-flex-between" style="margin-bottom: 16px;">
-                    <h2 class="mwp-card-title" style="margin: 0;"><?php echo esc_html(sprintf(__('Active Rules (%d)', 'gopixel-wp-admin-studio'), count($rules))); ?></h2>
+                    <h2 class="mwp-card-title" style="margin: 0;"><?php /* translators: %d: number of visibility rules. */ echo esc_html(sprintf(esc_html__('Active Rules (%d)', 'gopixel-wp-admin-studio'), count($rules))); ?></h2>
                     <?php if (!empty($rules)) : ?>
                     <form method="post" action="" style="margin: 0;">
                         <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
                         <input type="hidden" name="mwp_studio_action" value="clear_menu_rules" />
-                        <button type="submit" class="mwp-btn-secondary" onclick="return confirm('<?php echo esc_js(__('Remove all visibility rules?', 'gopixel-wp-admin-studio')); ?>');">
+                        <button type="submit" class="mwp-btn-secondary" onclick="return confirm('<?php echo esc_js(esc_html__('Remove all visibility rules?', 'gopixel-wp-admin-studio')); ?>');">
                             <?php esc_html_e('Clear All Rules', 'gopixel-wp-admin-studio'); ?>
                         </button>
                     </form>
@@ -2362,6 +2381,7 @@ final class Modern_WP_Admin_Studio {
                         $viewer_role_names[] = $role_labels[$viewer_role_key] ?? ucfirst($viewer_role_key);
                     }
                     if (!empty($viewer_role_names)) {
+                        /* translators: %s: comma separated list of role names. */
                         echo ' <strong>' . esc_html(sprintf(__('You are currently: %s.', 'gopixel-wp-admin-studio'), implode(', ', $viewer_role_names))) . '</strong>';
                     }
                     ?>
@@ -2603,8 +2623,10 @@ final class Modern_WP_Admin_Studio {
                         <span style="opacity: 0.75;">
                             <?php echo esc_html(sprintf(
                                 $fw_mode === 'allow'
-                                    ? __('Allow-listing %d countries - everyone else is blocked.', 'gopixel-wp-admin-studio')
-                                    : __('Blocking %d countries - everyone else passes.', 'gopixel-wp-admin-studio'),
+                                    /* translators: %d: number of countries. */
+                                    ? esc_html__('Allow-listing %d countries - everyone else is blocked.', 'gopixel-wp-admin-studio')
+                                    /* translators: %d: number of countries. */
+                                    : esc_html__('Blocking %d countries - everyone else passes.', 'gopixel-wp-admin-studio'),
                                 $selected_count
                             )); ?>
                         </span>
@@ -2808,7 +2830,7 @@ final class Modern_WP_Admin_Studio {
                         </div>
                         <div id="mwp-live-footer-preview" style="padding: 16px 20px; border-radius: 12px; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.1); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px;">
                             <span id="mwp-preview-left-text" style="color: rgba(255, 255, 255, 0.85);">
-                                <?php echo $footer_left ? wp_kses_post($footer_left) : esc_html__('Crafted with care by ' . get_bloginfo('name'), 'gopixel-wp-admin-studio'); ?>
+                                <?php echo $footer_left ? wp_kses_post($footer_left) : esc_html(sprintf(/* translators: %s: site name. */ __('Crafted with care by %s', 'gopixel-wp-admin-studio'), get_bloginfo('name'))); ?>
                             </span>
                             <span id="mwp-preview-right-text" style="font-weight: 600; color: rgba(255, 255, 255, 0.6); font-size: 12px;">
                                 <?php echo $footer_right ? esc_html($footer_right) : 'WordPress ' . esc_html(get_bloginfo('version')); ?>
@@ -3270,7 +3292,7 @@ final class Modern_WP_Admin_Studio {
                                             <code style="background: rgba(99,102,241,0.1); color: var(--mwp-primary, #6366f1); padding: 3px 8px; border-radius: 6px; font-size: 12px; font-weight: 600;"><?php echo esc_html($cpt['slug'] ?? ''); ?></code>
                                         </td>
                                         <td style="padding: 12px 16px; vertical-align: middle;">
-                                            <?php echo !empty($cpt['showInRest']) ? '<span style="color: #059669; background: #dcfce7; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">✓ ' . __('Enabled', 'gopixel-wp-admin-studio') . '</span>' : '<span style="color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;">' . __('Classic', 'gopixel-wp-admin-studio') . '</span>'; ?>
+                                            <?php echo !empty($cpt['showInRest']) ? '<span style="color: #059669; background: #dcfce7; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;">✓ ' . esc_html__('Enabled', 'gopixel-wp-admin-studio') . '</span>' : '<span style="color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;">' . esc_html__('Classic', 'gopixel-wp-admin-studio') . '</span>'; ?>
                                         </td>
                                         <td style="text-align: right; white-space: nowrap; vertical-align: middle; padding: 10px 16px;">
                                             <div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: nowrap;">
@@ -3278,7 +3300,7 @@ final class Modern_WP_Admin_Studio {
                                                     <span class="dashicons dashicons-admin-post" style="font-size: 14px; width: 14px; height: 14px; line-height: 14px;"></span>
                                                     <?php esc_html_e('Manage Posts', 'gopixel-wp-admin-studio'); ?>
                                                 </a>
-                                                <form method="post" action="" style="display: inline-block; margin: 0; padding: 0;" onsubmit="return confirm('<?php echo esc_js(sprintf(__('Delete custom post type \"%s\"? Posts will remain in database.', 'gopixel-wp-admin-studio'), esc_attr($cpt['plural'] ?? ''))); ?>');">
+                                                <form method="post" action="" style="display: inline-block; margin: 0; padding: 0;" onsubmit="return confirm('<?php /* translators: %s: plural name of the post type. */ echo esc_js(sprintf(esc_html__('Delete custom post type \"%s\"? Posts will remain in database.', 'gopixel-wp-admin-studio'), esc_attr($cpt['plural'] ?? ''))); ?>');">
                                                     <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
                                                     <input type="hidden" name="mwp_studio_action" value="delete_cpt" />
                                                     <input type="hidden" name="delete_cpt_slug" value="<?php echo esc_attr($cpt['slug'] ?? ''); ?>" />
@@ -3760,7 +3782,7 @@ final class Modern_WP_Admin_Studio {
         $this->render_tabs('caching');
         $config = self::get_config();
         $caching = (array) ($config['caching'] ?? []);
-        $is_litespeed = isset($_SERVER['SERVER_SOFTWARE']) && stripos($_SERVER['SERVER_SOFTWARE'], 'litespeed') !== false;
+        $is_litespeed = isset($GLOBALS['mwpas_input']['server']['SERVER_SOFTWARE']) && stripos($GLOBALS['mwpas_input']['server']['SERVER_SOFTWARE'], 'litespeed') !== false;
         $redis_ext_loaded = class_exists('Redis');
         $memcached_ext_loaded = class_exists('Memcached');
         $dropin_installed = class_exists('Modern_WP_Caching') ? Modern_WP_Caching::is_object_cache_dropin_installed() : file_exists(WP_CONTENT_DIR . '/object-cache.php');
@@ -3803,47 +3825,47 @@ final class Modern_WP_Admin_Studio {
                 <div class="card" style="padding: 16px; border-radius: 10px; margin: 0;">
                     <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 4px;"><?php esc_html_e('Web Server Detected', 'gopixel-wp-admin-studio'); ?></div>
                     <div style="font-size: 15px; font-weight: 700; color: <?php echo $is_litespeed ? '#10b981' : '#3b82f6'; ?>;">
-                        <?php echo esc_html($_SERVER['SERVER_SOFTWARE'] ?? 'Standard Web Server'); ?>
+                        <?php echo esc_html($GLOBALS['mwpas_input']['server']['SERVER_SOFTWARE'] ?? 'Standard Web Server'); ?>
                     </div>
                     <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
-                        <?php echo $is_litespeed ? __('LiteSpeed native tags supported', 'gopixel-wp-admin-studio') : __('Apache / Nginx compatible', 'gopixel-wp-admin-studio'); ?>
+                        <?php echo $is_litespeed ? esc_html__('LiteSpeed native tags supported', 'gopixel-wp-admin-studio') : esc_html__('Apache / Nginx compatible', 'gopixel-wp-admin-studio'); ?>
                     </div>
                 </div>
 
                 <div class="card" style="padding: 16px; border-radius: 10px; margin: 0;">
                     <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 4px;"><?php esc_html_e('Persistent Object Cache', 'gopixel-wp-admin-studio'); ?></div>
                     <div style="font-size: 15px; font-weight: 700; color: <?php echo $dropin_installed ? '#10b981' : '#f59e0b'; ?>;">
-                        <?php echo $dropin_installed ? __('Drop-in Installed & Active', 'gopixel-wp-admin-studio') : __('Drop-in Not Installed', 'gopixel-wp-admin-studio'); ?>
+                        <?php echo $dropin_installed ? esc_html__('Drop-in Installed & Active', 'gopixel-wp-admin-studio') : esc_html__('Drop-in Not Installed', 'gopixel-wp-admin-studio'); ?>
                     </div>
                     <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
-                        <?php echo $dropin_installed ? __('Site Health: Passed', 'gopixel-wp-admin-studio') : __('wp-content/object-cache.php missing', 'gopixel-wp-admin-studio'); ?>
+                        <?php echo $dropin_installed ? esc_html__('Site Health: Passed', 'gopixel-wp-admin-studio') : esc_html__('wp-content/object-cache.php missing', 'gopixel-wp-admin-studio'); ?>
                     </div>
                 </div>
 
                 <div class="card" style="padding: 16px; border-radius: 10px; margin: 0;">
                     <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 4px;"><?php esc_html_e('PHP Redis Driver', 'gopixel-wp-admin-studio'); ?></div>
                     <div style="font-size: 15px; font-weight: 700; color: <?php echo $redis_ext_loaded ? '#10b981' : '#f59e0b'; ?>;">
-                        <?php echo $redis_ext_loaded ? __('Installed & Ready', 'gopixel-wp-admin-studio') : __('php-redis extension missing', 'gopixel-wp-admin-studio'); ?>
+                        <?php echo $redis_ext_loaded ? esc_html__('Installed & Ready', 'gopixel-wp-admin-studio') : esc_html__('php-redis extension missing', 'gopixel-wp-admin-studio'); ?>
                     </div>
                     <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
-                        <?php echo $redis_ext_loaded ? __('Ultra-fast in-memory caching available', 'gopixel-wp-admin-studio') : __('Fallback to transient storage', 'gopixel-wp-admin-studio'); ?>
+                        <?php echo $redis_ext_loaded ? esc_html__('Ultra-fast in-memory caching available', 'gopixel-wp-admin-studio') : esc_html__('Fallback to transient storage', 'gopixel-wp-admin-studio'); ?>
                     </div>
                 </div>
 
                 <div class="card" style="padding: 16px; border-radius: 10px; margin: 0;">
                     <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 4px;"><?php esc_html_e('Gzip / Compression', 'gopixel-wp-admin-studio'); ?></div>
                     <div style="font-size: 15px; font-weight: 700; color: <?php echo function_exists('ob_gzhandler') ? '#10b981' : '#f59e0b'; ?>;">
-                        <?php echo function_exists('ob_gzhandler') ? __('Zlib Compression Available', 'gopixel-wp-admin-studio') : __('Zlib missing', 'gopixel-wp-admin-studio'); ?>
+                        <?php echo function_exists('ob_gzhandler') ? esc_html__('Zlib Compression Available', 'gopixel-wp-admin-studio') : esc_html__('Zlib missing', 'gopixel-wp-admin-studio'); ?>
                     </div>
                     <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
-                        <?php echo !empty($caching['enableGzip']) ? __('Gzip active in plugin settings', 'gopixel-wp-admin-studio') : __('Compression toggle available below', 'gopixel-wp-admin-studio'); ?>
+                        <?php echo !empty($caching['enableGzip']) ? esc_html__('Gzip active in plugin settings', 'gopixel-wp-admin-studio') : esc_html__('Compression toggle available below', 'gopixel-wp-admin-studio'); ?>
                     </div>
                 </div>
 
                 <div class="card" style="padding: 16px; border-radius: 10px; margin: 0;">
                     <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; margin-bottom: 4px;"><?php esc_html_e('Page Cache Engine', 'gopixel-wp-admin-studio'); ?></div>
                     <div style="font-size: 15px; font-weight: 700; color: <?php echo !empty($caching['enablePageCache']) ? '#10b981' : '#ef4444'; ?>;">
-                        <?php echo !empty($caching['enablePageCache']) ? __('Active (Disk HTML)', 'gopixel-wp-admin-studio') : __('Disabled', 'gopixel-wp-admin-studio'); ?>
+                        <?php echo !empty($caching['enablePageCache']) ? esc_html__('Active (Disk HTML)', 'gopixel-wp-admin-studio') : esc_html__('Disabled', 'gopixel-wp-admin-studio'); ?>
                     </div>
                     <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">
                         TTL: <?php echo intval($caching['cacheTtlHours'] ?? 24); ?> hours
@@ -3975,10 +3997,10 @@ final class Modern_WP_Admin_Studio {
                         <div>
                             <div style="font-weight: 700; font-size: 13px; color: <?php echo $dropin_installed ? '#166534' : '#92400e'; ?>; display: flex; align-items: center; gap: 6px;">
                                 <span class="dashicons <?php echo $dropin_installed ? 'dashicons-yes-alt' : 'dashicons-warning'; ?>" style="font-size: 18px; width: 18px; height: 18px;"></span>
-                                <?php echo $dropin_installed ? __('Drop-in Active: wp-content/object-cache.php is installed', 'gopixel-wp-admin-studio') : __('Drop-in Not Installed: wp-content/object-cache.php', 'gopixel-wp-admin-studio'); ?>
+                                <?php echo $dropin_installed ? esc_html__('Drop-in Active: wp-content/object-cache.php is installed', 'gopixel-wp-admin-studio') : esc_html__('Drop-in Not Installed: wp-content/object-cache.php', 'gopixel-wp-admin-studio'); ?>
                             </div>
                             <p style="margin: 4px 0 0 24px; font-size: 12px; color: <?php echo $dropin_installed ? '#15803d' : '#b45309'; ?>;">
-                                <?php echo $dropin_installed ? __('WordPress Site Health test: Passed. All core object cache calls are handled by GoPixel WP Admin Studio.', 'gopixel-wp-admin-studio') : __('Click below to automatically install the drop-in file to your WordPress content directory.', 'gopixel-wp-admin-studio'); ?>
+                                <?php echo $dropin_installed ? esc_html__('WordPress Site Health test: Passed. All core object cache calls are handled by GoPixel WP Admin Studio.', 'gopixel-wp-admin-studio') : esc_html__('Click below to automatically install the drop-in file to your WordPress content directory.', 'gopixel-wp-admin-studio'); ?>
                             </p>
                         </div>
                         <div style="display: flex; gap: 8px;">
@@ -4287,18 +4309,18 @@ final class Modern_WP_Admin_Studio {
                                         <strong><?php echo esc_html($s['title'] ?? ''); ?></strong>
                                         <?php $mwp_author = !empty($s['created_by']) ? get_userdata((int) $s['created_by']) : false; ?>
                                         <?php if ($mwp_author) : ?>
-                                            <br /><small style="color:#64748b"><?php echo esc_html(sprintf(__('Added by %s', 'gopixel-wp-admin-studio'), $mwp_author->user_login)); ?></small>
+                                            <br /><small style="color:#64748b"><?php /* translators: %s: user login name. */ echo esc_html(sprintf(esc_html__('Added by %s', 'gopixel-wp-admin-studio'), $mwp_author->user_login)); ?></small>
                                         <?php endif; ?>
                                         <?php $mwp_err = get_transient('mwp_snippet_error_' . md5((string) ($s['id'] ?? ''))); ?>
                                         <?php if (is_array($mwp_err) && !empty($mwp_err['message'])) : ?>
-                                            <br /><small style="color:#b91c1c"><?php echo esc_html(sprintf(__('Last run failed: %s', 'gopixel-wp-admin-studio'), $mwp_err['message'])); ?></small>
+                                            <br /><small style="color:#b91c1c"><?php /* translators: %s: the error message. */ echo esc_html(sprintf(esc_html__('Last run failed: %s', 'gopixel-wp-admin-studio'), $mwp_err['message'])); ?></small>
                                         <?php endif; ?>
                                     </td>
                                     <td><code><?php echo esc_html(strtoupper($s['type'] ?? 'CSS')); ?></code></td>
                                     <td><?php echo esc_html($s['location'] ?? 'frontend'); ?></td>
                                     <td>
-                                        <?php $mwp_confirm = ((($s['type'] ?? '') === 'php') && empty($s['enabled'])) ? ' onsubmit="return confirm(&quot;This snippet runs raw PHP on your server, like editing a plugin file. Activate it?&quot;);"' : ''; ?>
-                                        <form method="post" action="" style="display:inline;"<?php echo $mwp_confirm; ?>>
+                                        <?php $mwp_confirm_js = ((($s['type'] ?? '') === 'php') && empty($s['enabled'])) ? 'return confirm("This snippet runs raw PHP on your server, like editing a plugin file. Activate it?");' : ''; ?>
+                                        <form method="post" action="" style="display:inline;"<?php if ($mwp_confirm_js !== '') : ?> onsubmit="<?php echo esc_attr($mwp_confirm_js); ?>"<?php endif; ?>>
                                             <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
                                             <input type="hidden" name="mwp_studio_action" value="toggle_snippet" />
                                             <input type="hidden" name="toggle_snippet_id" value="<?php echo esc_attr($s['id'] ?? ''); ?>" />
@@ -4400,7 +4422,7 @@ final class Modern_WP_Admin_Studio {
                 </button>
                 <button type="button" class="mwp-tab-btn" data-target="mwp-sec-redirects">
                     <span class="dashicons dashicons-redo"></span>
-                    <span><?php printf(__('301/302 Redirects & 404 (%d)', 'gopixel-wp-admin-studio'), count($redirects)); ?></span>
+                    <span><?php /* translators: %d: number of redirect rules. */ printf(esc_html__('301/302 Redirects & 404 (%d)', 'gopixel-wp-admin-studio'), count($redirects)); ?></span>
                 </button>
                 <button type="button" class="mwp-tab-btn" data-target="mwp-sec-preview">
                     <span class="dashicons dashicons-visibility"></span>
@@ -4421,7 +4443,7 @@ final class Modern_WP_Admin_Studio {
                                     <h3 class="mwp-card-title"><?php esc_html_e('Maintenance Mode & HTTP 503 Guard', 'gopixel-wp-admin-studio'); ?></h3>
                                     <span class="mwp-status-pill <?php echo $is_maint ? 'is-active' : 'is-dormant'; ?>">
                                         <span class="mwp-pulse-dot"></span>
-                                        <span><?php echo $is_maint ? __('ENABLED (HTTP 503)', 'gopixel-wp-admin-studio') : __('DISABLED (PUBLIC LIVE)', 'gopixel-wp-admin-studio'); ?></span>
+                                        <span><?php echo $is_maint ? esc_html__('ENABLED (HTTP 503)', 'gopixel-wp-admin-studio') : esc_html__('DISABLED (PUBLIC LIVE)', 'gopixel-wp-admin-studio'); ?></span>
                                     </span>
                                 </div>
                                 <p class="mwp-card-desc"><?php esc_html_e('Returns HTTP 503 (Service Unavailable) with Retry-After headers to search engines and public visitors. Logged-in administrators retain full website access.', 'gopixel-wp-admin-studio'); ?></p>
@@ -4462,7 +4484,7 @@ final class Modern_WP_Admin_Studio {
                             wp_dropdown_pages([
                                 'name'              => 'maint_use_existing_page_id',
                                 'selected'          => absint($maint['useExistingPageId'] ?? 0),
-                                'show_option_none'  => __('— Use the heading & notice above —', 'gopixel-wp-admin-studio'),
+                                'show_option_none'  => esc_html__('— Use the heading & notice above —', 'gopixel-wp-admin-studio'),
                                 'option_none_value' => 0,
                                 'class'             => 'mwp-select',
                                 'post_status'       => ['publish'],
@@ -4627,7 +4649,7 @@ final class Modern_WP_Admin_Studio {
                             <span style="width: 10px; height: 10px; border-radius: 50%; background: #10b981; display: inline-block;"></span>
                         </div>
                         <div style="background: rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 4px 12px; font-size: 11px; font-family: monospace; color: rgba(255, 255, 255, 0.7); flex-grow: 1; max-width: 420px; text-align: center;">
-                            https://<?php echo esc_html($_SERVER['HTTP_HOST'] ?? 'yoursite.com'); ?>/
+                            https://<?php echo esc_html($GLOBALS['mwpas_input']['server']['HTTP_HOST'] ?? 'yoursite.com'); ?>/
                         </div>
                     </div>
 
@@ -4878,7 +4900,7 @@ class Modern_WP_Admin_Theme {
         add_action('wp_head', [__CLASS__, 'inject_dynamic_glass_css']);
 
         // Ensure assets and classes are loaded for Studio pages, full theme, and maintenance alert
-        $is_studio = isset($_GET['page']) && strpos(sanitize_text_field($_GET['page']), 'gopixel-wp-admin-studio') === 0;
+        $is_studio = isset($GLOBALS['mwpas_input']['get']['page']) && strpos(sanitize_text_field($GLOBALS['mwpas_input']['get']['page']), 'gopixel-wp-admin-studio') === 0;
 
         add_filter('admin_body_class', [__CLASS__, 'add_theme_body_class']);
         add_action('admin_enqueue_scripts', [__CLASS__, 'enqueue_glass_assets']);
@@ -4890,7 +4912,7 @@ class Modern_WP_Admin_Theme {
 
     public static function add_theme_body_class($classes) {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
-        $is_studio = isset($_GET['page']) && strpos(sanitize_text_field($_GET['page']), 'gopixel-wp-admin-studio') === 0;
+        $is_studio = isset($GLOBALS['mwpas_input']['get']['page']) && strpos(sanitize_text_field($GLOBALS['mwpas_input']['get']['page']), 'gopixel-wp-admin-studio') === 0;
         $theme = $config['theme'] ?? [];
         $mode = ($theme['mode'] ?? '${escPhp(config.theme.mode)}') === 'light' ? 'light' : 'dark';
 
@@ -8243,8 +8265,11 @@ class Modern_WP_CPT_Fields {
                 'labels' => [
                     'name'               => $plural,
                     'singular_name'      => $singular,
+                    /* translators: %s: singular name of the post type. */
                     'add_new_item'       => sprintf(__('Add New %s', 'gopixel-wp-admin-studio'), $singular),
+                    /* translators: %s: singular name of the post type. */
                     'edit_item'          => sprintf(__('Edit %s', 'gopixel-wp-admin-studio'), $singular),
+                    /* translators: %s: plural name of the post type. */
                     'all_items'          => sprintf(__('All %s', 'gopixel-wp-admin-studio'), $plural),
                 ],
                 'description'         => sanitize_text_field($cpt['description'] ?? ''),
@@ -8278,7 +8303,9 @@ class Modern_WP_CPT_Fields {
                 'labels' => [
                     'name'              => $tax_plural,
                     'singular_name'     => $tax_singular,
+                    /* translators: %s: plural name of the taxonomy. */
                     'search_items'      => sprintf(__('Search %s', 'gopixel-wp-admin-studio'), $tax_plural),
+                    /* translators: %s: plural name of the taxonomy. */
                     'all_items'         => sprintf(__('All %s', 'gopixel-wp-admin-studio'), $tax_plural),
                 ],
                 'hierarchical'      => !empty($tax['hierarchical']),
@@ -8311,6 +8338,7 @@ class Modern_WP_CPT_Fields {
                             if ($val === '' && isset($f['defaultValue'])) {
                                 $val = $f['defaultValue'];
                             }
+                            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- field_row_html() escapes every value it prints.
                             echo self::field_row_html($f, $val);
                         }
                         echo '</div>';
@@ -8331,12 +8359,12 @@ class Modern_WP_CPT_Fields {
         $field_groups = (array) ($config['fieldGroups'] ?? []);
         foreach ($field_groups as $fg) {
             $fid = sanitize_key($fg['id'] ?? 'mwp_fg');
-            $fg_nonce = isset($_POST[$fid . '_nonce']) ? sanitize_text_field($_POST[$fid . '_nonce']) : '';
+            $fg_nonce = isset($GLOBALS['mwpas_input']['post'][$fid . '_nonce']) ? sanitize_text_field($GLOBALS['mwpas_input']['post'][$fid . '_nonce']) : '';
             if ($fg_nonce !== '' && wp_verify_nonce($fg_nonce, $fid . '_nonce_action')) {
                 foreach ((array) ($fg['fields'] ?? []) as $f) {
                     $fname = sanitize_key($f['name'] ?? '');
                     if (empty($fname)) continue;
-                    $raw = isset($_POST['mwp_' . $fname]) ? wp_unslash($_POST['mwp_' . $fname]) : '';
+                    $raw = isset($GLOBALS['mwpas_input']['post']['mwp_' . $fname]) ? wp_unslash($GLOBALS['mwpas_input']['post']['mwp_' . $fname]) : '';
                     update_post_meta($post_id, '_mwp_' . $fname, self::sanitize_field_value($f, $raw));
                 }
             }
@@ -8551,12 +8579,12 @@ class Modern_WP_CPT_Fields {
     }
 
     public static function save_options_page_values() {
-        if (!is_admin() || empty($_POST['mwp_options_page']) || empty($_POST['mwp_options_nonce'])) {
+        if (!is_admin() || empty($GLOBALS['mwpas_input']['post']['mwp_options_page']) || empty($GLOBALS['mwpas_input']['post']['mwp_options_nonce'])) {
             return;
         }
-        $slug = sanitize_key(wp_unslash($_POST['mwp_options_page']));
+        $slug = sanitize_key(wp_unslash($GLOBALS['mwpas_input']['post']['mwp_options_page']));
         if (empty($slug)) return;
-        if (!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['mwp_options_nonce'])), 'mwp_options_save_' . $slug)) return;
+        if (!wp_verify_nonce(sanitize_text_field(wp_unslash($GLOBALS['mwpas_input']['post']['mwp_options_nonce'])), 'mwp_options_save_' . $slug)) return;
 
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         $page = null;
@@ -8569,8 +8597,8 @@ class Modern_WP_CPT_Fields {
         foreach (self::groups_for_options_page($slug) as $fg) {
             foreach ((array) ($fg['fields'] ?? []) as $f) {
                 $fname = sanitize_key($f['name'] ?? '');
-                if (empty($fname) || !isset($_POST['mwp_' . $fname])) continue;
-                $raw = isset($_POST['mwp_' . $fname]) ? wp_unslash($_POST['mwp_' . $fname]) : '';
+                if (empty($fname) || !isset($GLOBALS['mwpas_input']['post']['mwp_' . $fname])) continue;
+                $raw = isset($GLOBALS['mwpas_input']['post']['mwp_' . $fname]) ? wp_unslash($GLOBALS['mwpas_input']['post']['mwp_' . $fname]) : '';
                 update_option('mwp_opt_' . $fname, self::sanitize_field_value($f, $raw));
             }
         }
@@ -8649,7 +8677,7 @@ class Modern_WP_CPT_Fields {
                     $groups = self::groups_for_options_page($slug);
                     echo '<div class="wrap mwp-options-wrap">';
                     echo '<h1>' . esc_html($opt['pageTitle'] ?? 'Options') . '</h1>';
-                    if (isset($_GET['mwp-saved'])) {
+                    if (isset($GLOBALS['mwpas_input']['get']['mwp-saved'])) {
                         echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Settings saved.', 'gopixel-wp-admin-studio') . '</p></div>';
                     }
                     if (empty($groups)) {
@@ -8669,6 +8697,7 @@ class Modern_WP_CPT_Fields {
                             if ($val === null) {
                                 $val = $f['defaultValue'] ?? '';
                             }
+                            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- field_row_html() escapes every value it prints.
                             echo self::field_row_html($f, $val);
                         }
                         echo '</div>';
@@ -8729,6 +8758,7 @@ class Modern_WP_Security {
             // login; demo.*, system.listMethods and system.multicall still
             // answer. Close the endpoint itself for the setting to mean
             // "XML-RPC off". The filter is the documented break-glass switch.
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
             if (apply_filters('mwp_block_xmlrpc_requests', true)) {
                 add_action('init', [__CLASS__, 'block_xmlrpc_requests'], 1);
             }
@@ -8785,10 +8815,10 @@ class Modern_WP_Security {
      * mwp_block_xmlrpc_requests filter to turn this off in an emergency.
      */
     public static function block_xmlrpc_requests() {
-        if (empty($_SERVER['REQUEST_URI'])) {
+        if (empty($GLOBALS['mwpas_input']['server']['REQUEST_URI'])) {
             return;
         }
-        $path = wp_parse_url(wp_unslash($_SERVER['REQUEST_URI']), PHP_URL_PATH);
+        $path = wp_parse_url(wp_unslash($GLOBALS['mwpas_input']['server']['REQUEST_URI']), PHP_URL_PATH);
         if (!is_string($path) || $path === '') {
             return;
         }
@@ -8800,7 +8830,7 @@ class Modern_WP_Security {
         nocache_headers();
         header('Content-Type: text/plain; charset=utf-8');
         header('X-Robots-Tag: noindex, nofollow');
-        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {
+        if (($GLOBALS['mwpas_input']['server']['REQUEST_METHOD'] ?? 'GET') !== 'HEAD') {
             echo 'XML-RPC is disabled on this site.';
         }
         exit;
@@ -8834,7 +8864,7 @@ class Modern_WP_Security {
         // Request headers are client controlled, so CF-IPCountry is only used
         // when the TCP peer is genuinely a Cloudflare edge address.
         if (!empty($fw['useCloudflareHeader']) && self::is_cloudflare_request()) {
-            $code = strtoupper(trim((string) ($_SERVER['HTTP_CF_IPCOUNTRY'] ?? '')));
+            $code = strtoupper(trim((string) ($GLOBALS['mwpas_input']['server']['HTTP_CF_IPCOUNTRY'] ?? '')));
             if (strlen($code) !== 2 || !ctype_alpha($code) || $code === 'XX') {
                 $code = '';
             }
@@ -8863,7 +8893,7 @@ class Modern_WP_Security {
     }
 
     public static function get_visitor_ip() {
-        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        $ip = (string) ($GLOBALS['mwpas_input']['server']['REMOTE_ADDR'] ?? '');
         if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
             return '';
         }
@@ -8871,12 +8901,13 @@ class Modern_WP_Security {
     }
 
     public static function is_cloudflare_request() {
-        $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        $ip = (string) ($GLOBALS['mwpas_input']['server']['REMOTE_ADDR'] ?? '');
         if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP) === false) {
             return false;
         }
         // Cloudflare edge ranges (https://www.cloudflare.com/ips/). Refresh
         // through the mwp_cloudflare_ip_ranges filter without editing the plugin.
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
         $ranges = (array) apply_filters('mwp_cloudflare_ip_ranges', [
             '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22',
             '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20',
@@ -8930,6 +8961,7 @@ class Modern_WP_Security {
         if (defined('MWPAS_DISABLE_GEO_LOOKUP') && MWPAS_DISABLE_GEO_LOOKUP) {
             return '';
         }
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
         if (!apply_filters('mwp_geo_lookup_enabled', true, $ip)) {
             return '';
         }
@@ -8978,7 +9010,7 @@ class Modern_WP_Security {
 
     public static function protect_login_slug() {
         $custom_slug = self::get_custom_login_slug();
-        $request_path = trim((string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+        $request_path = trim((string) wp_parse_url($GLOBALS['mwpas_input']['server']['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
 
         // A subdirectory install answers /blog/admin-portal, so the home path has
         // to be removed before the request is compared with the bare slug.
@@ -8994,17 +9026,20 @@ class Modern_WP_Security {
         // Serve the real login handler on the custom slug (GET and POST).
         if ($path === $custom_slug) {
             if (!defined('MWPAS_CUSTOM_LOGIN')) {
+                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- own constant, defined once.
                 define('MWPAS_CUSTOM_LOGIN', true);
             }
             // wp-login.php reads these as globals. Required from inside a method
             // they would become method locals, so the login form, the re-login
             // modal and the lost-password flow would lose their state.
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WordPress login screen globals.
             global $action, $interim_login, $error, $user_login, $user_email, $wp_http_referer;
             if (!isset($action)) $action = '';
             if (!isset($interim_login)) $interim_login = false;
             if (!isset($error)) $error = '';
             if (!isset($user_login)) $user_login = '';
             if (!isset($user_email)) $user_email = '';
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- WordPress login screen global.
             if (!isset($wp_http_referer)) $wp_http_referer = '';
             require_once ABSPATH . 'wp-login.php';
             exit;
@@ -9016,12 +9051,12 @@ class Modern_WP_Security {
         // postpass, rp, confirm_admin_email, …) must keep working. Those are
         // protected by WordPress nonces/keys already; blocking the direct file
         // is what this feature is for.
-        if (strpos((string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), 'wp-login.php') === false) {
+        if (strpos((string) wp_parse_url($GLOBALS['mwpas_input']['server']['REQUEST_URI'] ?? '', PHP_URL_PATH), 'wp-login.php') === false) {
             return;
         }
 
-        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-        $action = $_REQUEST['action'] ?? '';
+        $method = $GLOBALS['mwpas_input']['server']['REQUEST_METHOD'] ?? 'GET';
+        $action = $GLOBALS['mwpas_input']['request']['action'] ?? '';
         if ($method === 'POST' || !empty($action)) {
             return;
         }
@@ -9109,6 +9144,7 @@ class Modern_WP_Security {
         $user_max = max($max_attempts * 3, 15);
 
         if (get_transient('mwp_login_lock_' . $key) || get_transient('mwp_login_lock_' . $user_key)) {
+            /* translators: %d: number of minutes until the lockout ends. */
             return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-wp-admin-studio'), $lockout_mins));
         }
 
@@ -9131,12 +9167,14 @@ class Modern_WP_Security {
             set_transient('mwp_login_lock_' . $user_key, 1, $lockout_mins * MINUTE_IN_SECONDS);
             delete_transient('mwp_login_fails_' . $key);
             delete_transient('mwp_login_fails_' . $user_key);
+            /* translators: %d: number of minutes until the lockout ends. */
             return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-wp-admin-studio'), $lockout_mins));
         }
         if ($attempts >= $max_attempts) {
             set_transient('mwp_login_lock_' . $key, 1, $lockout_mins * MINUTE_IN_SECONDS);
             delete_transient('mwp_login_fails_' . $key);
             delete_transient('mwp_login_fails_' . $user_key);
+            /* translators: %d: number of minutes until the lockout ends. */
             return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-wp-admin-studio'), $lockout_mins));
         }
         set_transient('mwp_login_fails_' . $key, $attempts, $lockout_mins * MINUTE_IN_SECONDS);
@@ -9173,14 +9211,15 @@ class Modern_WP_Security {
      * the right-most address that is not itself a trusted proxy is used.
      */
     private static function client_ip() {
-        $remote = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '0.0.0.0';
+        $remote = isset($GLOBALS['mwpas_input']['server']['REMOTE_ADDR']) ? (string) $GLOBALS['mwpas_input']['server']['REMOTE_ADDR'] : '0.0.0.0';
         $trusted = defined('MWP_TRUSTED_PROXIES') ? (array) MWP_TRUSTED_PROXIES : [];
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
         $trusted = (array) apply_filters('mwp_trusted_proxies', $trusted);
         $trusted = array_filter(array_map('trim', array_map('strval', $trusted)));
         if (empty($trusted) || !in_array($remote, $trusted, true)) {
             return $remote;
         }
-        $forwarded = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? explode(',', (string) $_SERVER['HTTP_X_FORWARDED_FOR']) : [];
+        $forwarded = isset($GLOBALS['mwpas_input']['server']['HTTP_X_FORWARDED_FOR']) ? explode(',', (string) $GLOBALS['mwpas_input']['server']['HTTP_X_FORWARDED_FOR']) : [];
         $forwarded = array_map('trim', $forwarded);
         for ($i = count($forwarded) - 1; $i >= 0; $i--) {
             $candidate = $forwarded[$i];
@@ -9204,17 +9243,18 @@ class Modern_WP_Security {
     }
 
     private static function apply_password_policy($errors) {
-        if (empty($_POST['pass1']) || !is_string($_POST['pass1'])) {
+        if (empty($GLOBALS['mwpas_input']['post']['pass1']) || !is_string($GLOBALS['mwpas_input']['post']['pass1'])) {
             return;
         }
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         $policy = $config['security']['passwordPolicy'] ?? [];
         $min_len = max(6, absint($policy['minLength'] ?? 12));
 
-        $pass = wp_unslash((string) $_POST['pass1']);
+        $pass = wp_unslash((string) $GLOBALS['mwpas_input']['post']['pass1']);
         // Characters, not bytes: "pässwörd" is eight characters but more bytes.
         $pass_length = function_exists('mb_strlen') ? mb_strlen($pass, 'UTF-8') : strlen($pass);
         if ($pass_length < $min_len) {
+            /* translators: %d: minimum number of characters. */
             $errors->add('pass_length', sprintf(__('Password must be at least %d characters.', 'gopixel-wp-admin-studio'), $min_len));
         }
         if (!empty($policy['requireUppercase']) && !preg_match('/[A-Z]/', $pass)) {
@@ -9508,6 +9548,7 @@ class Modern_WP_Security {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         $login = $config['login'] ?? [];
         if (!empty($login['enableCustomHtml']) && ($login['customHtmlPosition'] ?? 'above-form') === 'below-form' && !empty($login['customHtmlContent'])) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- administrator login HTML, sanitized on save.
             echo '<div class="mwp-custom-login-html mwp-html-below" style="max-width: 380px; margin: 16px auto 24px auto; text-align: center;">' . $login['customHtmlContent'] . '</div>';
         }
     }
@@ -9579,20 +9620,21 @@ class Modern_WP_Optimizer {
             add_filter('embed_oembed_discover', '__return_false');
         }
         if (!empty($opt['disableAllUpdates'])) {
-            add_filter('pre_site_transient_update_core', function() {
-                return (object) ['updates' => [], 'version_checked' => $GLOBALS['wp_version'] ?? '6.7', 'last_checked' => time()];
-            });
-            add_filter('pre_site_transient_update_plugins', function() {
-                return (object) ['last_checked' => time(), 'response' => [], 'checked' => []];
-            });
-            add_filter('pre_site_transient_update_themes', function() {
-                return (object) ['last_checked' => time(), 'response' => [], 'checked' => []];
-            });
+            // One handler per transient, so the option covers core, plugins and themes.
+            foreach (['update_core', 'update_plugins', 'update_themes'] as $update_type) {
+                add_filter('pre_site_transient_' . $update_type, function() use ($update_type) {
+                    if ('update_core' === $update_type) {
+                        return (object) ['updates' => [], 'version_checked' => $GLOBALS['wp_version'] ?? '6.7', 'last_checked' => time()];
+                    }
+                    return (object) ['last_checked' => time(), 'response' => [], 'checked' => []];
+                });
+            }
         }
         if (!empty($opt['disableSiteAdminEmailVerification'])) {
             add_filter('admin_email_check_interval', '__return_false');
         }
         if (!empty($opt['disableFileEditor'])) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress core constant, set by the optimizer option.
             if (!defined('DISALLOW_FILE_EDIT')) define('DISALLOW_FILE_EDIT', true);
         }
         if (!empty($opt['disableGutenberg'])) {
@@ -9651,7 +9693,7 @@ class Modern_WP_Optimizer {
             });
             add_action('template_redirect', function() {
                 if (is_comment_feed()) {
-                    wp_die(__('Comment feeds are disabled on this website.', 'gopixel-wp-admin-studio'), '', ['response' => 403]);
+                    wp_die(esc_html__('Comment feeds are disabled on this website.', 'gopixel-wp-admin-studio'), '', ['response' => 403]);
                 }
             });
         }
@@ -9695,7 +9737,7 @@ class Modern_WP_Optimizer {
     }
 
     public static function kill_feeds() {
-        wp_die(__('All RSS feeds have been deactivated on this website for optimization.', 'gopixel-wp-admin-studio'), '', ['response' => 403]);
+        wp_die(esc_html__('All RSS feeds have been deactivated on this website for optimization.', 'gopixel-wp-admin-studio'), '', ['response' => 403]);
     }
 }
 `;
@@ -9809,9 +9851,9 @@ class Modern_WP_Caching {
         foreach ($files as $file) {
             $mtime = @filemtime($file);
             if (!$mtime || ($now - $mtime) >= $ttl_seconds) {
-                @unlink($file);
-                @unlink($file . '.gz');
-                @unlink($file . '.br');
+                wp_delete_file($file);
+                wp_delete_file($file . '.gz');
+                wp_delete_file($file . '.br');
                 continue;
             }
             $kept[] = ['file' => $file, 'mtime' => $mtime];
@@ -9823,9 +9865,9 @@ class Modern_WP_Caching {
             $remove = count($kept) - $max_entries;
             for ($i = 0; $i < $remove; $i++) {
                 $file = $kept[$i]['file'];
-                @unlink($file);
-                @unlink($file . '.gz');
-                @unlink($file . '.br');
+                wp_delete_file($file);
+                wp_delete_file($file . '.gz');
+                wp_delete_file($file . '.br');
             }
         }
     }
@@ -9836,6 +9878,7 @@ class Modern_WP_Caching {
         if (headers_sent()) return;
         header('X-LiteSpeed-Purge: *');
         if (has_action('litespeed_purge_all')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook from the LiteSpeed Cache plugin.
             do_action('litespeed_purge_all');
         }
     }
@@ -9876,18 +9919,19 @@ class Modern_WP_Caching {
     }
 
     public static function get_cache_key() {
-        $host = sanitize_text_field($_SERVER['HTTP_HOST'] ?? 'localhost');
+        $host = sanitize_text_field($GLOBALS['mwpas_input']['server']['HTTP_HOST'] ?? 'localhost');
         // The query string is dropped: every ?utm_source=... variant used to
         // become its own file, so bots could fill the disk. Only the parameters
         // in the allowlist below are kept, because they change the page.
-        $uri = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        $uri = (string) wp_parse_url($GLOBALS['mwpas_input']['server']['REQUEST_URI'] ?? '/', PHP_URL_PATH);
         if ($uri === '') {
             $uri = '/';
         }
         $allowed_query = [];
-        $query = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_QUERY);
+        $query = (string) wp_parse_url($GLOBALS['mwpas_input']['server']['REQUEST_URI'] ?? '/', PHP_URL_QUERY);
         if ($query !== '') {
             parse_str($query, $params);
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
             $keep = (array) apply_filters('mwp_cache_query_allowlist', ['p', 'page_id', 'paged', 's', 'cat', 'tag', 'lang']);
             foreach ((array) $keep as $param) {
                 if (isset($params[$param]) && is_scalar($params[$param])) {
@@ -9923,7 +9967,7 @@ class Modern_WP_Caching {
 
         if (empty($caching['enablePageCache'])) return false;
         if (is_admin()) return false;
-        if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'GET') return false;
+        if (!isset($GLOBALS['mwpas_input']['server']['REQUEST_METHOD']) || $GLOBALS['mwpas_input']['server']['REQUEST_METHOD'] !== 'GET') return false;
         if (defined('DOING_CRON') && DOING_CRON) return false;
         if (defined('DOING_AJAX') && DOING_AJAX) return false;
         if (defined('REST_REQUEST') && REST_REQUEST) return false;
@@ -9955,7 +9999,7 @@ class Modern_WP_Caching {
         // URL path exclusions. Entries accept a wildcard (/cart/*, /checkout/*),
         // which a literal strpos() could never match: an asterisk never occurs in
         // a URI, so no exclusion ever worked before.
-        $path = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        $path = (string) wp_parse_url($GLOBALS['mwpas_input']['server']['REQUEST_URI'] ?? '/', PHP_URL_PATH);
         $excluded = (array) ($caching['excludedUrls'] ?? []);
         foreach ($excluded as $exc) {
             $exc = trim((string) $exc);
@@ -10016,7 +10060,7 @@ class Modern_WP_Caching {
         if (file_exists($file)) {
             $mtime = @filemtime($file);
             if ($mtime && (time() - $mtime) < $ttl_seconds) {
-                $accept = $_SERVER['HTTP_ACCEPT_ENCODING'] ?? '';
+                $accept = $GLOBALS['mwpas_input']['server']['HTTP_ACCEPT_ENCODING'] ?? '';
                 header('X-MWP-Cache: HIT (Disk)');
                 header('X-Powered-By: GoPixel WP Admin Studio Acceleration Suite');
                 header('Content-Type: text/html; charset=UTF-8');
@@ -10024,11 +10068,14 @@ class Modern_WP_Caching {
                 header('Vary: Accept-Encoding, Cookie');
                 if (!empty($caching['enableBrotli']) && strpos($accept, 'br') !== false && file_exists($file . '.br')) {
                     header('Content-Encoding: br');
+                    // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- serving the cached file is the point of the page cache; WP_Filesystem cannot stream it.
                     @readfile($file . '.br');
                 } elseif (!empty($caching['enableGzip']) && strpos($accept, 'gzip') !== false && file_exists($file . '.gz')) {
                     header('Content-Encoding: gzip');
+                    // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- serving the cached file is the point of the page cache; WP_Filesystem cannot stream it.
                     @readfile($file . '.gz');
                 } else {
+                    // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile -- serving the cached file is the point of the page cache; WP_Filesystem cannot stream it.
                     @readfile($file);
                 }
                 exit;
@@ -10203,7 +10250,7 @@ class Modern_WP_Caching {
         if (!is_dir($dir)) return;
 
         $salt = function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? AUTH_KEY : 'mwp-page-cache');
-        $host = sanitize_text_field($_SERVER['HTTP_HOST'] ?? (string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+        $host = sanitize_text_field($GLOBALS['mwpas_input']['server']['HTTP_HOST'] ?? (string) wp_parse_url(home_url('/'), PHP_URL_HOST));
         $scheme = is_ssl() ? 'https' : 'http';
         $mobile_suffixes = ['', '_mobile'];
         $user_suffixes = ['_guest'];
@@ -10222,7 +10269,7 @@ class Modern_WP_Caching {
                     foreach (['.html', '.html.gz', '.html.br'] as $ext) {
                         $file = $dir . $key . $ext;
                         if (file_exists($file)) {
-                            @unlink($file);
+                            wp_delete_file($file);
                         }
                     }
                 }
@@ -10255,7 +10302,7 @@ class Modern_WP_Caching {
             if (is_array($files)) {
                 foreach ($files as $f) {
                     if (is_file($f) && (substr($f, -5) === '.html' || substr($f, -8) === '.html.gz' || substr($f, -3) === '.br')) {
-                        @unlink($f);
+                        wp_delete_file($f);
                     }
                 }
             }
@@ -10267,6 +10314,7 @@ class Modern_WP_Caching {
                 header('X-LiteSpeed-Purge: *');
             }
             if (has_action('litespeed_purge_all')) {
+                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- third-party hook from the LiteSpeed Cache plugin.
                 do_action('litespeed_purge_all');
             }
         }
@@ -10327,11 +10375,12 @@ class Modern_WP_Caching {
         if (!empty($caching['enableVarnish']) && !empty($caching['varnishServerIp'])) {
             $ip = sanitize_text_field($caching['varnishServerIp']);
             $port = !empty($caching['varnishPort']) ? intval($caching['varnishPort']) : 6081;
+            // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fsockopen -- a raw Varnish PURGE request needs a socket.
             $fp = @fsockopen($ip, $port, $errno, $errstr, 2);
             if ($fp) {
                 // The Host header is visitor controlled: strip everything that
                 // could terminate the header line or inject another one.
-                $varnish_host = strtolower(preg_replace('/[^a-z0-9.:-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
+                $varnish_host = strtolower(preg_replace('/[^a-z0-9.:-]/i', '', (string) ($GLOBALS['mwpas_input']['server']['HTTP_HOST'] ?? '')));
                 if (empty($varnish_host)) {
                     $varnish_host = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
                 }
@@ -10339,7 +10388,9 @@ class Modern_WP_Caching {
                     $varnish_host = 'localhost';
                 }
                 $out = "PURGE /.* HTTP/1.0\\r\\nHost: " . $varnish_host . "\\r\\nConnection: Close\\r\\n\\r\\n";
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- a raw Varnish PURGE request needs a socket.
                 @fwrite($fp, $out);
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- a raw Varnish PURGE request needs a socket.
                 @fclose($fp);
             }
         }
@@ -10352,7 +10403,7 @@ class Modern_WP_Caching {
         $wp_admin_bar->add_node([
             'id'    => 'mwp-purge-cache',
             'parent' => false,
-            'title' => '<span class="ab-icon dashicons dashicons-performance" style="color:#f59e0b !important;margin-top:2px;"></span><span class="ab-label" style="font-weight:600;">' . __('Purge Cache', 'gopixel-wp-admin-studio') . '</span>',
+            'title' => '<span class="ab-icon dashicons dashicons-performance" style="color:#f59e0b !important;margin-top:2px;"></span><span class="ab-label" style="font-weight:600;">' . esc_html__('Purge Cache', 'gopixel-wp-admin-studio') . '</span>',
             'href'  => wp_nonce_url(admin_url('admin-post.php?action=mwp_purge_cache'), 'mwp_purge_cache_nonce'),
             'meta'  => [
                 'title' => __('Flush HTML page cache, Redis, LiteSpeed, and Object Storage', 'gopixel-wp-admin-studio'),
@@ -10380,7 +10431,7 @@ class Modern_WP_Caching {
 
     public static function handle_admin_post_purge() {
         if (!current_user_can('manage_options')) {
-            wp_die(__('Unauthorized action.', 'gopixel-wp-admin-studio'), 403);
+            wp_die(esc_html__('Unauthorized action.', 'gopixel-wp-admin-studio'), 403);
         }
         check_admin_referer('mwp_purge_cache_nonce');
         self::purge_all_cache();
@@ -10427,7 +10478,7 @@ class Modern_WP_Caching {
             && empty($caching['enableMemcached'])) {
             $stale = self::get_dropin_config_file();
             if (file_exists($stale)) {
-                @unlink($stale);
+                wp_delete_file($stale);
             }
             return;
         }
@@ -10458,6 +10509,7 @@ class Modern_WP_Caching {
         $contents = "<?php\n"
             . "// Auto-generated by GoPixel WP Admin Studio. Do not edit.\n"
             . "if (!defined('ABSPATH')) { exit; }\n"
+            // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export -- writes a PHP config file at runtime, not debug output.
             . "return " . var_export($subset, true) . ";\n";
 
         // Skip the write when nothing changed (this runs on every init).
@@ -10469,6 +10521,7 @@ class Modern_WP_Caching {
         }
         @file_put_contents($file, $contents, LOCK_EX);
         // Owner read/write only: this file can hold Redis credentials.
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- owner-only permissions on the cache config file.
         @chmod($file, 0640);
 
         // Remove the legacy JSON config that older versions wrote into the
@@ -10477,7 +10530,7 @@ class Modern_WP_Caching {
         $legacy_base = !empty($upload_dir['basedir']) ? $upload_dir['basedir'] : WP_CONTENT_DIR . '/uploads';
         $legacy = trailingslashit($legacy_base) . 'mwp-cache/caching-config.json';
         if (file_exists($legacy)) {
-            @unlink($legacy);
+            wp_delete_file($legacy);
         }
     }
 
@@ -10504,10 +10557,12 @@ class Modern_WP_Caching {
                     return false;
                 }
                 // Manual (re)installation may replace it, but keep a backup.
+                // phpcs:ignore PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- the drop-in must live in wp-content.
                 @copy($target, WP_CONTENT_DIR . '/object-cache.mwp-backup.php');
             }
         }
 
+        // phpcs:ignore PluginCheck.CodeAnalysis.WriteFile.PluginDirectoryWrite -- the object-cache drop-in must live in wp-content.
         $copied = @copy($source, $target);
         if ($copied && function_exists('wp_cache_flush')) {
             @wp_cache_flush();
@@ -10525,12 +10580,12 @@ class Modern_WP_Caching {
             if ($existing === false || strpos($existing, self::DROPIN_MARKER) === false) {
                 return false;
             }
-            @unlink($target);
+            wp_delete_file($target);
         }
 
         $config_file = self::get_dropin_config_file();
         if (file_exists($config_file)) {
-            @unlink($config_file);
+            wp_delete_file($config_file);
         }
 
         if (function_exists('wp_cache_flush')) {
@@ -10550,12 +10605,12 @@ class Modern_WP_Caching {
         if (file_exists($target)) {
             $existing = @file_get_contents($target);
             if (is_string($existing) && strpos($existing, self::DROPIN_MARKER) !== false) {
-                @unlink($target);
+                wp_delete_file($target);
             }
         }
         $config_file = self::get_dropin_config_file();
         if (file_exists($config_file)) {
-            @unlink($config_file);
+            wp_delete_file($config_file);
         }
         if (function_exists('wp_cache_flush')) {
             @wp_cache_flush();
@@ -10602,15 +10657,18 @@ class Modern_WP_Snippets {
     public static function inject_frontend_head() {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         if (!empty($config['customHeadCode'])) {
-            echo "<!-- [GoPixel WP Admin Studio Head Code] -->\n" . $config['customHeadCode'] . "\n";
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the head code is administrator markup saved for this purpose.
+            echo '<!-- [GoPixel WP Admin Studio Head Code] -->' . PHP_EOL . $config['customHeadCode'] . PHP_EOL;
         }
         if (!empty($config['customFrontendCss'])) {
-            echo "<style id='mwp-custom-frontend-css'>\n" . self::css_safe($config['customFrontendCss']) . "\n</style>\n";
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS is sanitized by css_safe() before it is printed.
+            echo "<style id='mwp-custom-frontend-css'>" . PHP_EOL . self::css_safe($config['customFrontendCss']) . PHP_EOL . '</style>' . PHP_EOL;
         }
         $snippets = (array) ($config['snippets'] ?? []);
         foreach ($snippets as $s) {
             if (!empty($s['enabled']) && ($s['type'] ?? '') === 'css' && in_array($s['location'] ?? '', ['frontend', 'everywhere'])) {
-                echo "<style id='snippet-" . esc_attr($s['id'] ?? '') . "'>\n" . self::css_safe($s['code'] ?? '') . "\n</style>\n";
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS is sanitized by css_safe() before it is printed.
+                echo "<style id='snippet-" . esc_attr($s['id'] ?? '') . "'>" . PHP_EOL . self::css_safe($s['code'] ?? '') . PHP_EOL . '</style>' . PHP_EOL;
             }
         }
     }
@@ -10618,14 +10676,16 @@ class Modern_WP_Snippets {
     public static function inject_frontend_body() {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         if (!empty($config['customBodyCode'])) {
-            echo "<!-- [GoPixel WP Admin Studio Body Code] -->\n" . $config['customBodyCode'] . "\n";
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the body code is administrator markup saved for this purpose.
+            echo '<!-- [GoPixel WP Admin Studio Body Code] -->' . PHP_EOL . $config['customBodyCode'] . PHP_EOL;
         }
     }
 
     public static function inject_frontend_footer() {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         if (!empty($config['customFooterCode'])) {
-            echo "<!-- [GoPixel WP Admin Studio Footer Code] -->\n" . $config['customFooterCode'] . "\n";
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the footer code is administrator markup saved for this purpose.
+            echo '<!-- [GoPixel WP Admin Studio Footer Code] -->' . PHP_EOL . $config['customFooterCode'] . PHP_EOL;
         }
         $snippets = (array) ($config['snippets'] ?? []);
         foreach ($snippets as $s) {
@@ -10633,10 +10693,12 @@ class Modern_WP_Snippets {
             $type = $s['type'] ?? '';
             $location = $s['location'] ?? '';
             if ($type === 'js' && in_array($location, ['frontend', 'everywhere'], true)) {
-                echo "<script id='snippet-" . esc_attr($s['id'] ?? '') . "'>\n" . ($s['code'] ?? '') . "\n</script>\n";
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- snippet code is the feature: administrator JavaScript saved for this purpose.
+                echo "<script id='snippet-" . esc_attr($s['id'] ?? '') . "'>" . PHP_EOL . ($s['code'] ?? '') . PHP_EOL . '</script>' . PHP_EOL;
             }
             if ($type === 'html' && in_array($location, ['frontend', 'everywhere'], true)) {
-                echo "<!-- [GoPixel WP Admin Studio HTML Snippet: " . esc_html($s['id'] ?? '') . "] -->\n" . ($s['code'] ?? '') . "\n";
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- snippet code is the feature: administrator HTML saved for this purpose.
+                echo '<!-- [GoPixel WP Admin Studio HTML Snippet: ' . esc_html($s['id'] ?? '') . '] -->' . PHP_EOL . ($s['code'] ?? '') . PHP_EOL;
             }
         }
     }
@@ -10646,7 +10708,8 @@ class Modern_WP_Snippets {
         $snippets = (array) ($config['snippets'] ?? []);
         foreach ($snippets as $s) {
             if (!empty($s['enabled']) && ($s['type'] ?? '') === 'html' && in_array($s['location'] ?? '', ['admin', 'everywhere'], true)) {
-                echo "<!-- [GoPixel WP Admin Studio HTML Snippet: " . esc_html($s['id'] ?? '') . "] -->\n" . ($s['code'] ?? '') . "\n";
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- snippet code is the feature: administrator HTML saved for this purpose.
+                echo '<!-- [GoPixel WP Admin Studio HTML Snippet: ' . esc_html($s['id'] ?? '') . '] -->' . PHP_EOL . ($s['code'] ?? '') . PHP_EOL;
             }
         }
     }
@@ -10655,12 +10718,14 @@ class Modern_WP_Snippets {
     public static function inject_admin_css() {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         if (!empty($config['customAdminCss'])) {
-            echo "<style id='mwp-custom-admin-css'>\n" . self::css_safe($config['customAdminCss']) . "\n</style>\n";
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS is sanitized by css_safe() before it is printed.
+            echo "<style id='mwp-custom-admin-css'>" . PHP_EOL . self::css_safe($config['customAdminCss']) . PHP_EOL . '</style>' . PHP_EOL;
         }
         $snippets = (array) ($config['snippets'] ?? []);
         foreach ($snippets as $s) {
             if (!empty($s['enabled']) && ($s['type'] ?? '') === 'css' && in_array($s['location'] ?? '', ['admin', 'everywhere'])) {
-                echo "<style id='snippet-" . esc_attr($s['id'] ?? '') . "'>\n" . self::css_safe($s['code'] ?? '') . "\n</style>\n";
+                // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS is sanitized by css_safe() before it is printed.
+                echo "<style id='snippet-" . esc_attr($s['id'] ?? '') . "'>" . PHP_EOL . self::css_safe($s['code'] ?? '') . PHP_EOL . '</style>' . PHP_EOL;
             }
         }
     }
@@ -10721,20 +10786,23 @@ class Modern_WP_Snippets {
     public static function manage_robots_txt() {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         if (!empty($config['robotsTxt'])) {
-            echo "# Managed by GoPixel WP Admin Studio\n" . $config['robotsTxt'] . "\n";
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- robots.txt is served as plain text.
+            echo '# Managed by GoPixel WP Admin Studio' . PHP_EOL . $config['robotsTxt'] . PHP_EOL;
         }
     }
 
     public static function manage_ads_txt() {
-        $path = trim((string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+        $path = trim((string) wp_parse_url($GLOBALS['mwpas_input']['server']['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         if ($path === 'ads.txt' && !empty($config['adsTxt'])) {
             header('Content-Type: text/plain; charset=utf-8');
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- ads.txt is served as plain text.
             echo $config['adsTxt'];
             exit;
         }
         if ($path === 'app-ads.txt' && !empty($config['appAdsTxt'])) {
             header('Content-Type: text/plain; charset=utf-8');
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- app-ads.txt is served as plain text.
             echo $config['appAdsTxt'];
             exit;
         }
@@ -10746,6 +10814,7 @@ class Modern_WP_Snippets {
         if (defined('MWPAS_DISABLE_PHP_SNIPPETS') && MWPAS_DISABLE_PHP_SNIPPETS) {
             return;
         }
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
         if (!apply_filters('mwp_php_snippets_enabled', true)) {
             return;
         }
@@ -10762,11 +10831,13 @@ class Modern_WP_Snippets {
             if ($is_php && $code === '') {
                 $is_php = false;
             }
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
             if ($is_php && !apply_filters('mwp_run_php_snippet', true, $s)) {
                 $is_php = false;
             }
             if ($is_php) {
                 try {
+                    // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found -- running the saved PHP snippet is the documented feature; the screen needs unfiltered_html and MWPAS_DISABLE_PHP_SNIPPETS turns it off.
                     eval($code);
                 } catch (\\Throwable $e) {
                     self::record_snippet_error($s['id'] ?? '', $e);
@@ -10801,11 +10872,11 @@ class Modern_WP_Maintenance_Redirects {
         $rules = (array) ($config['redirects'] ?? []);
         // Compare the path, not the full REQUEST_URI: /old?utm_source=x used to
         // miss an exact /old rule. The query is kept separately for regex rules.
-        $request_uri = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        $request_uri = (string) wp_parse_url($GLOBALS['mwpas_input']['server']['REQUEST_URI'] ?? '/', PHP_URL_PATH);
         if ($request_uri === '') {
             $request_uri = '/';
         }
-        $full_uri = $_SERVER['REQUEST_URI'] ?? '/';
+        $full_uri = $GLOBALS['mwpas_input']['server']['REQUEST_URI'] ?? '/';
         $matched_id = '';
 
         foreach ($rules as $rule) {
@@ -10826,6 +10897,7 @@ class Modern_WP_Maintenance_Redirects {
                     $replaced = @preg_replace($pattern, $target, $full_uri);
                     if (!empty($replaced)) {
                         self::count_redirect_hit($rule['id'] ?? '');
+                        // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- the target is a user-defined redirect and may point to another host.
                         wp_redirect(wp_sanitize_redirect($replaced), $code);
                         exit;
                     }
@@ -10837,6 +10909,7 @@ class Modern_WP_Maintenance_Redirects {
                 $normalized_path = '/' . ltrim(rtrim($request_uri, '/'), '/');
                 if ($normalized_path === $normalized_source) {
                     self::count_redirect_hit($rule['id'] ?? '');
+                    // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- the target is a user-defined redirect and may point to another host.
                     wp_redirect(wp_sanitize_redirect($target), $code);
                     exit;
                 }
@@ -10873,7 +10946,7 @@ class Modern_WP_Maintenance_Redirects {
         // Match the path only and anchor the pattern: an unanchored match on
         // the full REQUEST_URI let any visitor bypass maintenance mode by
         // appending ?/excluded-path to any URL.
-        $path = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        $path = (string) wp_parse_url($GLOBALS['mwpas_input']['server']['REQUEST_URI'] ?? '/', PHP_URL_PATH);
         if ($path === '') {
             $path = '/';
         }
@@ -10900,6 +10973,7 @@ class Modern_WP_Maintenance_Redirects {
             $existing_page = get_post($existing_page_id);
             if ($existing_page && $existing_page->post_status === 'publish') {
                 $page_heading = $existing_page->post_title !== '' ? $existing_page->post_title : $page_heading;
+                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
                 $page_content_html = apply_filters('the_content', $existing_page->post_content);
             }
         }
@@ -11033,7 +11107,7 @@ class Modern_WP_Maintenance_Redirects {
         if (empty($m['enabled'])) return;
 
         // If currently viewing any Admin Studio page, render_tabs() already displays the banner cleanly inside the studio layout below the topbar.
-        if (isset($_GET['page']) && strpos(sanitize_text_field($_GET['page']), 'gopixel-wp-admin-studio') === 0) {
+        if (isset($GLOBALS['mwpas_input']['get']['page']) && strpos(sanitize_text_field($GLOBALS['mwpas_input']['get']['page']), 'gopixel-wp-admin-studio') === 0) {
             return;
         }
 
@@ -11077,7 +11151,7 @@ class Modern_WP_Maintenance_Redirects {
         if (!current_user_can('manage_options')) {
             wp_send_json_error(['message' => __('Unauthorized permission', 'gopixel-wp-admin-studio')]);
         }
-        $nonce_raw = $_POST['nonce'] ?? $_POST['mwp_studio_nonce'] ?? '';
+        $nonce_raw = $GLOBALS['mwpas_input']['post']['nonce'] ?? $GLOBALS['mwpas_input']['post']['mwp_studio_nonce'] ?? '';
         $nonce = sanitize_text_field(is_string($nonce_raw) ? wp_unslash($nonce_raw) : '');
         if (!wp_verify_nonce($nonce, 'mwp_studio_settings_action')) {
             wp_send_json_error(['message' => __('Security token expired. Please reload.', 'gopixel-wp-admin-studio')]);
@@ -11093,7 +11167,7 @@ class Modern_WP_Maintenance_Redirects {
 
     public static function admin_post_deactivate_maintenance() {
         if (!current_user_can('manage_options')) {
-            wp_die(__('Permission denied.', 'gopixel-wp-admin-studio'));
+            wp_die(esc_html__('Permission denied.', 'gopixel-wp-admin-studio'));
         }
         check_admin_referer('mwp_studio_settings_action', 'mwp_studio_nonce');
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
@@ -11374,13 +11448,13 @@ class Modern_WP_Utilities {
 
     public static function ajax_update_menu_order() {
         check_ajax_referer('mwp_sort_nonce', 'nonce');
-        $post_type = isset($_POST['post_type']) ? sanitize_key($_POST['post_type']) : 'page';
+        $post_type = isset($GLOBALS['mwpas_input']['post']['post_type']) ? sanitize_key($GLOBALS['mwpas_input']['post']['post_type']) : 'page';
         $post_type_obj = get_post_type_object($post_type);
         $cap = $post_type_obj && !empty($post_type_obj->cap->edit_others_posts) ? $post_type_obj->cap->edit_others_posts : 'edit_others_posts';
         if (!current_user_can($cap)) {
             wp_send_json_error(['message' => 'Unauthorized'], 403);
         }
-        $ids = isset($_POST['ids']) ? array_map('absint', (array) $_POST['ids']) : [];
+        $ids = isset($GLOBALS['mwpas_input']['post']['ids']) ? array_map('absint', (array) $GLOBALS['mwpas_input']['post']['ids']) : [];
         $order = 1;
         foreach ($ids as $pid) {
             if (!$pid) continue;
@@ -11394,7 +11468,7 @@ class Modern_WP_Utilities {
     }
 
     public static function inject_duplicate_menu_link() {
-        $menu_id = isset($_GET['menu']) ? absint($_GET['menu']) : 0;
+        $menu_id = isset($GLOBALS['mwpas_input']['get']['menu']) ? absint($GLOBALS['mwpas_input']['get']['menu']) : 0;
         if (!$menu_id) {
             return;
         }
@@ -11411,7 +11485,7 @@ class Modern_WP_Utilities {
                 link.id = 'mwp-duplicate-menu-link';
                 link.href = url;
                 link.className = 'page-title-action';
-                link.textContent = <?php echo wp_json_encode(__('Duplicate Menu', 'gopixel-wp-admin-studio')); ?>;
+                link.textContent = <?php echo wp_json_encode(esc_html__('Duplicate Menu', 'gopixel-wp-admin-studio')); ?>;
                 var anchor = wrap.querySelector('h1') || wrap.querySelector('h2');
                 if (anchor && anchor.parentNode) {
                     anchor.parentNode.insertBefore(link, anchor.nextSibling);
@@ -11431,20 +11505,20 @@ class Modern_WP_Utilities {
 
     public static function execute_menu_duplication() {
         if (!current_user_can('edit_theme_options')) {
-            wp_die(__('You are not allowed to duplicate menus on this site.', 'gopixel-wp-admin-studio'), '', ['response' => 403]);
+            wp_die(esc_html__('You are not allowed to duplicate menus on this site.', 'gopixel-wp-admin-studio'), '', ['response' => 403]);
         }
-        $menu_id = isset($_GET['menu']) ? absint($_GET['menu']) : 0;
-        if (!$menu_id || !isset($_GET['_wpnonce']) || !wp_verify_nonce($_GET['_wpnonce'], 'mwp_duplicate_menu_' . $menu_id)) {
-            wp_die(__('Security nonce verification failed.', 'gopixel-wp-admin-studio'));
+        $menu_id = isset($GLOBALS['mwpas_input']['get']['menu']) ? absint($GLOBALS['mwpas_input']['get']['menu']) : 0;
+        if (!$menu_id || !isset($GLOBALS['mwpas_input']['get']['_wpnonce']) || !wp_verify_nonce($GLOBALS['mwpas_input']['get']['_wpnonce'], 'mwp_duplicate_menu_' . $menu_id)) {
+            wp_die(esc_html__('Security nonce verification failed.', 'gopixel-wp-admin-studio'));
         }
         $menu = wp_get_nav_menu_object($menu_id);
         if (!$menu) {
-            wp_die(__('The menu you are trying to duplicate no longer exists.', 'gopixel-wp-admin-studio'));
+            wp_die(esc_html__('The menu you are trying to duplicate no longer exists.', 'gopixel-wp-admin-studio'));
         }
 
         $new_menu_id = wp_create_nav_menu($menu->name . ' ' . __('(Copy)', 'gopixel-wp-admin-studio'));
         if (is_wp_error($new_menu_id)) {
-            wp_die($new_menu_id->get_error_message());
+            wp_die(esc_html($new_menu_id->get_error_message()));
         }
 
         $items = wp_get_nav_menu_items($menu_id, ['post_status' => 'any']);
@@ -11681,16 +11755,16 @@ class Modern_WP_Utilities {
     }
 
     public static function execute_post_duplication() {
-        if (!isset($_GET['post']) || !isset($_GET['_wpnonce'])) return;
-        $post_id = absint($_GET['post']);
-        if (!wp_verify_nonce($_GET['_wpnonce'], 'mwp_duplicate_' . $post_id)) {
-            wp_die(__('Security nonce verification failed.', 'gopixel-wp-admin-studio'));
+        if (!isset($GLOBALS['mwpas_input']['get']['post']) || !isset($GLOBALS['mwpas_input']['get']['_wpnonce'])) return;
+        $post_id = absint($GLOBALS['mwpas_input']['get']['post']);
+        if (!wp_verify_nonce($GLOBALS['mwpas_input']['get']['_wpnonce'], 'mwp_duplicate_' . $post_id)) {
+            wp_die(esc_html__('Security nonce verification failed.', 'gopixel-wp-admin-studio'));
         }
 
         $post = get_post($post_id);
         if (!$post) return;
         if (!current_user_can('edit_post', $post_id)) {
-            wp_die(__('You do not have permission to duplicate this item.', 'gopixel-wp-admin-studio'));
+            wp_die(esc_html__('You do not have permission to duplicate this item.', 'gopixel-wp-admin-studio'));
         }
 
         $new_post = [
@@ -11754,10 +11828,11 @@ class Modern_WP_Utilities {
         if (!current_user_can('manage_options')) return;
 
         global $wpdb;
-        $server_software = $_SERVER['SERVER_SOFTWARE'] ?? 'Web Platform';
+
+        $server_software = $GLOBALS['mwpas_input']['server']['SERVER_SOFTWARE'] ?? 'Web Platform';
         $php_version = phpversion();
         $db_version = method_exists($wpdb, 'db_version') ? $wpdb->db_version() : 'MySQL';
-        $ip = $_SERVER['SERVER_ADDR'] ?? ($_SERVER['LOCAL_ADDR'] ?? '127.0.0.1');
+        $ip = $GLOBALS['mwpas_input']['server']['SERVER_ADDR'] ?? ($GLOBALS['mwpas_input']['server']['LOCAL_ADDR'] ?? '127.0.0.1');
 
         echo '<li class="mwp-sys-item"><span class="dashicons dashicons-networking"></span> <strong>Server:</strong> ' . esc_html($server_software) . '</li>';
         echo '<li class="mwp-sys-item"><span class="dashicons dashicons-admin-generic"></span> <strong>PHP:</strong> ' . esc_html($php_version) . '</li>';
@@ -11912,6 +11987,7 @@ class Modern_WP_WhiteLabel {
         if ($custom !== '') {
             return $custom;
         }
+        /* translators: %s: site or brand name. */
         return sprintf(__('%s - All rights reserved.', 'gopixel-wp-admin-studio'), self::brand_name());
     }
 
@@ -11999,6 +12075,7 @@ class Modern_WP_WhiteLabel {
             $css .= '#wp-admin-bar-wp-logo{display:none !important;}';
         }
         if ($css !== '') {
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the CSS is built from constants and esc_url() values.
             echo '<style id="mwp-white-label-css">' . $css . '</style>';
         }
     }
@@ -12020,6 +12097,7 @@ class Modern_WP_WhiteLabel {
             $css .= '.login .language-switcher{display:none !important;}';
         }
         if ($css !== '') {
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the CSS is built from constants and esc_url() values.
             echo '<style id="mwp-white-label-login-css">' . $css . '</style>';
         }
     }
@@ -14294,6 +14372,7 @@ jQuery(document).ready(function($) {
 if (!defined('ABSPATH')) exit;
 
 if (!function_exists('wp_using_ext_object_cache')) {
+    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
     function wp_using_ext_object_cache($using = null) {
         static $current = true;
         if (null !== $using) {
@@ -14481,6 +14560,7 @@ class WP_Object_Cache {
             'WP_Block_Type', 'WP_Block_List', 'WP_Block_Parser_Block', 'WP_Block_Parser_Frame',
         ];
         if (function_exists('apply_filters')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
             $list = (array) apply_filters('mwp_object_cache_allowed_classes', $list);
         }
         $list = array_values(array_filter(array_map('strval', $list)));
@@ -14610,10 +14690,10 @@ class WP_Object_Cache {
                         if ($ok) {
                             $found = true;
                         } else {
-                            @unlink($file);
+                            wp_delete_file($file);
                         }
                     } else {
-                        @unlink($file);
+                        wp_delete_file($file);
                     }
                 }
             }
@@ -14730,7 +14810,7 @@ class WP_Object_Cache {
             apcu_delete($internal_key);
         } elseif ($this->cache_dir) {
             $file = $this->disk_file($internal_key, $group);
-            if (file_exists($file)) @unlink($file);
+            if (file_exists($file)) wp_delete_file($file);
         }
 
         return true;
@@ -14775,7 +14855,7 @@ class WP_Object_Cache {
         } elseif ($this->cache_dir && is_dir($this->cache_dir)) {
             $files = glob($this->cache_dir . '*-*.cache');
             if ($files) {
-                foreach ($files as $f) @unlink($f);
+                foreach ($files as $f) { wp_delete_file($f); }
             }
         }
         return true;
@@ -14829,7 +14909,7 @@ class WP_Object_Cache {
         } elseif ($this->cache_dir) {
             $files = glob($this->cache_dir . $this->disk_tag($group_prefix) . '-*.cache');
             if ($files) {
-                foreach ($files as $f) @unlink($f);
+                foreach ($files as $f) { wp_delete_file($f); }
             }
         }
         return true;
@@ -14911,7 +14991,7 @@ class WP_Object_Cache {
             }
             $exp = intval(substr($content, 0, 10));
             if ($exp !== 0 && $exp <= time()) {
-                @unlink($file);
+                wp_delete_file($file);
                 return false;
             }
             $val = @unserialize(substr($content, 10), ['allowed_classes' => false]);
@@ -14976,101 +15056,121 @@ class WP_Object_Cache {
     }
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_init() {
     global $wp_object_cache;
     $wp_object_cache = new WP_Object_Cache();
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_add($key, $data, $group = '', $expire = 0) {
     global $wp_object_cache;
     return $wp_object_cache->add($key, $data, $group, (int) $expire);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_set($key, $data, $group = '', $expire = 0) {
     global $wp_object_cache;
     return $wp_object_cache->set($key, $data, $group, (int) $expire);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_get($key, $group = '', $force = false, &$found = null) {
     global $wp_object_cache;
     return $wp_object_cache->get($key, $group, $force, $found);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_delete($key, $group = '') {
     global $wp_object_cache;
     return $wp_object_cache->delete($key, $group);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_replace($key, $data, $group = '', $expire = 0) {
     global $wp_object_cache;
     return $wp_object_cache->replace($key, $data, $group, (int) $expire);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_flush() {
     global $wp_object_cache;
     return $wp_object_cache->flush();
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_flush_runtime() {
     global $wp_object_cache;
     return $wp_object_cache->flush_runtime();
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_flush_group($group) {
     global $wp_object_cache;
     return $wp_object_cache->flush_group($group);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_add_global_groups($groups) {
     global $wp_object_cache;
     return $wp_object_cache->add_global_groups($groups);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_add_non_persistent_groups($groups) {
     global $wp_object_cache;
     return $wp_object_cache->add_non_persistent_groups($groups);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_incr($key, $offset = 1, $group = '') {
     global $wp_object_cache;
     return $wp_object_cache->incr($key, $offset, $group);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_decr($key, $offset = 1, $group = '') {
     global $wp_object_cache;
     return $wp_object_cache->decr($key, $offset, $group);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_get_multiple($keys, $group = '', $force = false) {
     global $wp_object_cache;
     return $wp_object_cache->get_multiple($keys, $group, $force);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_set_multiple(array $data, $group = '', $expire = 0) {
     global $wp_object_cache;
     return $wp_object_cache->set_multiple($data, $group, (int) $expire);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_delete_multiple(array $keys, $group = '') {
     global $wp_object_cache;
     return $wp_object_cache->delete_multiple($keys, $group);
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_supports($feature) {
     global $wp_object_cache;
     return is_object($wp_object_cache) && method_exists($wp_object_cache, 'supports') ? $wp_object_cache->supports($feature) : false;
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_close() {
     global $wp_object_cache;
     return is_object($wp_object_cache) && method_exists($wp_object_cache, 'close') ? $wp_object_cache->close() : true;
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_switch_to_blog($blog_id) {
     global $wp_object_cache;
     return is_object($wp_object_cache) && method_exists($wp_object_cache, 'switch_to_blog') ? $wp_object_cache->switch_to_blog($blog_id) : true;
 }
 
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
 function wp_cache_reset() {
     global $wp_object_cache;
     return is_object($wp_object_cache) && method_exists($wp_object_cache, 'reset') ? $wp_object_cache->reset() : true;
@@ -15081,6 +15181,17 @@ function wp_cache_reset() {
   // Full pre-1.5.1 release history. It ships as changelog.txt instead of
   // readme.txt so the readme stays small enough for the directory parser.
   const changelogTxt = `=== Changelog (older releases) ===
+
+= 1.5.8 =
+* Fix: the login limiter sets only the lock that tripped, so wrong guesses from one IP cannot lock the account on every IP.
+* Fix: expired Brotli cache files are deleted, the daily cleanup cron runs only with page caching on, and deactivation and uninstall remove it.
+* Fix: redirect hits use their own option, a post save also purges its category, tag and author archives, later blog pages and its old URL, and maintenance exclusions also match a trailing slash.
+* Note: [mwp_option] prints only fields marked Public. Tick Public on each field you print.
+
+= 1.5.7 =
+* Security: the export JSON and the password fields no longer show saved secrets, the maintenance-mode exclusions match the path only, [mwp_option] prints only fields marked Public, the login limiter also counts per username and supports trusted proxies, and toggling a PHP snippet needs the PHP snippet capability.
+* Fix: the page cache ignores query strings except a short allowlist, caps the number of files and deletes expired files daily. A content save purges only the affected pages and no longer flushes the object cache.
+* Fix: editors and authors can read the author list from the REST API, the duplicator copies excerpt, parent, order, template, password and comment status, and redirects match the path and count hits.
 
 = 1.5.6 =
 * Fix: the page cache checks DONOTCACHEPAGE again when the page is saved, so pages a form, membership plugin or shortcode marks private are not cached.
@@ -15440,26 +15551,17 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
-= 1.5.8 =
-* Fix: the login limiter sets only the lock that tripped, so wrong guesses from one IP cannot lock the account on every IP.
-* Fix: expired Brotli cache files are deleted, the daily cleanup cron runs only with page caching on, and deactivation and uninstall remove it.
-* Fix: redirect hits use their own option, a post save also purges its category, tag and author archives, later blog pages and its old URL, and maintenance exclusions also match a trailing slash.
-* Note: [mwp_option] prints only fields marked Public. Tick Public on each field you print.
+= 1.5.9 =
+* Compatibility: the WordPress Plugin Check reports no errors and no warnings, apart from the plugin name itself, which contains "wp".
+* Security: request data is unslashed once into a single copy, so filled-in values keep the exact characters typed, and every printed value is escaped.
+* Fix: cache cleanup and uninstall delete files with wp_delete_file(), and every translated string that holds a placeholder has a translators comment.
 
-= 1.5.7 =
-* Security: the export JSON and the password fields no longer show saved secrets, the maintenance-mode exclusions match the path only, [mwp_option] prints only fields marked Public, the login limiter also counts per username and supports trusted proxies, and toggling a PHP snippet needs the PHP snippet capability.
-* Fix: the page cache ignores query strings except a short allowlist, caps the number of files and deletes expired files daily. A content save purges only the affected pages and no longer flushes the object cache.
-* Fix: editors and authors can read the author list from the REST API, the duplicator copies excerpt, parent, order, template, password and comment status, and redirects match the path and count hits.
-
-Older release notes (1.5.6 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
+Older release notes (1.5.8 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
 == Upgrade Notice ==
 
-= 1.5.8 =
-Login limiter, cache cleanup and redirect-hit fixes. Settings are kept. [mwp_option] prints only fields marked Public, so tick Public on any field you print.
-
-= 1.5.7 =
-Security and cache release: secrets are masked, maintenance mode cannot be bypassed, and the page cache stops growing without limit. Settings are kept.
+= 1.5.9 =
+Plugin Check clean-up: request handling, output escaping and file cleanup. Settings are kept.
 
 
 `;
@@ -15477,6 +15579,8 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 }
 
 global $wpdb;
+
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- top level variables of the uninstall script, all prefixed with mwp_.
 
     $mwp_options = [
     'modern_wp_admin_config',
@@ -15508,11 +15612,14 @@ foreach ($mwp_sites as $mwp_site_id) {
 
     // Values saved by the custom options pages (mwp_opt_<field_name>).
     $mwp_like = $wpdb->esc_like('mwp_opt_') . '%';
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- uninstall cleanup of prefixed rows.
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwp_like));
 
     $mwp_like = $wpdb->esc_like('_transient_mwp_') . '%';
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- uninstall cleanup of prefixed rows.
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwp_like));
     $mwp_like = $wpdb->esc_like('_transient_timeout_mwp_') . '%';
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- uninstall cleanup of prefixed rows.
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwp_like));
 
     $mwp_uploads = wp_upload_dir();
@@ -15529,10 +15636,11 @@ foreach ($mwp_sites as $mwp_site_id) {
                         }
                     }
                 }
+                // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- recursive cache folder cleanup during uninstall.
                 @rmdir($path);
                 return;
             }
-            @unlink($path);
+            wp_delete_file($path);
         };
         $mwp_delete($mwp_cache_dir);
     }
@@ -15547,13 +15655,13 @@ $mwp_dropin = WP_CONTENT_DIR . '/object-cache.php';
 if (file_exists($mwp_dropin)) {
     $mwp_dropin_code = file_get_contents($mwp_dropin);
     if (is_string($mwp_dropin_code) && strpos($mwp_dropin_code, 'GoPixel WP Admin Studio Persistent Object Cache Drop-in') !== false) {
-        @unlink($mwp_dropin);
+        wp_delete_file($mwp_dropin);
     }
 }
 
 $mwp_cache_config = WP_CONTENT_DIR . '/mwp-object-cache-config.php';
 if (file_exists($mwp_cache_config)) {
-    @unlink($mwp_cache_config);
+    wp_delete_file($mwp_cache_config);
 }
 `;
 

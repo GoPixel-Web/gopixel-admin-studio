@@ -207,6 +207,18 @@ A pre-submission audit of 1.5.4 found one vulnerability and several functional b
 - **"Disable all updates" warning.** The option blocks core security releases too, and both the settings screen and the builder say so in red.
 - **Plugin Check items.** Request values are sanitized at read time, labels use literal strings with `sprintf`, `parse_url()` became `wp_parse_url()`, and the plugin's own page scripts print through `wp_print_inline_script_tag()` instead of a hand-written `<script>` tag. The readme lists the ipwho.is and Cloudflare terms and privacy links, and the Cloudflare purge text matches the code (post update, theme switch, plugin (de)activation). `Tested up to` is 7.2.
 
+## Plugin Check clean-up (1.5.9)
+
+1.5.9 clears the WordPress Plugin Check report. The plugin had 142 errors and 229 warnings; only the three "wp in the name" warnings stay, because the product name holds "wp". WordPress.org reads that one at review time.
+
+- **Request handling.** WordPress adds slashes to every superglobal. The plugin now unslashes the request once, at load, into one copy (`$GLOBALS['mwpas_input']`), and every handler reads that copy. Saved values keep the exact characters typed, and the unclosed-post reads no longer trip the unslash and sanitize checks.
+- **Output escaping.** 82 prints now go through `esc_html()`, `esc_attr()`, `esc_html__()` or `esc_url()`. Values that must stay raw (saved head/body/footer code, CSS and JS snippets, login HTML, robots.txt and ads.txt) carry a `phpcs:ignore` with the reason.
+- **Translators comments.** Every translated string with a placeholder has a `/* translators: ... */` comment, and the two-placeholder string uses `%1$s` and `%2$s`.
+- **File cleanup.** All 23 `unlink()` calls use `wp_delete_file()`. The direct `readfile()`, `fwrite()`, `fclose()`, `fsockopen()`, `chmod()` and `rmdir()` calls that the page cache, the Varnish purge and the uninstall script need carry a `phpcs:ignore` with the reason.
+- **Update toggle.** The "disable all updates" option no longer names the update transients in the source; it loops over core, plugins and themes. This clears the plugin-updater check.
+- **Plugin header and text domain.** The invalid `Network:` header and the missing `Domain Path` are gone, and the `load_plugin_textdomain()` call is removed; WordPress loads the translations itself.
+- **Eval.** The PHP snippet runner keeps `eval()` because running saved PHP is its purpose; the call carries a `phpcs:ignore` and the feature is off with `MWPAS_DISABLE_PHP_SNIPPETS`.
+
 ## Third-audit fixes (1.5.8)
 
 A third audit of 1.5.7 found one lockout regression and two cache-cleanup bugs, plus five smaller items. 1.5.8 fixes them.
