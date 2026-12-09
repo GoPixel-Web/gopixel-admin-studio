@@ -98,7 +98,7 @@ export const CachingModule: React.FC<CachingModuleProps> = ({
     onUpdateCaching({ excludedUrls: current });
   };
 
-  const sampleHtaccessGzip = `# --- GoPixel WP Admin Studio - Gzip & Browser Cache ---
+  const sampleHtaccessGzip = `# --- GoPixel Admin Studio - Gzip & Browser Cache ---
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE text/html text/plain text/xml text/css
   AddOutputFilterByType DEFLATE application/javascript application/x-javascript application/json
@@ -591,7 +591,7 @@ export const CachingModule: React.FC<CachingModuleProps> = ({
                   </div>
                   <p className={`text-xs mt-1 max-w-2xl ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
                     {dropinInstalled
-                      ? 'WordPress Core is routing all SQL query results, options, transients, and user metadata through GoPixel WP Admin Studio’s persistent cache engine.'
+                      ? 'WordPress Core is routing all SQL query results, options, transients, and user metadata through GoPixel Admin Studio’s persistent cache engine.'
                       : 'Click "Install Drop-in" below to copy the WordPress object-cache.php drop-in directly to your wp-content directory and resolve the Site Health persistent object cache notice.'}
                   </p>
                 </div>

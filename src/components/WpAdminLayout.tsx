@@ -165,7 +165,7 @@ export const WpAdminLayout: React.FC<WpAdminLayoutProps> = ({ config, onUpdateCo
                     ? 'bg-violet-100 text-violet-900 border border-violet-300'
                     : 'bg-violet-500/20 text-violet-300 border border-violet-500/30'
                 }`}
-                title={`GoPixel WP Admin Studio Engine v${APP_VERSION}`}
+                title={`GoPixel Admin Studio Engine v${APP_VERSION}`}
               >
                 v{APP_VERSION}
               </span>
@@ -576,7 +576,7 @@ export const WpAdminLayout: React.FC<WpAdminLayoutProps> = ({ config, onUpdateCo
                     WordPress 6.x Next-Gen Engine v{APP_VERSION}
                   </span>
                   <h2 className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${isLight ? 'text-slate-950' : 'text-white'}`}>
-                    Welcome to GoPixel WP Admin Studio &amp; Toolkit
+                    Welcome to GoPixel Admin Studio &amp; Toolkit
                   </h2>
                   <p className={`text-sm leading-relaxed ${isLight ? 'text-slate-700' : 'text-slate-200'}`}>
                     A comprehensive WordPress redesign suite combining glassmorphic visuals, Lite and Dark themes, custom post types & fields (ACF Pro alternative), login hardening, code snippets manager, and bloat cleaner.

@@ -10,7 +10,7 @@ import JSZip from 'jszip';
  *        bun run verify:release v1.4.5     (explicit tag)
  */
 
-const PLUGIN_SLUG = 'gopixel-wp-admin-studio';
+const PLUGIN_SLUG = 'gopixel-admin-studio';
 // The plugin header may list the full feature set; the directory accepts at
 // most five readme tags, so the two lists are deliberately different.
 const EXPECTED_HEADER_TAGS =

@@ -9,7 +9,7 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { PLUGIN_VERSION } from '../src/version';
 
-const PLUGIN_SLUG = 'gopixel-wp-admin-studio';
+const PLUGIN_SLUG = 'gopixel-admin-studio';
 
 async function main() {
   const zipPath = path.resolve('release', `${PLUGIN_SLUG}-${PLUGIN_VERSION}.zip`);
@@ -39,7 +39,7 @@ async function main() {
   }
 
   const pluginDir = path.join(outRoot, PLUGIN_SLUG);
-  if (!fs.existsSync(path.join(pluginDir, 'gopixel-wp-admin-studio.php'))) {
+  if (!fs.existsSync(path.join(pluginDir, 'gopixel-admin-studio.php'))) {
     throw new Error(`Extracted plugin is missing its main file in ${pluginDir}`);
   }
 

@@ -5,7 +5,7 @@ import { generatePluginFiles, isBase64PluginFile } from '../src/generator/plugin
 import { INITIAL_CONFIG } from '../src/data/initialConfig';
 import { PLUGIN_VERSION } from '../src/version';
 
-const PLUGIN_SLUG = 'gopixel-wp-admin-studio';
+const PLUGIN_SLUG = 'gopixel-admin-studio';
 
 async function main() {
   const outDir = path.resolve(process.argv[2] ?? 'release');

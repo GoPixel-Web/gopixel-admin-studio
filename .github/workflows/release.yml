@@ -75,7 +75,7 @@ jobs:
         run: |
           set -euo pipefail
           cd release
-          sha256sum gopixel-wp-admin-studio-*.zip > SHA256SUMS
+          sha256sum gopixel-admin-studio-*.zip > SHA256SUMS
           cat SHA256SUMS
 
       - name: Upload build artifact
@@ -83,7 +83,7 @@ jobs:
         with:
           name: plugin-build
           path: |
-            release/gopixel-wp-admin-studio-*.zip
+            release/gopixel-admin-studio-*.zip
             release/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
@@ -107,7 +107,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          zip_file=$(ls release/gopixel-wp-admin-studio-*.zip)
+          zip_file=$(ls release/gopixel-admin-studio-*.zip)
           # A suffixed tag (v1.5.0-rc.1) is a release candidate, not the final build.
           prerelease=""
           case "$GITHUB_REF_NAME" in
@@ -118,5 +118,5 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             $prerelease \
-            --title "GoPixel WP Admin Studio $GITHUB_REF_NAME" \
+            --title "GoPixel Admin Studio $GITHUB_REF_NAME" \
             --generate-notes

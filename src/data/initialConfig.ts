@@ -204,7 +204,7 @@ export const INITIAL_CONFIG: PluginConfig = {
     isCollapsed: false,
     adminLogoUrl: '',
     adminLogoPosition: 'menu-top',
-    customFooterLeft: 'Crafted with GoPixel WP Admin Studio & Toolkit • Supercharged WordPress',
+    customFooterLeft: 'Crafted with GoPixel Admin Studio & Toolkit • Supercharged WordPress',
     customFooterRight: `v${APP_VERSION} Engine • High Performance`,
     enableVibrantGlows: true,
     hideWpLogo: false,

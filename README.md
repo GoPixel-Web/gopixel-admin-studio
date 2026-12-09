@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/wordpress-org/banner-1544x500.png" alt="GoPixel WP Admin Studio" width="100%" />
+  <img src="docs/wordpress-org/banner-1544x500.png" alt="GoPixel Admin Studio" width="100%" />
 </div>
 
 <h3 align="center">Design, secure and accelerate WordPress from one glassmorphism builder.</h3>
@@ -13,7 +13,7 @@
 
 ---
 
-## What is GoPixel WP Admin Studio?
+## What is GoPixel Admin Studio?
 
 A free, GPL WordPress plugin that replaces the default admin experience. It ships a **glassmorphism dark-mode admin theme**, a custom post type and custom field builder (a self-hosted **ACF alternative**), a **login customizer**, a **security and login-hardening suite**, **Redis/object and page caching**, a bloat cleaner, code snippets, redirects, maintenance mode and **white label** mode.
 
@@ -57,7 +57,7 @@ Everything is configured in the bundled visual builder and exported as a single 
 
 This repo holds **the builder that generates the plugin**, not hand-written plugin files.
 
-You configure modules in a browser UI — theme, post types, fields, security, caching, snippets — and the builder emits a complete, standalone WordPress plugin (`gopixel-wp-admin-studio.php` plus 13 class, asset and readme files) as an installable ZIP. Your configuration is embedded in that ZIP, so the site you install it on starts with exactly the settings you chose. The plugin needs nothing else at runtime: no builder, no account, no external service.
+You configure modules in a browser UI — theme, post types, fields, security, caching, snippets — and the builder emits a complete, standalone WordPress plugin (`gopixel-admin-studio.php` plus 13 class, asset and readme files) as an installable ZIP. Your configuration is embedded in that ZIP, so the site you install it on starts with exactly the settings you chose. The plugin needs nothing else at runtime: no builder, no account, no external service.
 
 ## Modules
 
@@ -94,7 +94,7 @@ Configure the modules, then open **Export ZIP** in the top bar to download the g
 
 1. Download the ZIP from the builder, or grab one from [Releases](https://github.com/GoPixel-Web/gopixel-admin-studio/releases).
 2. In WordPress, go to **Plugins → Add New → Upload Plugin**.
-3. Choose `gopixel-wp-admin-studio.zip`, click **Install Now**, then **Activate**.
+3. Choose `gopixel-admin-studio.zip`, click **Install Now**, then **Activate**.
 4. Open the **Admin Studio** menu in the dashboard.
 
 ## Repository layout
@@ -119,7 +119,7 @@ docs/wordpress-org/             banner, icon and screenshot images used by this 
 
 `generatePluginFiles(config)` in `src/generator/pluginPhpGenerator.ts` returns a map of file path to file contents. The PHP, CSS and JS are template strings; the active configuration is serialised into the plugin as its JSON defaults, and the version number is injected from `src/version.ts`.
 
-`scripts/build-plugin.ts` runs the same generator without a browser and writes `release/gopixel-wp-admin-studio-<version>.zip`, so a release build is reproducible from source:
+`scripts/build-plugin.ts` runs the same generator without a browser and writes `release/gopixel-admin-studio-<version>.zip`, so a release build is reproducible from source:
 
 ```bash
 bun run build:zip
@@ -207,9 +207,21 @@ A pre-submission audit of 1.5.4 found one vulnerability and several functional b
 - **"Disable all updates" warning.** The option blocks core security releases too, and both the settings screen and the builder say so in red.
 - **Plugin Check items.** Request values are sanitized at read time, labels use literal strings with `sprintf`, `parse_url()` became `wp_parse_url()`, and the plugin's own page scripts print through `wp_print_inline_script_tag()` instead of a hand-written `<script>` tag. The readme lists the ipwho.is and Cloudflare terms and privacy links, and the Cloudflare purge text matches the code (post update, theme switch, plugin (de)activation). `Tested up to` is 7.2.
 
+## Rename to GoPixel Admin Studio (1.6.0)
+
+1.6.0 changes the product name, so the WordPress Plugin Check report is fully clean: 0 errors, 0 warnings.
+
+- **New name.** The plugin is now **GoPixel Admin Studio**. The old name held "wp", a term WordPress.org restricts in a plugin name and slug, so the directory would have asked for a rename during review. A slug cannot change after approval, so the rename happens now.
+- **New slug and text domain.** The folder, the main file, every admin page slug and the text domain are now `gopixel-admin-studio`, which matches the GitHub repository.
+- **Saved data keeps its names.** The options (`modern_wp_admin_config`, `mwp_*`), the `mwp_cache_cleanup` cron, the `mwp-cache/` folder, the `mwp-object-cache-config.php` file, the `MWPAS_*` constants and the `mwp_*` filters are unchanged, so settings, snippets, content types and `wp-config.php` kill switches keep working.
+- **Menu rules still match.** Rules saved with the old Studio page slugs are mapped to the new ones when they are applied.
+- **Old drop-in is still ours.** The object-cache drop-in written by 1.5.x is recognised by its old marker, so the plugin heals it, and deactivation and uninstall still remove it.
+- **`[mwp_option]` gate.** A field saved before the Public flag existed stays printable, and each field on a wp-admin options page now has a "Show this value with the [mwp_option] shortcode" checkbox.
+- **Redirect counts are visible.** The redirect table has a Hits column, and turning page caching off unschedules the daily cleanup job at once.
+
 ## Plugin Check clean-up (1.5.9)
 
-1.5.9 clears the WordPress Plugin Check report. The plugin had 142 errors and 229 warnings; only the three "wp in the name" warnings stay, because the product name holds "wp". WordPress.org reads that one at review time.
+1.5.9 cleared every Plugin Check finding except the three "wp in the name" warnings: 142 errors and 229 warnings became 3 warnings. 1.6.0 removes those too, by renaming the plugin.
 
 - **Request handling.** WordPress adds slashes to every superglobal. The plugin now unslashes the request once, at load, into one copy (`$GLOBALS['mwpas_input']`), and every handler reads that copy. Saved values keep the exact characters typed, and the unclosed-post reads no longer trip the unslash and sanitize checks.
 - **Output escaping.** 82 prints now go through `esc_html()`, `esc_attr()`, `esc_html__()` or `esc_url()`. Values that must stay raw (saved head/body/footer code, CSS and JS snippets, login HTML, robots.txt and ads.txt) carry a `phpcs:ignore` with the reason.

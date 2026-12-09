@@ -36,6 +36,13 @@ final class SettingsSaveTest extends TestCase
             ],
             $post
         );
+        // A real request fills the plugin's unslashed copy before plugins load.
+        $GLOBALS['mwpas_input'] = [
+            'get'     => $_GET,
+            'post'    => $_POST,
+            'request' => $_REQUEST,
+            'server'  => $_SERVER,
+        ];
         Modern_WP_Admin_Studio::instance()->handle_settings_save();
     }
 

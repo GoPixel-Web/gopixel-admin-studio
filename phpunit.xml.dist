@@ -14,7 +14,7 @@
     </testsuites>
     <source>
         <include>
-            <directory>tests/.build/gopixel-wp-admin-studio</directory>
+            <directory>tests/.build/gopixel-admin-studio</directory>
         </include>
     </source>
 </phpunit>

@@ -20,7 +20,7 @@ export const PluginExportModal: React.FC<PluginExportModalProps> = ({
     [isOpen, config]
   );
   const fileKeys = Object.keys(files) as (keyof GeneratedPluginFiles)[];
-  const [selectedFile, setSelectedFile] = useState<keyof GeneratedPluginFiles>('gopixel-wp-admin-studio.php');
+  const [selectedFile, setSelectedFile] = useState<keyof GeneratedPluginFiles>('gopixel-admin-studio.php');
   const [copied, setCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
 
@@ -35,8 +35,8 @@ export const PluginExportModal: React.FC<PluginExportModalProps> = ({
   const handleDownloadZip = async () => {
     try {
       setDownloading(true);
-      const blob = await exportPluginZip(config, 'gopixel-wp-admin-studio.zip');
-      triggerBlobDownload(blob, 'gopixel-wp-admin-studio.zip');
+      const blob = await exportPluginZip(config, 'gopixel-admin-studio.zip');
+      triggerBlobDownload(blob, 'gopixel-admin-studio.zip');
     } catch (err) {
       console.error('Failed to generate ZIP', err);
     } finally {
@@ -127,7 +127,7 @@ export const PluginExportModal: React.FC<PluginExportModalProps> = ({
               </span>
               <p>1. Download the generated ZIP.</p>
               <p>2. In your WordPress site, go to <strong>Plugins → Add New → Upload Plugin</strong>.</p>
-              <p>3. Choose <code>gopixel-wp-admin-studio.zip</code> and click <strong>Activate</strong>.</p>
+              <p>3. Choose <code>gopixel-admin-studio.zip</code> and click <strong>Activate</strong>.</p>
             </div>
           </div>
 

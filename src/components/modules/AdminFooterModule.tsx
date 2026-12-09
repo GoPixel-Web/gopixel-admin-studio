@@ -62,7 +62,7 @@ export const AdminFooterModule: React.FC<AdminFooterModuleProps> = ({
 
   const handleReset = () => {
     onUpdateTheme({
-      customFooterLeft: 'Crafted with GoPixel WP Admin Studio & Toolkit • Supercharged WordPress',
+      customFooterLeft: 'Crafted with GoPixel Admin Studio & Toolkit • Supercharged WordPress',
       customFooterRight: `v${APP_VERSION} Engine • High Performance`,
     });
     setSaveToast(true);
@@ -195,7 +195,7 @@ export const AdminFooterModule: React.FC<AdminFooterModuleProps> = ({
                 type="button"
                 onClick={() =>
                   onUpdateTheme({
-                    customFooterLeft: 'Crafted with GoPixel WP Admin Studio & Toolkit • Supercharged WordPress',
+                    customFooterLeft: 'Crafted with GoPixel Admin Studio & Toolkit • Supercharged WordPress',
                   })
                 }
                 className={`text-[11px] flex items-center gap-1 font-semibold ${

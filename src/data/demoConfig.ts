@@ -139,7 +139,7 @@ export const DEMO_CONFIG: PluginConfig = {
       title: 'Console Security Watermark',
       type: 'js',
       location: 'frontend',
-      code: `console.log("%c⚡ GoPixel WP Admin Studio Running", "background: #8b5cf6; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;");`,
+      code: `console.log("%c⚡ GoPixel Admin Studio Running", "background: #8b5cf6; color: white; padding: 4px 8px; border-radius: 4px; font-weight: bold;");`,
       enabled: true,
       priority: 20,
     },

@@ -2,9 +2,9 @@ import JSZip from 'jszip';
 import { PluginConfig } from '../types';
 import { generatePluginFiles, isBase64PluginFile } from './pluginPhpGenerator';
 
-export async function exportPluginZip(config: PluginConfig, filename = 'gopixel-wp-admin-studio.zip'): Promise<Blob> {
+export async function exportPluginZip(config: PluginConfig, filename = 'gopixel-admin-studio.zip'): Promise<Blob> {
   const zip = new JSZip();
-  const pluginFolder = zip.folder('gopixel-wp-admin-studio');
+  const pluginFolder = zip.folder('gopixel-admin-studio');
 
   if (!pluginFolder) {
     throw new Error('Failed to create plugin zip root folder');
@@ -25,7 +25,7 @@ export async function exportPluginZip(config: PluginConfig, filename = 'gopixel-
   return blob;
 }
 
-export function triggerBlobDownload(blob: Blob, filename = 'gopixel-wp-admin-studio.zip') {
+export function triggerBlobDownload(blob: Blob, filename = 'gopixel-admin-studio.zip') {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

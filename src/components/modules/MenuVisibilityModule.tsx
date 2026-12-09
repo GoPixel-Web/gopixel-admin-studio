@@ -29,7 +29,7 @@ const CORE_MENUS: { value: string; label: string }[] = [
   { value: 'users.php', label: 'Users' },
   { value: 'tools.php', label: 'Tools' },
   { value: 'options-general.php', label: 'Settings' },
-  { value: 'gopixel-wp-admin-studio', label: 'GoPixel WP Admin Studio' },
+  { value: 'gopixel-admin-studio', label: 'GoPixel Admin Studio' },
 ];
 
 const SUBMENU_MAP: Record<string, { value: string; label: string }[]> = {
@@ -86,23 +86,23 @@ const SUBMENU_MAP: Record<string, { value: string; label: string }[]> = {
     { value: 'options-permalink.php', label: 'Permalinks' },
     { value: 'options-privacy.php', label: 'Privacy' },
   ],
-  'gopixel-wp-admin-studio': [
-    { value: 'gopixel-wp-admin-studio', label: 'Dashboard' },
-    { value: 'gopixel-wp-admin-studio-theme', label: 'Theme & Appearance' },
-    { value: 'gopixel-wp-admin-studio-admin-bar', label: 'Admin Bar Cleanup' },
-    { value: 'gopixel-wp-admin-studio-menu-visibility', label: 'Menu Visibility' },
-    { value: 'gopixel-wp-admin-studio-footer', label: 'Custom Admin Footer' },
-    { value: 'gopixel-wp-admin-studio-white-label', label: 'White Label' },
-    { value: 'gopixel-wp-admin-studio-login', label: 'Login Customizer' },
-    { value: 'gopixel-wp-admin-studio-cpt', label: 'Content & Fields' },
-    { value: 'gopixel-wp-admin-studio-security', label: 'Security & Login' },
-    { value: 'gopixel-wp-admin-studio-firewall', label: 'Country Firewall' },
-    { value: 'gopixel-wp-admin-studio-optimizer', label: 'Optimizer' },
-    { value: 'gopixel-wp-admin-studio-caching', label: 'Caching & Redis' },
-    { value: 'gopixel-wp-admin-studio-snippets', label: 'Code Snippets' },
-    { value: 'gopixel-wp-admin-studio-maintenance', label: 'Maintenance & Redirects' },
-    { value: 'gopixel-wp-admin-studio-utilities', label: 'Utilities & Tools' },
-    { value: 'gopixel-wp-admin-studio-settings', label: 'Settings & Backup' },
+  'gopixel-admin-studio': [
+    { value: 'gopixel-admin-studio', label: 'Dashboard' },
+    { value: 'gopixel-admin-studio-theme', label: 'Theme & Appearance' },
+    { value: 'gopixel-admin-studio-admin-bar', label: 'Admin Bar Cleanup' },
+    { value: 'gopixel-admin-studio-menu-visibility', label: 'Menu Visibility' },
+    { value: 'gopixel-admin-studio-footer', label: 'Custom Admin Footer' },
+    { value: 'gopixel-admin-studio-white-label', label: 'White Label' },
+    { value: 'gopixel-admin-studio-login', label: 'Login Customizer' },
+    { value: 'gopixel-admin-studio-cpt', label: 'Content & Fields' },
+    { value: 'gopixel-admin-studio-security', label: 'Security & Login' },
+    { value: 'gopixel-admin-studio-firewall', label: 'Country Firewall' },
+    { value: 'gopixel-admin-studio-optimizer', label: 'Optimizer' },
+    { value: 'gopixel-admin-studio-caching', label: 'Caching & Redis' },
+    { value: 'gopixel-admin-studio-snippets', label: 'Code Snippets' },
+    { value: 'gopixel-admin-studio-maintenance', label: 'Maintenance & Redirects' },
+    { value: 'gopixel-admin-studio-utilities', label: 'Utilities & Tools' },
+    { value: 'gopixel-admin-studio-settings', label: 'Settings & Backup' },
   ],
 };
 
@@ -182,7 +182,7 @@ export const MenuVisibilityModule: React.FC<MenuVisibilityModuleProps> = ({
   };
 
   const isStudioTarget = (slug: string) =>
-    slug === 'gopixel-wp-admin-studio' || slug.startsWith('gopixel-wp-admin-studio-');
+    slug === 'gopixel-admin-studio' || slug.startsWith('gopixel-admin-studio-');
 
   const studioWarning = (rule: MenuVisibilityRule): string | null => {
     if (!isStudioTarget(rule.menu)) return null;

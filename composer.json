@@ -1,6 +1,6 @@
 {
-  "name": "gopixel/gopixel-wp-admin-studio-dev",
-  "description": "Development-only tooling for GoPixel WP Admin Studio: PHPUnit smoke tests against the generated plugin.",
+  "name": "gopixel/gopixel-admin-studio-dev",
+  "description": "Development-only tooling for GoPixel Admin Studio: PHPUnit smoke tests against the generated plugin.",
   "type": "project",
   "license": "GPL-2.0-or-later",
   "require-dev": {
