@@ -68,7 +68,7 @@ export const AdminBarCleanupModule: React.FC<AdminBarCleanupModuleProps> = ({
       hideScreenOptions: false,
       hideHelpTab: true,
       hideAdminBarFrontend: true,
-      hideAdminNoticesInDrawer: true,
+      hideAdminNoticesInDrawer: false,
       hideAdminBarRoles: ['subscriber', 'customer'],
       activePluginsFirst: true,
       mediaInfiniteScroll: true,
@@ -138,7 +138,7 @@ export const AdminBarCleanupModule: React.FC<AdminBarCleanupModuleProps> = ({
       id: 'hideAdminNoticesInDrawer',
       label: 'Collect Notices in Bell Drawer',
       desc: 'Redirects intrusive admin banner notices into a clean bell drawer in the admin bar.',
-      checked: theme.hideAdminNoticesInDrawer !== false,
+      checked: theme.hideAdminNoticesInDrawer === true,
       key: 'hideAdminNoticesInDrawer' as keyof ThemeSettings,
     },
     {

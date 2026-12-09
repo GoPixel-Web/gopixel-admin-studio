@@ -193,6 +193,20 @@ Three items from the rc.5 security audit are signed off here so the release does
 - **The drop-in no longer trusts serialized payloads.** It deserializes with `allowed_classes` disabled and treats anything unreadable, including a `__PHP_Incomplete_Class`, as a cache miss: the entry is deleted and the value is recomputed. The trade-off is that class objects no longer survive the object cache, which the readme states.
 - **Logged-in page-cache bypass is a default, not a toggle that was forgotten.** `bypassForLoggedIn` ships `true` and the Caching screen exposes it; users can deliberately turn it off when they want cached HTML served to signed-in visitors. The readme documents the default and the trade-off.
 
+## Audit fixes (1.5.5)
+
+A pre-submission audit of 1.5.4 found one vulnerability and several functional bugs. 1.5.5 fixes all 14 items that blocked a WordPress.org submission.
+
+- **SVG upload gate.** `sanitize_svg_upload()` decides on the file extension, not only on the MIME type, so a renamed non-SVG file no longer slips through. `.svgz` is rejected on both the upload and the sideload path.
+- **Custom post types from the admin screen.** The add form wrote `public` while registration read `isPublic`, so every CPT created in wp-admin registered as non-public and had no admin menu. Both keys are stored now, slugs are cut to 20 characters, and labels use the saved names.
+- **Object cache.** `decode_payload()` accepted no objects at all, so `WP_Post`, `WP_User`, `WP_Query` results and update transients were always a miss and were deleted after the read. An allowlist of core data classes keeps those values, and `mwp_object_cache_allowed_classes` extends it.
+- **Login URL on subdirectory installs.** The home path is stripped before the slug comparison, so `/wp-login.php` on a site in `/blog/` is cloaked like the root install.
+- **Cache exclusions and consent.** Exclusion rules use a real wildcard pattern against the request path, `DONOTCACHEPAGE` is honoured, guest WooCommerce cart cookies skip the page cache, and the page-cache lifetime is capped at 12 hours.
+- **Admin notices drawer off by default.** `hideAdminNoticesInDrawer` now ships `false`, so other plugins' notices stay where WordPress puts them.
+- **Drop-in removed on deactivation.** Deactivating the plugin deletes its own `object-cache.php` drop-in (marker checked) and its config file.
+- **"Disable all updates" warning.** The option blocks core security releases too, and both the settings screen and the builder say so in red.
+- **Plugin Check items.** Request values are sanitized at read time, labels use literal strings with `sprintf`, `parse_url()` became `wp_parse_url()`, and the plugin's own page scripts print through `wp_print_inline_script_tag()` instead of a hand-written `<script>` tag. The readme lists the ipwho.is and Cloudflare terms and privacy links, and the Cloudflare purge text matches the code (post update, theme switch, plugin (de)activation). `Tested up to` is 7.2.
+
 ## Tests
 
 `npm run test:php` builds the release ZIP, unpacks it into `tests/.build/` and runs the PHPUnit smoke suite against that exact artifact, so the suite covers the file layout that ships rather than a fresh render of the generator. It needs PHP 8.2+ with `openssl`, `zip` and `mbstring` (Composer), plus PHPUnit installed once with `composer install`.

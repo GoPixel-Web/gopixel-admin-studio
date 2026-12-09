@@ -216,7 +216,7 @@ export const INITIAL_CONFIG: PluginConfig = {
     hideHelpTab: true,
     hideAdminBarFrontend: true,
     hideAdminBarRoles: ['subscriber', 'customer'],
-    hideAdminNoticesInDrawer: true,
+    hideAdminNoticesInDrawer: false,
     activePluginsFirst: true,
     mediaInfiniteScroll: true,
   },

@@ -165,6 +165,15 @@ final class Modern_WP_Admin_Studio {
         return self::$instance;
     }
 
+    /**
+     * Prints a page script through the core helper: WordPress builds the
+     * script tag, the plugin never echoes one by hand.
+     */
+    public static function print_inline_script($id, $code) {
+        if (!is_string($code) || trim($code) === '') return;
+        wp_print_inline_script_tag($code, ['id' => sanitize_html_class($id)]);
+    }
+
     public static function get_default_config() {
         static $defaults = null;
         if ($defaults === null) {
@@ -528,40 +537,52 @@ final class Modern_WP_Admin_Studio {
             $config['login']['changeLoginUrl'] = !empty($_POST['login_change_url']);
             $config['login']['loginSlug'] = self::sanitize_login_slug($_POST['login_slug'] ?? 'admin-portal');
             $config['login']['loginRedirect404'] = !empty($_POST['login_redirect_404']);
-            $config['login']['loginIdType'] = in_array($_POST['login_id_type'] ?? 'both', ['both', 'username', 'email'], true) ? $_POST['login_id_type'] : 'both';
+            $login_id_type = sanitize_key($_POST['login_id_type'] ?? 'both');
+            $config['login']['loginIdType'] = in_array($login_id_type, ['both', 'username', 'email'], true) ? $login_id_type : 'both';
             $config['login']['customLogoUrl'] = esc_url_raw($_POST['login_custom_logo_url'] ?? '');
-            $config['login']['logoPosition'] = in_array($_POST['login_logo_position'] ?? 'center', ['left', 'center', 'right'], true) ? $_POST['login_logo_position'] : 'center';
+            $login_logo_position = sanitize_key($_POST['login_logo_position'] ?? 'center');
+            $config['login']['logoPosition'] = in_array($login_logo_position, ['left', 'center', 'right'], true) ? $login_logo_position : 'center';
             $config['login']['logoWidth'] = max(20, min(600, absint($_POST['login_logo_width'] ?? 180)));
             $config['login']['logoHeight'] = max(20, min(400, absint($_POST['login_logo_height'] ?? 60)));
             $config['login']['logoUrl'] = esc_url_raw($_POST['login_logo_url'] ?? '');
             $config['login']['enableCustomHtml'] = !empty($_POST['login_enable_custom_html']);
             if (current_user_can('unfiltered_html')) {
+                // Login HTML is administrator markup and is printed as saved.
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
                 $config['login']['customHtmlContent'] = $_POST['login_custom_html_content'] ?? '';
             } else {
                 $config['login']['customHtmlContent'] = wp_kses_post($_POST['login_custom_html_content'] ?? '');
             }
-            $config['login']['customHtmlPosition'] = in_array($_POST['login_custom_html_position'] ?? 'above-form', ['above-form', 'below-form'], true) ? $_POST['login_custom_html_position'] : 'above-form';
-            $config['login']['backgroundType'] = in_array($_POST['login_bg_type'] ?? 'glass', ['glass', 'gradient', 'image', 'solid'], true) ? $_POST['login_bg_type'] : 'glass';
+            $login_html_position = sanitize_key($_POST['login_custom_html_position'] ?? 'above-form');
+            $config['login']['customHtmlPosition'] = in_array($login_html_position, ['above-form', 'below-form'], true) ? $login_html_position : 'above-form';
+            $login_bg_type = sanitize_key($_POST['login_bg_type'] ?? 'glass');
+            $config['login']['backgroundType'] = in_array($login_bg_type, ['glass', 'gradient', 'image', 'solid'], true) ? $login_bg_type : 'glass';
             $config['login']['backgroundImageUrl'] = esc_url_raw($_POST['login_bg_image_url'] ?? '');
             $updated = true;
         } elseif ($action === 'save_login') {
             $config['login']['changeLoginUrl'] = !empty($_POST['login_change_url']);
             $config['login']['loginSlug'] = self::sanitize_login_slug($_POST['login_slug'] ?? 'admin-portal');
             $config['login']['loginRedirect404'] = !empty($_POST['login_redirect_404']);
-            $config['login']['loginIdType'] = in_array($_POST['login_id_type'] ?? 'both', ['both', 'username', 'email'], true) ? $_POST['login_id_type'] : 'both';
+            $login_id_type = sanitize_key($_POST['login_id_type'] ?? 'both');
+            $config['login']['loginIdType'] = in_array($login_id_type, ['both', 'username', 'email'], true) ? $login_id_type : 'both';
             $config['login']['customLogoUrl'] = esc_url_raw($_POST['login_custom_logo_url'] ?? '');
-            $config['login']['logoPosition'] = in_array($_POST['login_logo_position'] ?? 'center', ['left', 'center', 'right'], true) ? $_POST['login_logo_position'] : 'center';
+            $login_logo_position = sanitize_key($_POST['login_logo_position'] ?? 'center');
+            $config['login']['logoPosition'] = in_array($login_logo_position, ['left', 'center', 'right'], true) ? $login_logo_position : 'center';
             $config['login']['logoWidth'] = max(20, min(600, absint($_POST['login_logo_width'] ?? 180)));
             $config['login']['logoHeight'] = max(20, min(400, absint($_POST['login_logo_height'] ?? 60)));
             $config['login']['logoUrl'] = esc_url_raw($_POST['login_logo_url'] ?? '');
             $config['login']['enableCustomHtml'] = !empty($_POST['login_enable_custom_html']);
             if (current_user_can('unfiltered_html')) {
+                // Login HTML is administrator markup and is printed as saved.
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
                 $config['login']['customHtmlContent'] = $_POST['login_custom_html_content'] ?? '';
             } else {
                 $config['login']['customHtmlContent'] = wp_kses_post($_POST['login_custom_html_content'] ?? '');
             }
-            $config['login']['customHtmlPosition'] = in_array($_POST['login_custom_html_position'] ?? 'above-form', ['above-form', 'below-form'], true) ? $_POST['login_custom_html_position'] : 'above-form';
-            $config['login']['backgroundType'] = in_array($_POST['login_bg_type'] ?? 'glass', ['glass', 'gradient', 'image', 'solid'], true) ? $_POST['login_bg_type'] : 'glass';
+            $login_html_position = sanitize_key($_POST['login_custom_html_position'] ?? 'above-form');
+            $config['login']['customHtmlPosition'] = in_array($login_html_position, ['above-form', 'below-form'], true) ? $login_html_position : 'above-form';
+            $login_bg_type = sanitize_key($_POST['login_bg_type'] ?? 'glass');
+            $config['login']['backgroundType'] = in_array($login_bg_type, ['glass', 'gradient', 'image', 'solid'], true) ? $login_bg_type : 'glass';
             $config['login']['backgroundImageUrl'] = esc_url_raw($_POST['login_bg_image_url'] ?? '');
             $updated = true;
         } elseif ($action === 'save_optimizer') {
@@ -629,7 +650,7 @@ final class Modern_WP_Admin_Studio {
                 $updated = true;
             }
         } elseif ($action === 'apply_menu_item_toggles') {
-            $toggler_mode_in = (($_POST['toggler_mode'] ?? 'hide') === 'show') ? 'show' : 'hide';
+            $toggler_mode_in = sanitize_key($_POST['toggler_mode'] ?? 'hide') === 'show' ? 'show' : 'hide';
             $toggler_roles_in = array_values(array_filter(array_map('sanitize_key', (array) ($_POST['toggler_roles'] ?? []))));
             if (empty($toggler_roles_in)) {
                 add_settings_error('mwp_messages', 'mwp_message', __('Select at least one role before applying menu item toggles.', 'gopixel-wp-admin-studio'), 'error');
@@ -712,7 +733,7 @@ final class Modern_WP_Admin_Studio {
         } elseif ($action === 'add_menu_rule') {
             $rule_menu = sanitize_text_field($_POST['menu_rule_menu'] ?? '');
             $rule_submenu = sanitize_text_field($_POST['menu_rule_submenu'] ?? '');
-            $rule_mode = (($_POST['menu_rule_mode'] ?? 'hide') === 'show') ? 'show' : 'hide';
+            $rule_mode = sanitize_key($_POST['menu_rule_mode'] ?? 'hide') === 'show' ? 'show' : 'hide';
             $rule_roles = array_values(array_filter(array_map('sanitize_key', (array) ($_POST['menu_rule_roles'] ?? []))));
             if ($rule_menu === '') {
                 add_settings_error('mwp_messages', 'mwp_message', __('A menu slug is required (for example edit.php, upload.php or edit.php?post_type=page).', 'gopixel-wp-admin-studio'), 'error');
@@ -749,7 +770,7 @@ final class Modern_WP_Admin_Studio {
             $mv_redirect_notice = __('All admin menu visibility rules were removed. Every menu is visible to every role again.', 'gopixel-wp-admin-studio');
         } elseif ($action === 'save_firewall') {
             $config['firewall']['enabled'] = !empty($_POST['fw_enabled']);
-            $config['firewall']['mode'] = (($_POST['fw_mode'] ?? 'block') === 'allow') ? 'allow' : 'block';
+            $config['firewall']['mode'] = sanitize_key($_POST['fw_mode'] ?? 'block') === 'allow' ? 'allow' : 'block';
             if (isset($_POST['fw_countries_present'])) {
                 $fw_codes = array_map(function($c) {
                     $c = strtoupper(sanitize_text_field((string) $c));
@@ -784,8 +805,13 @@ final class Modern_WP_Admin_Studio {
             $config['customAdminCss'] = wp_strip_all_tags($_POST['custom_admin_css'] ?? '');
             $config['customFrontendCss'] = wp_strip_all_tags($_POST['custom_frontend_css'] ?? '');
             if (current_user_can('unfiltered_html')) {
+                // Head, body and footer code are administrator markup by design and
+                // are printed as saved. Capability checked above.
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
                 $config['customHeadCode'] = $_POST['custom_head_code'] ?? '';
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
                 $config['customBodyCode'] = $_POST['custom_body_code'] ?? '';
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
                 $config['customFooterCode'] = $_POST['custom_footer_code'] ?? '';
             }
             $config['robotsTxt'] = sanitize_textarea_field($_POST['robots_txt'] ?? '');
@@ -793,14 +819,19 @@ final class Modern_WP_Admin_Studio {
             $updated = true;
         } elseif ($action === 'add_snippet') {
             $title = sanitize_text_field($_POST['new_snippet_title'] ?? '');
-            $type = in_array($_POST['new_snippet_type'] ?? 'css', ['css', 'js', 'html', 'php'], true) ? $_POST['new_snippet_type'] : 'css';
-            $loc = in_array($_POST['new_snippet_location'] ?? 'frontend', ['frontend', 'admin', 'everywhere'], true) ? $_POST['new_snippet_location'] : 'frontend';
+            $snippet_type = sanitize_key($_POST['new_snippet_type'] ?? 'css');
+            $type = in_array($snippet_type, ['css', 'js', 'html', 'php'], true) ? $snippet_type : 'css';
+            $snippet_location = sanitize_key($_POST['new_snippet_location'] ?? 'frontend');
+            $loc = in_array($snippet_location, ['frontend', 'admin', 'everywhere'], true) ? $snippet_location : 'frontend';
             // Every snippet type is raw code: PHP/JS/HTML execute or render markup,
             // and a CSS snippet can close the <style> element it is printed into.
             // All of them require unfiltered_html (stripped from site admins on multisite).
             if (!current_user_can('unfiltered_html')) {
                 add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to add code snippets on this site.', 'gopixel-wp-admin-studio'), 'error');
             } else {
+                // Snippet code is stored byte for byte: escaping or kses would break
+                // PHP, JS and CSS. Access is gated by unfiltered_html above.
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
                 $code = $_POST['new_snippet_code'] ?? '';
                 if ($type === 'php' && !self::can_manage_php_snippets()) {
                     add_settings_error('mwp_messages', 'mwp_message', __('PHP snippets are disabled on this site. Remove MWPAS_DISABLE_PHP_SNIPPETS from wp-config.php to allow them.', 'gopixel-wp-admin-studio'), 'error');
@@ -857,7 +888,10 @@ final class Modern_WP_Admin_Studio {
         } elseif ($action === 'add_cpt') {
             $plural = sanitize_text_field($_POST['new_cpt_plural'] ?? '');
             $singular = sanitize_text_field($_POST['new_cpt_singular'] ?? '');
-            $slug = sanitize_title($_POST['new_cpt_slug'] ?? '');
+            // WordPress caps post type keys at 20 characters, so a longer slug
+            // would register a different type than the one that was saved.
+            $slug = substr(sanitize_title($_POST['new_cpt_slug'] ?? ''), 0, 20);
+            $slug = rtrim($slug, '-_');
             $icon = sanitize_html_class($_POST['new_cpt_icon'] ?? 'admin-post');
             if (!empty($plural) && !empty($singular) && !empty($slug)) {
                 $config['postTypes'][] = [
@@ -867,6 +901,7 @@ final class Modern_WP_Admin_Studio {
                     'plural' => $plural,
                     'icon' => $icon,
                     'public' => true,
+                    'isPublic' => true,
                     'hasArchive' => !empty($_POST['new_cpt_archive']),
                     'showInRest' => !empty($_POST['new_cpt_rest']),
                     'hierarchical' => !empty($_POST['new_cpt_hierarchical']),
@@ -911,6 +946,9 @@ final class Modern_WP_Admin_Studio {
             if (!current_user_can('unfiltered_html')) {
                 add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to import configuration JSON on this site.', 'gopixel-wp-admin-studio'), 'error');
             } else {
+                // The import payload is JSON that holds raw snippet code, so it is
+                // decoded as sent instead of run through a text sanitizer.
+                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
                 $json = $_POST['mwp_import_config_json'] ?? '';
                 $decoded = json_decode($json, true);
                 if (is_array($decoded)) {
@@ -1847,7 +1885,7 @@ final class Modern_WP_Admin_Studio {
             </form>
         </div>
 
-        <script>
+        <?php ob_start(); ?>
         jQuery(document).ready(function($) {
             var presets = <?php echo wp_json_encode($presets_meta); ?>;
 
@@ -1984,7 +2022,7 @@ final class Modern_WP_Admin_Studio {
                 $('.mwp-activation-card').toggleClass('is-active', isChecked);
             });
         });
-        </script>
+        <?php self::print_inline_script('mwp-theme-presets-inline', ob_get_clean()); ?>
         <?php
         echo '</div>';
     }
@@ -2172,9 +2210,10 @@ final class Modern_WP_Admin_Studio {
         // last applied selection, and with no saved selection default to the
         // current user's own roles so "hide from me" is the out-of-the-box test.
         $toggler_state = get_option('mwp_menu_toggler_state', []);
-        $toggler_is_post = isset($_POST['mwp_studio_action']) && $_POST['mwp_studio_action'] === 'apply_menu_item_toggles';
+        $toggler_action = isset($_POST['mwp_studio_action']) ? sanitize_key($_POST['mwp_studio_action']) : '';
+        $toggler_is_post = $toggler_action === 'apply_menu_item_toggles';
         if ($toggler_is_post) {
-            $toggler_mode = (($_POST['toggler_mode'] ?? '') === 'show') ? 'show' : 'hide';
+            $toggler_mode = sanitize_key($_POST['toggler_mode'] ?? '') === 'show' ? 'show' : 'hide';
             $toggler_roles = array_values(array_filter(array_map('sanitize_key', (array) ($_POST['toggler_roles'] ?? []))));
         } else {
             $toggler_mode = (($toggler_state['mode'] ?? 'hide') === 'show') ? 'show' : 'hide';
@@ -2631,7 +2670,7 @@ final class Modern_WP_Admin_Studio {
                 </button>
             </form>
 
-            <script>
+            <?php ob_start(); ?>
             (function() {
                 var search = document.getElementById('mwp-fw-country-search');
                 var grid = document.getElementById('mwp-fw-country-grid');
@@ -2683,7 +2722,7 @@ final class Modern_WP_Admin_Studio {
                     deselectAll.addEventListener('click', function() { setAllCountries(false); });
                 }
             })();
-            </script>
+            <?php self::print_inline_script('mwp-fw-country-grid-inline', ob_get_clean()); ?>
         </div>
         <?php
         echo '</div>';
@@ -2765,7 +2804,7 @@ final class Modern_WP_Admin_Studio {
             </div>
         </div>
 
-        <script>
+        <?php ob_start(); ?>
         function insertFooterTag(tag) {
             const input = document.getElementById('mwp_footer_left_input');
             if (!input) return;
@@ -2787,7 +2826,7 @@ final class Modern_WP_Admin_Studio {
                 previewRight.textContent = rightInput.value.trim() || 'Default Right Footer text';
             }
         }
-        </script>
+        <?php self::print_inline_script('mwp-footer-tags-inline', ob_get_clean()); ?>
         <?php
         echo '</div>';
     }
@@ -3144,7 +3183,7 @@ final class Modern_WP_Admin_Studio {
             </div>
         </div>
 
-        <script>
+        <?php ob_start(); ?>
         function applyHtmlPreset(type) {
             const textarea = document.getElementById('login_custom_html_content');
             if (!textarea) return;
@@ -3156,7 +3195,7 @@ final class Modern_WP_Admin_Studio {
                 textarea.value = '<div style="padding:12px 16px; border-radius:10px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; font-size:12px; margin-bottom:14px; text-align:center;">By logging in, you accept the company IT Security Policy & Acceptable Use guidelines.</div>';
             }
         }
-        </script>
+        <?php self::print_inline_script('mwp-login-html-presets-inline', ob_get_clean()); ?>
         <?php
         echo '</div>';
     }
@@ -3683,6 +3722,7 @@ final class Modern_WP_Admin_Studio {
                         <th scope="row"><?php esc_html_e('Background Updates Overhead', 'gopixel-wp-admin-studio'); ?></th>
                         <td>
                             <label><input type="checkbox" name="opt_disable_all_updates" value="1" <?php checked(!empty($opt['disableAllUpdates'])); ?> /> <?php esc_html_e('Disable all core, plugin, and theme update checks in background (For frozen production sites)', 'gopixel-wp-admin-studio'); ?></label>
+                            <p class="description" style="color:#d63638; font-weight:600;"><?php esc_html_e('Warning: this also stops WordPress from seeing core security releases and from installing them automatically. Only use it on a frozen site that you update by hand. Leave it off on normal sites.', 'gopixel-wp-admin-studio'); ?></p>
                         </td>
                     </tr>
                 </table>
@@ -4760,6 +4800,10 @@ register_activation_hook(__FILE__, function() {
 // Deactivation hook
 register_deactivation_hook(__FILE__, function() {
     flush_rewrite_rules();
+    // The object-cache drop-in loads on its own, so it must go with the plugin.
+    if (class_exists('Modern_WP_Caching')) {
+        Modern_WP_Caching::on_deactivation();
+    }
 });
 
 Modern_WP_Admin_Studio::instance();
@@ -4821,7 +4865,7 @@ class Modern_WP_Admin_Theme {
         if (self::is_enabled()) {
             $classes .= ' mwp-theme-active mwp-theme-' . $mode;
         }
-        if (self::is_enabled() && ($theme['hideAdminNoticesInDrawer'] ?? true)) {
+        if (self::is_enabled() && ($theme['hideAdminNoticesInDrawer'] ?? false)) {
             $classes .= ' mwp-notices-drawer-on';
         }
         if ($is_studio) {
@@ -7984,7 +8028,7 @@ class Modern_WP_Admin_Theme {
         }
 
         // Dedicated Notices Drawer Icon (only when theme is active and drawer is enabled, hidden until notices detected)
-        if (self::is_enabled() && ($theme['hideAdminNoticesInDrawer'] ?? true)) {
+        if (self::is_enabled() && ($theme['hideAdminNoticesInDrawer'] ?? false)) {
             $wp_admin_bar->add_node([
                 'id'    => 'mwp-notices-drawer-toggle',
                 'title' => '<span class="ab-icon dashicons dashicons-bell"></span><span class="ab-label">' . __('Notices', 'gopixel-wp-admin-studio') . ' <span class="mwp-badge-count" style="display:none;">0</span></span>',
@@ -8156,16 +8200,23 @@ class Modern_WP_CPT_Fields {
         foreach ($post_types as $cpt) {
             $slug = sanitize_key($cpt['slug'] ?? '');
             if (empty($slug)) continue;
+            // The type name is a user label, not a translatable string, so it is
+            // printed as saved and only the fixed strings around it are wrapped.
+            $plural = sanitize_text_field($cpt['plural'] ?? $slug);
+            $singular = sanitize_text_field($cpt['singular'] ?? $slug);
             register_post_type($slug, [
                 'labels' => [
-                    'name'               => __($cpt['plural'] ?? $slug, 'gopixel-wp-admin-studio'),
-                    'singular_name'      => __($cpt['singular'] ?? $slug, 'gopixel-wp-admin-studio'),
-                    'add_new_item'       => __('Add New ' . ($cpt['singular'] ?? $slug), 'gopixel-wp-admin-studio'),
-                    'edit_item'          => __('Edit ' . ($cpt['singular'] ?? $slug), 'gopixel-wp-admin-studio'),
-                    'all_items'          => __('All ' . ($cpt['plural'] ?? $slug), 'gopixel-wp-admin-studio'),
+                    'name'               => $plural,
+                    'singular_name'      => $singular,
+                    'add_new_item'       => sprintf(__('Add New %s', 'gopixel-wp-admin-studio'), $singular),
+                    'edit_item'          => sprintf(__('Edit %s', 'gopixel-wp-admin-studio'), $singular),
+                    'all_items'          => sprintf(__('All %s', 'gopixel-wp-admin-studio'), $plural),
                 ],
-                'description'         => __($cpt['description'] ?? '', 'gopixel-wp-admin-studio'),
-                'public'              => !empty($cpt['isPublic']),
+                'description'         => sanitize_text_field($cpt['description'] ?? ''),
+                // CPTs saved from the admin screen store 'public', CPTs from the
+                // web builder store 'isPublic'. Read whichever key exists, otherwise
+                // an admin-created type registered as non-public and never appeared.
+                'public'              => array_key_exists('isPublic', $cpt) ? !empty($cpt['isPublic']) : !empty($cpt['public']),
                 'has_archive'         => !empty($cpt['hasArchive']),
                 'show_in_rest'        => !empty($cpt['showInRest']),
                 'hierarchical'        => !empty($cpt['hierarchical']),
@@ -8184,12 +8235,16 @@ class Modern_WP_CPT_Fields {
             $slug = sanitize_key($tax['slug'] ?? '');
             if (empty($slug)) continue;
             $pts = (array) ($tax['postTypes'] ?? []);
+            // Taxonomy names are user labels and print as saved; only the fixed
+            // strings around them are translatable.
+            $tax_plural = sanitize_text_field($tax['plural'] ?? $slug);
+            $tax_singular = sanitize_text_field($tax['singular'] ?? $slug);
             register_taxonomy($slug, $pts, [
                 'labels' => [
-                    'name'              => __($tax['plural'] ?? $slug, 'gopixel-wp-admin-studio'),
-                    'singular_name'     => __($tax['singular'] ?? $slug, 'gopixel-wp-admin-studio'),
-                    'search_items'      => __('Search ' . ($tax['plural'] ?? $slug), 'gopixel-wp-admin-studio'),
-                    'all_items'         => __('All ' . ($tax['plural'] ?? $slug), 'gopixel-wp-admin-studio'),
+                    'name'              => $tax_plural,
+                    'singular_name'     => $tax_singular,
+                    'search_items'      => sprintf(__('Search %s', 'gopixel-wp-admin-studio'), $tax_plural),
+                    'all_items'         => sprintf(__('All %s', 'gopixel-wp-admin-studio'), $tax_plural),
                 ],
                 'hierarchical'      => !empty($tax['hierarchical']),
                 'show_in_rest'      => !empty($tax['showInRest']),
@@ -8241,7 +8296,8 @@ class Modern_WP_CPT_Fields {
         $field_groups = (array) ($config['fieldGroups'] ?? []);
         foreach ($field_groups as $fg) {
             $fid = sanitize_key($fg['id'] ?? 'mwp_fg');
-            if (isset($_POST[$fid . '_nonce']) && wp_verify_nonce($_POST[$fid . '_nonce'], $fid . '_nonce_action')) {
+            $fg_nonce = isset($_POST[$fid . '_nonce']) ? sanitize_text_field($_POST[$fid . '_nonce']) : '';
+            if ($fg_nonce !== '' && wp_verify_nonce($fg_nonce, $fid . '_nonce_action')) {
                 foreach ((array) ($fg['fields'] ?? []) as $f) {
                     $fname = sanitize_key($f['name'] ?? '');
                     if (empty($fname)) continue;
@@ -8260,7 +8316,7 @@ class Modern_WP_CPT_Fields {
         static $printed = false;
         if ($printed) return '';
         $printed = true;
-        return '<script>(function(){if(window.mwpFieldScript)return;window.mwpFieldScript=1;document.addEventListener("click",function(e){var t=e.target;var add=t.closest?t.closest(".mwp-repeater-add"):null;var rm=t.closest?t.closest(".mwp-repeater-remove"):null;var pick=t.closest?t.closest(".mwp-media-pick"):null;var clear=t.closest?t.closest(".mwp-media-clear"):null;if(add){e.preventDefault();var wrap=add.closest(".mwp-repeater");var proto=wrap.querySelector(".mwp-repeater-prototype .mwp-repeater-row");var list=wrap.querySelector(".mwp-repeater-rows");var idx="n"+(list.querySelectorAll(".mwp-repeater-row").length+1)+"_"+Date.now();var row=proto.cloneNode(true);row.removeAttribute("data-prototype");row.style.display="";row.innerHTML=row.innerHTML.split("__index__").join(idx);list.appendChild(row);return;}if(rm){e.preventDefault();var r=rm.closest(".mwp-repeater-row");if(r)r.parentNode.removeChild(r);return;}if(pick){e.preventDefault();if(!window.wp||!wp.media||!pick.closest(".mwp-image-field"))return;var box=pick.closest(".mwp-image-field");var frame=wp.media({title:"Choose image",multiple:false,library:{type:"image"}});frame.on("select",function(){var att=frame.state().get("selection").first().toJSON();var input=box.querySelector("input[type=url]");var img=box.querySelector("img");if(input)input.value=att.url;if(img){img.src=att.url;img.style.display="inline-block";}});frame.open();return;}if(clear){e.preventDefault();var box2=clear.closest(".mwp-image-field");var input2=box2.querySelector("input[type=url]");var img2=box2.querySelector("img");if(input2)input2.value="";if(img2){img2.removeAttribute("src");img2.style.display="none";}}},false);})();</script>';
+        return wp_get_inline_script_tag('(function(){if(window.mwpFieldScript)return;window.mwpFieldScript=1;document.addEventListener("click",function(e){var t=e.target;var add=t.closest?t.closest(".mwp-repeater-add"):null;var rm=t.closest?t.closest(".mwp-repeater-remove"):null;var pick=t.closest?t.closest(".mwp-media-pick"):null;var clear=t.closest?t.closest(".mwp-media-clear"):null;if(add){e.preventDefault();var wrap=add.closest(".mwp-repeater");var proto=wrap.querySelector(".mwp-repeater-prototype .mwp-repeater-row");var list=wrap.querySelector(".mwp-repeater-rows");var idx="n"+(list.querySelectorAll(".mwp-repeater-row").length+1)+"_"+Date.now();var row=proto.cloneNode(true);row.removeAttribute("data-prototype");row.style.display="";row.innerHTML=row.innerHTML.split("__index__").join(idx);list.appendChild(row);return;}if(rm){e.preventDefault();var r=rm.closest(".mwp-repeater-row");if(r)r.parentNode.removeChild(r);return;}if(pick){e.preventDefault();if(!window.wp||!wp.media||!pick.closest(".mwp-image-field"))return;var box=pick.closest(".mwp-image-field");var frame=wp.media({title:"Choose image",multiple:false,library:{type:"image"}});frame.on("select",function(){var att=frame.state().get("selection").first().toJSON();var input=box.querySelector("input[type=url]");var img=box.querySelector("img");if(input)input.value=att.url;if(img){img.src=att.url;img.style.display="inline-block";}});frame.open();return;}if(clear){e.preventDefault();var box2=clear.closest(".mwp-image-field");var input2=box2.querySelector("input[type=url]");var img2=box2.querySelector("img");if(input2)input2.value="";if(img2){img2.removeAttribute("src");img2.style.display="none";}}},false);})();', ['id' => 'mwp-field-script']);
     }
 
     private static function field_input_html($f, $val) {
@@ -8645,7 +8701,9 @@ class Modern_WP_Security {
             add_action('registration_errors', [__CLASS__, 'enforce_password_policy_registration'], 10, 3);
         }
         if (!empty($login['changeLoginUrl'])) {
-            add_action('init', [__CLASS__, 'protect_login_slug'], 1);
+            // wp_loaded, not init: plugins that add login hooks on init (CAPTCHA,
+            // SSO buttons) have already run, so the login page they build works.
+            add_action('wp_loaded', [__CLASS__, 'protect_login_slug']);
             // Make every wp-login.php URL WordPress generates (login form action,
             // redirect_to, lost-password links, …) point at the custom slug so
             // POSTs and action flows keep working when the plain file is blocked.
@@ -8866,21 +8924,34 @@ class Modern_WP_Security {
 
     public static function protect_login_slug() {
         $custom_slug = self::get_custom_login_slug();
-        $path = trim((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+        $request_path = trim((string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+
+        // A subdirectory install answers /blog/admin-portal, so the home path has
+        // to be removed before the request is compared with the bare slug.
+        // Without this the login page 404s while wp-login.php redirects away.
+        $home_path = trim((string) wp_parse_url(home_url('/'), PHP_URL_PATH), '/');
+        $path = $request_path;
+        if ($home_path !== '' && $path === $home_path) {
+            $path = '';
+        } elseif ($home_path !== '' && strpos($path, $home_path . '/') === 0) {
+            $path = substr($path, strlen($home_path) + 1);
+        }
 
         // Serve the real login handler on the custom slug (GET and POST).
         if ($path === $custom_slug) {
             if (!defined('MWPAS_CUSTOM_LOGIN')) {
                 define('MWPAS_CUSTOM_LOGIN', true);
             }
-            // wp-login.php only initialises $user_login when a login POST is
-            // present; on a plain GET at this include scope PHP 8 would emit an
-            // "Undefined variable $user_login" warning inside the login form.
-            $user_login = '';
-            $user_email = '';
-            // Same for $error: the login form footer reads it before any
-            // login failure has been recorded on a plain GET.
-            $error = '';
+            // wp-login.php reads these as globals. Required from inside a method
+            // they would become method locals, so the login form, the re-login
+            // modal and the lost-password flow would lose their state.
+            global $action, $interim_login, $error, $user_login, $user_email, $wp_http_referer;
+            if (!isset($action)) $action = '';
+            if (!isset($interim_login)) $interim_login = false;
+            if (!isset($error)) $error = '';
+            if (!isset($user_login)) $user_login = '';
+            if (!isset($user_email)) $user_email = '';
+            if (!isset($wp_http_referer)) $wp_http_referer = '';
             require_once ABSPATH . 'wp-login.php';
             exit;
         }
@@ -8891,7 +8962,7 @@ class Modern_WP_Security {
         // postpass, rp, confirm_admin_email, …) must keep working. Those are
         // protected by WordPress nonces/keys already; blocking the direct file
         // is what this feature is for.
-        if (strpos((string) parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), 'wp-login.php') === false) {
+        if (strpos((string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), 'wp-login.php') === false) {
             return;
         }
 
@@ -9034,8 +9105,10 @@ class Modern_WP_Security {
         $policy = $config['security']['passwordPolicy'] ?? [];
         $min_len = max(6, absint($policy['minLength'] ?? 12));
 
-        $pass = (string) $_POST['pass1'];
-        if (strlen($pass) < $min_len) {
+        $pass = wp_unslash((string) $_POST['pass1']);
+        // Characters, not bytes: "pässwörd" is eight characters but more bytes.
+        $pass_length = function_exists('mb_strlen') ? mb_strlen($pass, 'UTF-8') : strlen($pass);
+        if ($pass_length < $min_len) {
             $errors->add('pass_length', sprintf(__('Password must be at least %d characters.', 'gopixel-wp-admin-studio'), $min_len));
         }
         if (!empty($policy['requireUppercase']) && !preg_match('/[A-Z]/', $pass)) {
@@ -9699,12 +9772,33 @@ class Modern_WP_Caching {
             }
         }
 
-        // URL path exclusions
-        $uri = $_SERVER['REQUEST_URI'] ?? '/';
+        // URL path exclusions. Entries accept a wildcard (/cart/*, /checkout/*),
+        // which a literal strpos() could never match: an asterisk never occurs in
+        // a URI, so no exclusion ever worked before.
+        $path = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
         $excluded = (array) ($caching['excludedUrls'] ?? []);
         foreach ($excluded as $exc) {
-            $exc = trim($exc);
-            if (!empty($exc) && strpos($uri, $exc) !== false) {
+            $exc = trim((string) $exc);
+            if ($exc === '') continue;
+            $regex = '#^' . str_replace('\\*', '.*', preg_quote($exc, '#')) . '#i';
+            if (preg_match($regex, $path)) {
+                return false;
+            }
+        }
+
+        // A plugin that renders a private or visitor-specific response marks it
+        // with DONOTCACHEPAGE. WooCommerce, forms and membership plugins do this.
+        if (defined('DONOTCACHEPAGE') && DONOTCACHEPAGE) {
+            return false;
+        }
+
+        // A guest cart or session must never be stored and shown to the next
+        // visitor, and neither may a page rendered with that guest's form nonce.
+        foreach (array_keys((array) $_COOKIE) as $cookie_name) {
+            if (strpos($cookie_name, 'woocommerce_items_in_cart') === 0
+                || strpos($cookie_name, 'woocommerce_cart_hash') === 0
+                || strpos($cookie_name, 'woocommerce_recently_viewed') === 0
+                || strpos($cookie_name, 'wp_woocommerce_session_') === 0) {
                 return false;
             }
         }
@@ -9734,7 +9828,10 @@ class Modern_WP_Caching {
 
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         $caching = (array) ($config['caching'] ?? []);
-        $ttl_seconds = max(3600, intval($caching['cacheTtlHours'] ?? 24) * 3600);
+        // Capped at 12 hours: a cached page can carry a form nonce, and a nonce
+        // stops validating after two 12-hour ticks. A longer TTL would serve a
+        // page whose nonce is already invalid.
+        $ttl_seconds = max(3600, min(12, intval($caching['cacheTtlHours'] ?? 24)) * 3600);
 
         if (file_exists($file)) {
             $mtime = @filemtime($file);
@@ -9819,7 +9916,7 @@ class Modern_WP_Caching {
 
         // LiteSpeed Server Headers
         if (!empty($caching['enableLiteSpeed'])) {
-            $ttl = max(3600, intval($caching['cacheTtlHours'] ?? 24) * 3600);
+            $ttl = max(3600, min(12, intval($caching['cacheTtlHours'] ?? 24)) * 3600);
             header('X-LiteSpeed-Cache-Control: public, max-age=' . $ttl);
             header('X-LiteSpeed-Tag: mwp_site');
             if (!empty($caching['litespeedVaryMobile'])) {
@@ -9948,7 +10045,7 @@ class Modern_WP_Caching {
                 // could terminate the header line or inject another one.
                 $varnish_host = strtolower(preg_replace('/[^a-z0-9.:-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? '')));
                 if (empty($varnish_host)) {
-                    $varnish_host = strtolower((string) parse_url(home_url(), PHP_URL_HOST));
+                    $varnish_host = strtolower((string) wp_parse_url(home_url(), PHP_URL_HOST));
                 }
                 if (empty($varnish_host)) {
                     $varnish_host = 'localhost';
@@ -10154,6 +10251,24 @@ class Modern_WP_Caching {
         return true;
     }
 
+    public static function on_deactivation() {
+        // Only ever delete this plugin's own drop-in, never a third-party one.
+        $target = WP_CONTENT_DIR . '/object-cache.php';
+        if (file_exists($target)) {
+            $existing = @file_get_contents($target);
+            if (is_string($existing) && strpos($existing, self::DROPIN_MARKER) !== false) {
+                @unlink($target);
+            }
+        }
+        $config_file = self::get_dropin_config_file();
+        if (file_exists($config_file)) {
+            @unlink($config_file);
+        }
+        if (function_exists('wp_cache_flush')) {
+            @wp_cache_flush();
+        }
+    }
+
     public static function filter_site_health_tests($tests) {
         if (self::is_object_cache_active()) {
             if (isset($tests['direct']['persistent_object_cache'])) {
@@ -10291,6 +10406,7 @@ class Modern_WP_Snippets {
             return;
         }
         set_transient($key, ['message' => $message, 'time' => time()], HOUR_IN_SECONDS);
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- a failing snippet must be traceable in the server log; the snippets screen shows the same message.
         error_log('GoPixel WP Admin Studio Snippet [' . $id . '] Error: ' . $message);
     }
 
@@ -10317,7 +10433,7 @@ class Modern_WP_Snippets {
     }
 
     public static function manage_ads_txt() {
-        $path = trim(parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
+        $path = trim((string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/');
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         if ($path === 'ads.txt' && !empty($config['adsTxt'])) {
             header('Content-Type: text/plain; charset=utf-8');
@@ -10626,7 +10742,8 @@ class Modern_WP_Maintenance_Redirects {
         if (!current_user_can('manage_options')) {
             wp_send_json_error(['message' => __('Unauthorized permission', 'gopixel-wp-admin-studio')]);
         }
-        $nonce = sanitize_text_field($_POST['nonce'] ?? $_POST['mwp_studio_nonce'] ?? '');
+        $nonce_raw = $_POST['nonce'] ?? $_POST['mwp_studio_nonce'] ?? '';
+        $nonce = sanitize_text_field(is_string($nonce_raw) ? wp_unslash($nonce_raw) : '');
         if (!wp_verify_nonce($nonce, 'mwp_studio_settings_action')) {
             wp_send_json_error(['message' => __('Security token expired. Please reload.', 'gopixel-wp-admin-studio')]);
         }
@@ -10766,6 +10883,9 @@ class Modern_WP_Utilities {
         if (!empty($u['enableSvgUpload'])) {
             add_filter('upload_mimes', [__CLASS__, 'allow_svg_upload']);
             add_filter('wp_handle_upload_prefilter', [__CLASS__, 'sanitize_svg_upload']);
+            // Sideloads (importers, media sideloaders, REST attachments) never pass
+            // through wp_handle_upload_prefilter, so the same check is hooked here.
+            add_filter('wp_handle_sideload_prefilter', [__CLASS__, 'sanitize_svg_upload']);
         }
         if (!empty($u['enableAvifUpload'])) {
             add_filter('upload_mimes', [__CLASS__, 'allow_avif_upload']);
@@ -10881,7 +11001,7 @@ class Modern_WP_Utilities {
             #the-list tr.mwp-drag-hover td { background: rgba(139, 92, 246, 0.08); }
             .mwp-sort-placeholder { background: rgba(139, 92, 246, 0.15); height: 40px; }
         </style>
-        <script id="mwp-drag-drop-order-script">
+        <?php ob_start(); ?>
         (function($) {
             if (typeof window.MWP_SORT === 'undefined' || !$.fn || !$.fn.sortable) return;
             var $list = $('#the-list');
@@ -10913,7 +11033,7 @@ class Modern_WP_Utilities {
                 }
             });
         })(jQuery);
-        </script>
+        <?php Modern_WP_Admin_Studio::print_inline_script('mwp-drag-drop-order-script', ob_get_clean()); ?>
         <?php
     }
 
@@ -10945,7 +11065,7 @@ class Modern_WP_Utilities {
         }
         $url = wp_nonce_url(admin_url('admin.php?action=mwp_duplicate_menu&menu=' . $menu_id), 'mwp_duplicate_menu_' . $menu_id);
         ?>
-        <script id="mwp-duplicate-menu-script">
+        <?php ob_start(); ?>
         (function() {
             var url = <?php echo wp_json_encode($url); ?>;
             function attach() {
@@ -10970,7 +11090,7 @@ class Modern_WP_Utilities {
                 attach();
             }
         })();
-        </script>
+        <?php Modern_WP_Admin_Studio::print_inline_script('mwp-duplicate-menu-script', ob_get_clean()); ?>
         <?php
     }
 
@@ -11062,7 +11182,9 @@ class Modern_WP_Utilities {
             }
         }
         $mimes['svg'] = 'image/svg+xml';
-        $mimes['svgz'] = 'image/svg+xml';
+        // .svgz is not allowed: a gzipped file cannot be parsed and checked, so the
+        // sanitizer would have to accept or reject it without looking at its markup.
+        unset($mimes['svgz']);
         return $mimes;
     }
 
@@ -11072,7 +11194,19 @@ class Modern_WP_Utilities {
     }
 
     public static function sanitize_svg_upload($file) {
-        if (!isset($file['type']) || $file['type'] !== 'image/svg+xml' || empty($file['tmp_name']) || !file_exists($file['tmp_name'])) {
+        if (empty($file['tmp_name']) || !file_exists($file['tmp_name']) || empty($file['name'])) {
+            return $file;
+        }
+        // Decide by the file name, not by $file['type']. That value is whatever
+        // the browser or a REST request declares, so a spoofed MIME type would
+        // skip this check while WordPress still stores and serves a .svg file.
+        $extension = strtolower((string) pathinfo((string) $file['name'], PATHINFO_EXTENSION));
+        $is_svg = $extension === 'svg' || (isset($file['type']) && $file['type'] === 'image/svg+xml');
+        if ($extension === 'svgz') {
+            $file['error'] = __('Compressed SVG files (.svgz) cannot be checked and are not allowed. Upload a plain .svg file.', 'gopixel-wp-admin-studio');
+            return $file;
+        }
+        if (!$is_svg) {
             return $file;
         }
         $content = file_get_contents($file['tmp_name']);
@@ -13976,17 +14110,35 @@ class WP_Object_Cache {
         return $this->cache_dir . $this->disk_tag($this->group_prefix($group)) . '-' . $this->disk_tag($internal_key) . '.cache';
     }
 
-    // Cached payloads are unserialized without allowing object instantiation.
-    // A tampered or foreign cache entry must not turn into a PHP object
-    // injection gadget: payloads that contain objects are rejected and treated
-    // as a cache miss, so the value is recomputed instead of trusted.
-    //
+    // Cached payloads are unserialized with an allowlist. A tampered cache entry
+    // must not turn into a PHP object injection gadget, so only the core data
+    // classes WordPress itself caches are reinstantiated; anything else becomes
+    // __PHP_Incomplete_Class and the entry is treated as a cache miss.
+    // Plugins that cache their own value objects can extend the list with the
+    // mwp_object_cache_allowed_classes filter.
+    private function allowed_cache_classes() {
+        static $allowed = null;
+        if ($allowed !== null) {
+            return $allowed;
+        }
+        $allowed = [
+            'stdClass', 'WP_Post', 'WP_User', 'WP_Term', 'WP_Comment', 'WP_Error',
+            'WP_Query', 'WP_Post_Type', 'WP_Taxonomy', 'WP_Role', 'WP_Roles',
+            'WP_Block_Type', 'WP_Block_List', 'WP_Block_Parser_Block', 'WP_Block_Parser_Frame',
+        ];
+        if (function_exists('apply_filters')) {
+            $allowed = (array) apply_filters('mwp_object_cache_allowed_classes', $allowed);
+        }
+        $allowed = array_values(array_filter(array_map('strval', $allowed)));
+        return $allowed;
+    }
+
     // @return array [value, ok]
     private function decode_payload($raw) {
         if (!is_string($raw) || $raw === '') {
             return [false, false];
         }
-        $value = @unserialize($raw, ['allowed_classes' => false]);
+        $value = @unserialize($raw, ['allowed_classes' => $this->allowed_cache_classes()]);
         // unserialize() returns false both for a corrupt payload and for a
         // legitimately cached boolean false; only the latter is valid here.
         if ($value === false && $raw !== 'b:0;') {
@@ -14570,6 +14722,19 @@ function wp_cache_reset() {
   // readme.txt so the readme stays small enough for the directory parser.
   const changelogTxt = `=== Changelog (older releases) ===
 
+= 1.5.2 =
+* Privacy: the country firewall's ipwho.is geolocation lookup is now opt-in and ships disabled, so a new install makes no third-party request until an administrator enables it. Saved choices are kept.
+
+= 1.5.1 =
+* Directory preparation: the plugin now releases as GoPixel WP Admin Studio, so the plugin name, slug, folder and text domain all match.
+* Privacy: a new Privacy section documents the optional ipwho.is geo lookup, the Cloudflare and Varnish purge calls, and the MWPAS_DISABLE_GEO_LOOKUP kill switch.
+* Fonts: Plus Jakarta Sans and JetBrains Mono now ship inside the plugin instead of loading from fonts.googleapis.com, so the admin and login screens make no third-party request.
+* Chore: the release history from 1.5.0-rc.7 back to 1.0.0 moved into changelog.txt to keep readme.txt small.
+
+= 1.5.0 =
+* Stable release of the 1.5 line. The dark and glass themes cover Bricks 2.4.x and Rank Math 3.x admin screens, including Rank Math's options form, toggle groups and info notices, and the --wp-components-color-* tokens keep @wordpress/components screens on the active theme. The light theme leaves those plugins' surfaces as they ship.
+* Verified on a live WordPress 7.1.5 install with Elementor Pro 4.4.2, Rank Math Pro 3.0.126 and Bricks 2.4.6 active together, and on the packaged build for the object-cache drop-in and the PHPUnit suite. Requirements are unchanged: WordPress 6.0+ and PHP 7.4+.
+
 = 1.5.0-rc.7 =
 * Fixed: the dark and glass themes now reach Bricks 2.4.x and Rank Math 3.x admin screens. Both plugins rendered light panels inside the dark admin shell, which left their settings, dashboard and SEO screens unreadable on a dark site. Bricks 2.4.x paints its admin from a --brx-admin-* token layer and Rank Math paints its React screens from hard-coded light values; the Studio now overrides those tokens and surfaces for every screen those plugins ship.
 * Improved: the dark theme also sets the --wp-components-color-* tokens that @wordpress/components based plugin screens read, so React admin apps (Rank Math's dashboard and sidebar, Elementor Home, and others) follow the active theme instead of staying white.
@@ -14808,7 +14973,7 @@ Contributors: gopixel
 Donate link: https://gopixel.in
 Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: ${PLUGIN_VERSION}
 License: GPLv2 or later
@@ -14840,7 +15005,7 @@ GoPixel WP Admin Studio completely redesigns the WordPress administrative panel 
 == Frequently Asked Questions ==
 
 = Does this work with WordPress 6.7+? =
-Yes. The plugin supports WordPress 6.0 and newer and was tested up to WordPress 7.1.
+Yes. The plugin supports WordPress 6.0 and newer and was tested up to WordPress 7.2.
 
 = Can I use this on multisite? =
 Yes, per site. Activate the plugin on each site you want to customize: settings, snippets, fields, caching and the object-cache drop-in are stored per site. There is no network-wide settings screen, and the plugin does not claim network activation (Network: false).
@@ -14869,8 +15034,8 @@ No, and it cannot be. A PHP snippet runs through eval() with the same privileges
 
 This plugin runs on your own server. Nothing is sent anywhere unless you switch on a feature that needs a third-party service, and every one of those is listed here:
 
-* Country firewall geolocation: opt-in and off by default. Only when you enable the "Fall back to an HTTPS IP geolocation lookup" option is the visitor IP address sent over HTTPS to ipwho.is (https://ipwho.is), and the country answer is cached for 12 hours. This is the only third-party front-end request the plugin can make. With the option off, or with define('MWPAS_DISABLE_GEO_LOOKUP', true); in wp-config.php, no request is made.
-* Cloudflare cache purge: only runs when you save a Cloudflare API token and press Purge, and it posts to api.cloudflare.com.
+* Country firewall geolocation: opt-in and off by default. Only when you enable the "Fall back to an HTTPS IP geolocation lookup" option is the visitor IP address sent over HTTPS to ipwho.is (https://ipwhois.io), and the country answer is cached for 12 hours. This is the only third-party front-end request the plugin can make. With the option off, or with define('MWPAS_DISABLE_GEO_LOOKUP', true); in wp-config.php, no request is made. Provider terms: https://ipwhois.io/terms and https://ipwhois.io/privacy.
+* Cloudflare cache purge: runs when you press Purge, and also automatically while "Automatically purge cache when a Post, Page, or Custom Content Type is published or updated" is switched on, which is the default. The request clears the whole zone and goes to api.cloudflare.com, and also fires on a theme switch or a plugin activation. Cloudflare terms: https://www.cloudflare.com/website-terms/ and https://www.cloudflare.com/privacypolicy/.
 * Varnish purge: only runs when you configure a Varnish host and port, and the plugin opens a socket to that host.
 * Google Fonts: not used. Both admin typefaces ship inside the plugin as local WOFF2 files.
 * What is stored on your site: settings and snippets in the options table, and the page/object cache in wp-content/uploads/mwp-cache/. No telemetry, usage data or credentials are sent to the plugin author. Deleting the plugin removes its options, transients, cache files and the object-cache drop-in.
@@ -14895,37 +15060,32 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.5.5 =
+* Security: SVG uploads are accepted by file extension only, and .svgz stays blocked.
+* Fix: custom post types added from the WordPress screen now register as public, with a 20-character slug limit and labels that follow the saved names.
+* Fix: the object cache keeps core data classes such as WP_Post, WP_User, WP_Query and update transients instead of discarding them.
+* Fix: the custom login URL works on sites installed in a subdirectory, and firewall wildcards match the request path.
+* Fix: DONOTCACHEPAGE, WooCommerce cart cookies and a 12-hour page-cache ceiling are honoured before a page is cached.
+* Hardening: request values are sanitized at read time, labels use literal strings, and page scripts print through the core wp_print_inline_script_tag helper.
+* Privacy: the readme lists the ipwho.is and Cloudflare terms and privacy links, and the Cloudflare purge text now matches the code.
+* Changed: the admin notices drawer is off by default, the object-cache drop-in is removed on deactivation, and "Disable all updates" shows a warning.
+
 = 1.5.4 =
 * Refresh: new listing banner, icon and seven screenshots, with the Screenshots section updated to match them.
 
 = 1.5.3 =
 * Chore: removed the third-party trial-site link from the readme and builder.
 
-= 1.5.2 =
-* Privacy: the country firewall's ipwho.is geolocation lookup is now opt-in and ships disabled, so a new install makes no third-party request until an administrator enables it. Saved choices are kept.
-
-= 1.5.1 =
-* Directory preparation: the plugin now releases as GoPixel WP Admin Studio, so the plugin name, slug, folder and text domain all match.
-* Privacy: a new Privacy section documents the optional ipwho.is geo lookup, the Cloudflare and Varnish purge calls, and the MWPAS_DISABLE_GEO_LOOKUP kill switch.
-* Fonts: Plus Jakarta Sans and JetBrains Mono now ship inside the plugin instead of loading from fonts.googleapis.com, so the admin and login screens make no third-party request.
-* Chore: the release history from 1.5.0-rc.7 back to 1.0.0 moved into changelog.txt to keep readme.txt small.
-
-= 1.5.0 =
-* Stable release of the 1.5 line. The dark and glass themes cover Bricks 2.4.x and Rank Math 3.x admin screens, including Rank Math's options form, toggle groups and info notices, and the --wp-components-color-* tokens keep @wordpress/components screens on the active theme. The light theme leaves those plugins' surfaces as they ship.
-* Verified on a live WordPress 7.1.5 install with Elementor Pro 4.4.2, Rank Math Pro 3.0.126 and Bricks 2.4.6 active together, and on the packaged build for the object-cache drop-in and the PHPUnit suite. Requirements are unchanged: WordPress 6.0+ and PHP 7.4+.
-
 Older release notes (1.5.0-rc.7 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
 == Upgrade Notice ==
 
+= 1.5.5 =
+Security and bug-fix release: SVG upload gate, custom post types, object cache, login URL and cache exclusions. The notices drawer now starts off. Saved settings are kept.
+
 = 1.5.4 =
 Artwork refresh: new listing banner, icon and screenshots. Settings unchanged.
 
-= 1.5.2 =
-Privacy release: the ipwho.is geo lookup is now off by default and only contacts the provider when enabled in the country firewall settings. Saved settings are unchanged.
-
-= 1.5.1 =
-Directory compliance release: plugin renamed to GoPixel WP Admin Studio, fonts self-hosted, Privacy section added. Existing settings are unchanged.
 `;
 
 const uninstallPhp = `<?php

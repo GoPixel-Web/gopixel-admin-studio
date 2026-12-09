@@ -105,7 +105,7 @@ export const OptimizerDisableModule: React.FC<OptimizerDisableModuleProps> = ({
             {
               key: 'disableAllUpdates',
               title: 'Disable Core, Theme & Plugin Updates',
-              desc: 'Disables background update checks, update notification nag banners, and update emails.',
+              desc: 'Disables background update checks, update notification nag banners, and update emails. This also hides core security releases from WordPress, so automatic security updates stop. Use it only on a frozen site you update by hand.',
             },
             {
               key: 'disableAuthorArchives',
