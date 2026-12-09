@@ -863,7 +863,7 @@ final class Modern_WP_Admin_Studio {
                             add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to change code snippets on this site.', 'gopixel-wp-admin-studio'), 'error');
                             break;
                         }
-                        if (($s['type'] ?? '') === 'php' && empty($s['enabled']) && !self::can_manage_php_snippets()) {
+                        if (($s['type'] ?? '') === 'php' && !self::can_manage_php_snippets()) {
                             add_settings_error('mwp_messages', 'mwp_message', __('PHP snippets are disabled on this site, so this one cannot be enabled.', 'gopixel-wp-admin-studio'), 'error');
                             break;
                         }
@@ -952,6 +952,14 @@ final class Modern_WP_Admin_Studio {
                 $json = $_POST['mwp_import_config_json'] ?? '';
                 $decoded = json_decode($json, true);
                 if (is_array($decoded)) {
+                    // The export replaces secrets with a placeholder. Importing
+                    // that export must not wipe the saved secret.
+                    $current_config = self::get_config();
+                    foreach (['redisPassword', 'cloudflareApiToken'] as $secret_key) {
+                        if (($decoded['caching'][$secret_key] ?? '') === '***REDACTED***') {
+                            $decoded['caching'][$secret_key] = $current_config['caching'][$secret_key] ?? '';
+                        }
+                    }
                     $config = array_replace_recursive(self::get_default_config(), $decoded);
                     $list_keys = ['postTypes', 'taxonomies', 'fieldGroups', 'optionsPages', 'snippets', 'redirects', 'customBarItems', 'menuRules'];
                     foreach ($list_keys as $lkey) {
@@ -999,7 +1007,14 @@ final class Modern_WP_Admin_Studio {
             $config['caching']['enableRedis'] = !empty($_POST['caching_enable_redis']);
             $config['caching']['redisHost'] = sanitize_text_field($_POST['caching_redis_host'] ?? '127.0.0.1');
             $config['caching']['redisPort'] = absint($_POST['caching_redis_port'] ?? 6379);
-            $config['caching']['redisPassword'] = sanitize_text_field($_POST['caching_redis_password'] ?? '');
+            // An empty password field means "keep the saved one": the field is
+            // printed blank so the stored secret is never sent to the browser.
+            $posted_redis_password = sanitize_text_field($_POST['caching_redis_password'] ?? '');
+            if ($posted_redis_password !== '') {
+                $config['caching']['redisPassword'] = $posted_redis_password;
+            } elseif (!empty($_POST['caching_redis_password_clear'])) {
+                $config['caching']['redisPassword'] = '';
+            }
             $config['caching']['redisDatabase'] = absint($_POST['caching_redis_db'] ?? 0);
             $config['caching']['redisCachePrefix'] = sanitize_text_field($_POST['caching_redis_prefix'] ?? 'mwp_');
             $config['caching']['enableLiteSpeed'] = !empty($_POST['caching_enable_litespeed']);
@@ -1011,7 +1026,12 @@ final class Modern_WP_Admin_Studio {
             $config['caching']['memcachedPort'] = absint($_POST['caching_memcached_port'] ?? 11211);
             $config['caching']['enableCloudflare'] = !empty($_POST['caching_enable_cloudflare']);
             $config['caching']['cloudflareZoneId'] = sanitize_text_field($_POST['caching_cloudflare_zone'] ?? '');
-            $config['caching']['cloudflareApiToken'] = sanitize_text_field($_POST['caching_cloudflare_token'] ?? '');
+            $posted_cf_token = sanitize_text_field($_POST['caching_cloudflare_token'] ?? '');
+            if ($posted_cf_token !== '') {
+                $config['caching']['cloudflareApiToken'] = $posted_cf_token;
+            } elseif (!empty($_POST['caching_cloudflare_token_clear'])) {
+                $config['caching']['cloudflareApiToken'] = '';
+            }
             $config['caching']['enableVarnish'] = !empty($_POST['caching_enable_varnish']);
             $config['caching']['varnishServerIp'] = sanitize_text_field($_POST['caching_varnish_ip'] ?? '127.0.0.1');
             $config['caching']['varnishPort'] = absint($_POST['caching_varnish_port'] ?? 6081);
@@ -4040,7 +4060,10 @@ final class Modern_WP_Admin_Studio {
                                     </div>
                                     <div>
                                         <label style="font-size: 11px; font-weight: 700; color: #475569;"><?php esc_html_e('Password (Optional)', 'gopixel-wp-admin-studio'); ?></label>
-                                        <input type="password" name="caching_redis_password" value="<?php echo esc_attr($caching['redisPassword'] ?? ''); ?>" style="width: 100%;" />
+                                        <input type="password" name="caching_redis_password" value="" autocomplete="new-password" placeholder="<?php echo !empty($caching['redisPassword']) ? esc_attr__('Saved - leave blank to keep', 'gopixel-wp-admin-studio') : esc_attr__('No password saved', 'gopixel-wp-admin-studio'); ?>" style="width: 100%;" />
+                                        <?php if (!empty($caching['redisPassword'])) : ?>
+                                            <label style="font-size: 11px; display: block; margin-top: 4px;"><input type="checkbox" name="caching_redis_password_clear" value="1" /> <?php esc_html_e('Clear the saved password', 'gopixel-wp-admin-studio'); ?></label>
+                                        <?php endif; ?>
                                     </div>
                                     <div>
                                         <label style="font-size: 11px; font-weight: 700; color: #475569;"><?php esc_html_e('Database Index', 'gopixel-wp-admin-studio'); ?></label>
@@ -4124,7 +4147,10 @@ final class Modern_WP_Admin_Studio {
                                 </label>
                                 <div style="display: flex; gap: 12px; margin-top: 8px;">
                                     <input type="text" name="caching_cloudflare_zone" value="<?php echo esc_attr($caching['cloudflareZoneId'] ?? ''); ?>" placeholder="Cloudflare Zone ID" style="width: 260px;" />
-                                    <input type="password" name="caching_cloudflare_token" value="<?php echo esc_attr($caching['cloudflareApiToken'] ?? ''); ?>" placeholder="Cloudflare API Token" style="width: 260px;" />
+                                    <input type="password" name="caching_cloudflare_token" value="" autocomplete="new-password" placeholder="<?php echo !empty($caching['cloudflareApiToken']) ? esc_attr__('Saved - leave blank to keep', 'gopixel-wp-admin-studio') : esc_attr__('Cloudflare API Token', 'gopixel-wp-admin-studio'); ?>" style="width: 260px;" />
+                                    <?php if (!empty($caching['cloudflareApiToken'])) : ?>
+                                        <label style="font-size: 11px; display: block; margin-top: 4px;"><input type="checkbox" name="caching_cloudflare_token_clear" value="1" /> <?php esc_html_e('Clear the saved token', 'gopixel-wp-admin-studio'); ?></label>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                         </tr>
@@ -4743,7 +4769,16 @@ final class Modern_WP_Admin_Studio {
     public function render_settings_page() {
         $this->render_tabs('settings');
         $config = self::get_config();
-        $config_json = wp_json_encode($config, JSON_PRETTY_PRINT);
+        // The export is copied to the clipboard and often pasted into a ticket
+        // or a chat, so secrets are replaced with a placeholder. Import keeps
+        // the saved value when the placeholder comes back unchanged.
+        $export = $config;
+        foreach (['redisPassword', 'cloudflareApiToken'] as $secret_key) {
+            if (!empty($export['caching'][$secret_key])) {
+                $export['caching'][$secret_key] = '***REDACTED***';
+            }
+        }
+        $config_json = wp_json_encode($export, JSON_PRETTY_PRINT);
         ?>
         <div class="card" style="max-width: 900px; padding: 24px; border-radius: 12px;">
             <h2><?php esc_html_e('Configuration Sync, Backup & Reset', 'gopixel-wp-admin-studio'); ?></h2>
@@ -8548,8 +8583,27 @@ class Modern_WP_CPT_Fields {
         $atts = shortcode_atts(['name' => '', 'default' => ''], $atts, 'mwp_option');
         $name = sanitize_key($atts['name']);
         if (empty($name)) return '';
+        // Only fields an administrator marked "Public" may be printed. Without
+        // this gate anyone who can write a shortcode (Contributors, via preview)
+        // could read values from an options page they cannot open.
+        if (!self::is_public_option_field($name)) {
+            return '';
+        }
         $val = get_option('mwp_opt_' . $name, $atts['default']);
         return is_scalar($val) ? esc_html((string) $val) : '';
+    }
+
+    private static function is_public_option_field($name) {
+        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        foreach ((array) ($config['fieldGroups'] ?? []) as $fg) {
+            if (empty($fg['locationOptionsPages'])) continue;
+            foreach ((array) ($fg['fields'] ?? []) as $f) {
+                if (sanitize_key($f['name'] ?? '') === $name) {
+                    return !empty($f['public']);
+                }
+            }
+        }
+        return false;
     }
 
     /**
@@ -9046,13 +9100,21 @@ class Modern_WP_Security {
         }
 
         $key = self::login_attempt_key($username);
+        // A second counter is keyed by the username alone. An attack spread over
+        // many IPs never trips the per-IP counter, and behind a proxy where every
+        // visitor shares one REMOTE_ADDR the per-IP counter would lock out the
+        // real administrator. This counter has a higher ceiling so a shared
+        // office IP does not lock a whole team out.
+        $user_key = self::login_username_key($username);
+        $user_max = max($max_attempts * 3, 15);
 
-        if (get_transient('mwp_login_lock_' . $key)) {
+        if (get_transient('mwp_login_lock_' . $key) || get_transient('mwp_login_lock_' . $user_key)) {
             return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-wp-admin-studio'), $lockout_mins));
         }
 
         if ($user instanceof WP_User) {
             delete_transient('mwp_login_fails_' . $key);
+            delete_transient('mwp_login_fails_' . $user_key);
             return $user;
         }
 
@@ -9061,12 +9123,16 @@ class Modern_WP_Security {
         }
 
         $attempts = (int) get_transient('mwp_login_fails_' . $key) + 1;
-        if ($attempts >= $max_attempts) {
+        $user_attempts = (int) get_transient('mwp_login_fails_' . $user_key) + 1;
+        if ($attempts >= $max_attempts || $user_attempts >= $user_max) {
             set_transient('mwp_login_lock_' . $key, 1, $lockout_mins * MINUTE_IN_SECONDS);
+            set_transient('mwp_login_lock_' . $user_key, 1, $lockout_mins * MINUTE_IN_SECONDS);
             delete_transient('mwp_login_fails_' . $key);
+            delete_transient('mwp_login_fails_' . $user_key);
             return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-wp-admin-studio'), $lockout_mins));
         }
         set_transient('mwp_login_fails_' . $key, $attempts, $lockout_mins * MINUTE_IN_SECONDS);
+        set_transient('mwp_login_fails_' . $user_key, $user_attempts, $lockout_mins * MINUTE_IN_SECONDS);
 
         return $user;
     }
@@ -9076,13 +9142,45 @@ class Modern_WP_Security {
             return;
         }
         $key = self::login_attempt_key($user_login);
+        $user_key = self::login_username_key($user_login);
         delete_transient('mwp_login_fails_' . $key);
         delete_transient('mwp_login_lock_' . $key);
+        delete_transient('mwp_login_fails_' . $user_key);
+        delete_transient('mwp_login_lock_' . $user_key);
     }
 
     private static function login_attempt_key($username) {
-        $ip = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '0.0.0.0';
-        return md5(strtolower(trim((string) $username)) . '|' . $ip);
+        return md5(strtolower(trim((string) $username)) . '|' . self::client_ip());
+    }
+
+    private static function login_username_key($username) {
+        return 'user_' . md5(strtolower(trim((string) $username)));
+    }
+
+    /**
+     * The client address for rate limiting. REMOTE_ADDR is the only value a
+     * visitor cannot forge. A site behind a proxy or load balancer can list the
+     * proxy addresses with the mwp_trusted_proxies filter (or the
+     * MWP_TRUSTED_PROXIES constant); only then is X-Forwarded-For read, and only
+     * the right-most address that is not itself a trusted proxy is used.
+     */
+    private static function client_ip() {
+        $remote = isset($_SERVER['REMOTE_ADDR']) ? (string) $_SERVER['REMOTE_ADDR'] : '0.0.0.0';
+        $trusted = defined('MWP_TRUSTED_PROXIES') ? (array) MWP_TRUSTED_PROXIES : [];
+        $trusted = (array) apply_filters('mwp_trusted_proxies', $trusted);
+        $trusted = array_filter(array_map('trim', array_map('strval', $trusted)));
+        if (empty($trusted) || !in_array($remote, $trusted, true)) {
+            return $remote;
+        }
+        $forwarded = isset($_SERVER['HTTP_X_FORWARDED_FOR']) ? explode(',', (string) $_SERVER['HTTP_X_FORWARDED_FOR']) : [];
+        $forwarded = array_map('trim', $forwarded);
+        for ($i = count($forwarded) - 1; $i >= 0; $i--) {
+            $candidate = $forwarded[$i];
+            if ($candidate === '' || !filter_var($candidate, FILTER_VALIDATE_IP)) continue;
+            if (in_array($candidate, $trusted, true)) continue;
+            return $candidate;
+        }
+        return $remote;
     }
 
     public static function enforce_password_policy($errors, $update, $user) {
@@ -9172,6 +9270,12 @@ class Modern_WP_Security {
                     }
                     // A signed-in user still needs /users/me; it only ever returns that user.
                     if (is_user_logged_in() && preg_match('#^/wp/v2/users/me(/|$)#', $route)) {
+                        return $original ? call_user_func($original, $request) : true;
+                    }
+                    // Editors and Authors need the author list for the block
+                    // editor's author selector. They may read authors only, and
+                    // only through the who=authors query the editor sends.
+                    if (current_user_can('edit_posts') && $request->get_param('who') === 'authors') {
                         return $original ? call_user_func($original, $request) : true;
                     }
                     return new WP_Error(
@@ -9669,6 +9773,51 @@ class Modern_WP_Caching {
         // Object Cache Drop-in Site Health filter & config synchronization
         add_filter('site_status_tests', [__CLASS__, 'filter_site_health_tests']);
         add_action('init', [__CLASS__, 'sync_dropin_config'], 5, 0);
+
+        // Expired page-cache files used to be removed only by a full purge, so
+        // they piled up until someone pressed Purge. A daily cron deletes them.
+        add_action('mwp_cache_cleanup', [__CLASS__, 'cleanup_expired_cache']);
+        if (function_exists('wp_next_scheduled') && function_exists('wp_schedule_event')
+            && !wp_next_scheduled('mwp_cache_cleanup')) {
+            wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'mwp_cache_cleanup');
+        }
+    }
+
+    public static function cleanup_expired_cache() {
+        $dir = self::get_cache_dir_path();
+        if (!is_dir($dir)) return;
+
+        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $caching = (array) ($config['caching'] ?? []);
+        $ttl_seconds = max(3600, min(12, intval($caching['cacheTtlHours'] ?? 24)) * 3600);
+        $max_entries = max(100, absint($caching['maxCacheEntries'] ?? 5000));
+        $now = time();
+        $kept = [];
+
+        $files = @glob($dir . '*.html');
+        if (!is_array($files)) return;
+        foreach ($files as $file) {
+            $mtime = @filemtime($file);
+            if (!$mtime || ($now - $mtime) >= $ttl_seconds) {
+                @unlink($file);
+                @unlink($file . '.gz');
+                @unlink(substr($file, 0, -5) . '.br');
+                continue;
+            }
+            $kept[] = ['file' => $file, 'mtime' => $mtime];
+        }
+
+        // Hard cap: delete the oldest entries when the cache holds too many.
+        if (count($kept) > $max_entries) {
+            usort($kept, function ($a, $b) { return $a['mtime'] <=> $b['mtime']; });
+            $remove = count($kept) - $max_entries;
+            for ($i = 0; $i < $remove; $i++) {
+                $file = $kept[$i]['file'];
+                @unlink($file);
+                @unlink($file . '.gz');
+                @unlink(substr($file, 0, -5) . '.br');
+            }
+        }
     }
 
     public static function purge_litespeed_on_update($post_id, $post = null) {
@@ -9718,7 +9867,28 @@ class Modern_WP_Caching {
 
     public static function get_cache_key() {
         $host = sanitize_text_field($_SERVER['HTTP_HOST'] ?? 'localhost');
-        $uri = sanitize_text_field($_SERVER['REQUEST_URI'] ?? '/');
+        // The query string is dropped: every ?utm_source=... variant used to
+        // become its own file, so bots could fill the disk. Only the parameters
+        // in the allowlist below are kept, because they change the page.
+        $uri = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        if ($uri === '') {
+            $uri = '/';
+        }
+        $allowed_query = [];
+        $query = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_QUERY);
+        if ($query !== '') {
+            parse_str($query, $params);
+            $keep = (array) apply_filters('mwp_cache_query_allowlist', ['p', 'page_id', 'paged', 's', 'cat', 'tag', 'lang']);
+            foreach ((array) $keep as $param) {
+                if (isset($params[$param]) && is_scalar($params[$param])) {
+                    $allowed_query[$param] = sanitize_text_field((string) $params[$param]);
+                }
+            }
+        }
+        if (!empty($allowed_query)) {
+            ksort($allowed_query);
+            $uri .= '?' . http_build_query($allowed_query);
+        }
         $is_ssl = is_ssl() ? 'https' : 'http';
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         $caching = (array) ($config['caching'] ?? []);
@@ -9959,7 +10129,59 @@ class Modern_WP_Caching {
     public static function on_post_update($post_id, $post) {
         if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) return;
         if (wp_is_post_revision($post_id)) return;
-        self::purge_all_cache();
+        // A content save purges the page cache only. Flushing the object cache
+        // and every CDN edge on each save made a 50-item drag-and-drop reorder
+        // trigger 50 full purges.
+        self::purge_post_cache($post_id);
+    }
+
+    /**
+     * Deletes the cached HTML for one post's permalink, plus the front page and
+     * the post-type archive, which usually list it. Other pages stay cached.
+     */
+    public static function purge_post_cache($post_id) {
+        $dir = self::get_cache_dir_path();
+        if (!is_dir($dir)) return;
+
+        $urls = [home_url('/')];
+        $permalink = get_permalink($post_id);
+        if (is_string($permalink) && $permalink !== '') {
+            $urls[] = $permalink;
+        }
+        $post_type = get_post_type($post_id);
+        if ($post_type && $post_type !== 'post' && $post_type !== 'page') {
+            $archive = get_post_type_archive_link($post_type);
+            if (is_string($archive) && $archive !== '') {
+                $urls[] = $archive;
+            }
+        }
+
+        $salt = function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? AUTH_KEY : 'mwp-page-cache');
+        $host = sanitize_text_field($_SERVER['HTTP_HOST'] ?? (string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+        $scheme = is_ssl() ? 'https' : 'http';
+        $mobile_suffixes = ['', '_mobile'];
+        $user_suffixes = ['_guest'];
+        if (is_user_logged_in()) {
+            $user_suffixes[] = '_u' . get_current_user_id();
+        }
+
+        foreach ($urls as $url) {
+            $path = (string) wp_parse_url($url, PHP_URL_PATH);
+            if ($path === '') {
+                $path = '/';
+            }
+            foreach ($mobile_suffixes as $mobile) {
+                foreach ($user_suffixes as $user) {
+                    $key = substr(hash_hmac('sha256', $scheme . '://' . $host . $path . $mobile . $user, $salt), 0, 32);
+                    foreach (['.html', '.html.gz', '.html.br'] as $ext) {
+                        $file = $dir . $key . $ext;
+                        if (file_exists($file)) {
+                            @unlink($file);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     public static function purge_all_cache() {
@@ -10513,7 +10735,14 @@ class Modern_WP_Maintenance_Redirects {
     public static function handle_redirects() {
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         $rules = (array) ($config['redirects'] ?? []);
-        $request_uri = $_SERVER['REQUEST_URI'] ?? '/';
+        // Compare the path, not the full REQUEST_URI: /old?utm_source=x used to
+        // miss an exact /old rule. The query is kept separately for regex rules.
+        $request_uri = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        if ($request_uri === '') {
+            $request_uri = '/';
+        }
+        $full_uri = $_SERVER['REQUEST_URI'] ?? '/';
+        $matched_id = '';
 
         foreach ($rules as $rule) {
             if (empty($rule['enabled'])) continue;
@@ -10529,18 +10758,49 @@ class Modern_WP_Maintenance_Redirects {
 
             if (!empty($rule['isRegex'])) {
                 $pattern = '#' . str_replace('#', '\\#', $source) . '#i';
-                if (@preg_match($pattern, $request_uri)) {
-                    $replaced = @preg_replace($pattern, $target, $request_uri);
+                if (@preg_match($pattern, $full_uri)) {
+                    $replaced = @preg_replace($pattern, $target, $full_uri);
                     if (!empty($replaced)) {
+                        self::count_redirect_hit($rule['id'] ?? '');
                         wp_redirect(wp_sanitize_redirect($replaced), $code);
                         exit;
                     }
                 }
-            } else if ($request_uri === $source) {
-                wp_redirect(wp_sanitize_redirect($target), $code);
-                exit;
+            } else {
+                // An exact rule matches the path with or without a trailing
+                // slash, and ignores the query string.
+                $normalized_source = '/' . ltrim(rtrim((string) $source, '/'), '/');
+                $normalized_path = '/' . ltrim(rtrim($request_uri, '/'), '/');
+                if ($normalized_path === $normalized_source) {
+                    self::count_redirect_hit($rule['id'] ?? '');
+                    wp_redirect(wp_sanitize_redirect($target), $code);
+                    exit;
+                }
             }
         }
+    }
+
+    /**
+     * Adds one to a rule's hit counter. The count is written once per request
+     * on shutdown, so a redirect still fires even if the write fails.
+     */
+    private static function count_redirect_hit($rule_id) {
+        $rule_id = sanitize_text_field((string) $rule_id);
+        if ($rule_id === '') return;
+        add_action('shutdown', function () use ($rule_id) {
+            $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+            $changed = false;
+            foreach ((array) ($config['redirects'] ?? []) as $index => $rule) {
+                if (($rule['id'] ?? '') === $rule_id) {
+                    $config['redirects'][$index]['hits'] = absint($rule['hits'] ?? 0) + 1;
+                    $changed = true;
+                    break;
+                }
+            }
+            if ($changed) {
+                update_option('modern_wp_admin_config', $config);
+            }
+        });
     }
 
     public static function handle_maintenance_mode() {
@@ -10550,10 +10810,18 @@ class Modern_WP_Maintenance_Redirects {
         $m = $config['maintenance'] ?? [];
         if (empty($m['enabled'])) return;
 
-        $path = $_SERVER['REQUEST_URI'] ?? '';
+        // Match the path only and anchor the pattern: an unanchored match on
+        // the full REQUEST_URI let any visitor bypass maintenance mode by
+        // appending ?/excluded-path to any URL.
+        $path = (string) wp_parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        if ($path === '') {
+            $path = '/';
+        }
         $excluded = (array) ($m['excludedUrls'] ?? []);
         foreach ($excluded as $exc) {
-            $pattern = '#' . str_replace(['*', '#'], ['.*', '\\#'], $exc) . '#i';
+            $exc = trim((string) $exc);
+            if ($exc === '') continue;
+            $pattern = '#^' . str_replace('\\*', '.*', preg_quote($exc, '#')) . '$#i';
             if (@preg_match($pattern, $path)) {
                 return;
             }
@@ -11366,13 +11634,25 @@ class Modern_WP_Utilities {
         }
 
         $new_post = [
-            'post_title'   => $post->post_title . ' ' . __('(Copy)', 'gopixel-wp-admin-studio'),
-            'post_content' => $post->post_content,
-            'post_status'  => 'draft',
-            'post_type'    => $post->post_type,
-            'post_author'  => get_current_user_id(),
+            'post_title'     => $post->post_title . ' ' . __('(Copy)', 'gopixel-wp-admin-studio'),
+            'post_content'   => $post->post_content,
+            'post_excerpt'   => $post->post_excerpt,
+            'post_status'    => 'draft',
+            'post_type'      => $post->post_type,
+            'post_author'    => get_current_user_id(),
+            'post_parent'    => $post->post_parent,
+            'menu_order'     => $post->menu_order,
+            'post_password'  => $post->post_password,
+            'comment_status' => $post->comment_status,
+            'ping_status'    => $post->ping_status,
         ];
-        $new_id = wp_insert_post($new_post);
+        // The page template lives in meta, but wp_insert_post() reads it from
+        // the array, so set it there to keep the copy on the same template.
+        $page_template = get_post_meta($post_id, '_wp_page_template', true);
+        if (is_string($page_template) && $page_template !== '') {
+            $new_post['page_template'] = $page_template;
+        }
+        $new_id = wp_insert_post(wp_slash($new_post));
         if (is_wp_error($new_id) || !$new_id) return;
 
         // Copy terms & meta
@@ -11385,12 +11665,19 @@ class Modern_WP_Utilities {
                 }
             }
         }
+        // Internal keys belong to the original post: copying _edit_lock would
+        // make the editor think another user is editing the copy, and
+        // _wp_old_slug would add a stale redirect. Meta is slashed because
+        // add_post_meta() unslashes it, which used to strip backslashes from
+        // JSON meta such as _elementor_data.
+        $skip_meta = ['_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date'];
         $meta = get_post_custom($post_id);
         if (is_array($meta)) {
             foreach ($meta as $key => $values) {
+                if (in_array($key, $skip_meta, true)) continue;
                 if (is_array($values)) {
                     foreach ($values as $val) {
-                        add_post_meta($new_id, $key, maybe_unserialize($val));
+                        add_post_meta($new_id, $key, wp_slash(maybe_unserialize($val)));
                     }
                 }
             }
@@ -14735,6 +15022,16 @@ function wp_cache_reset() {
   // readme.txt so the readme stays small enough for the directory parser.
   const changelogTxt = `=== Changelog (older releases) ===
 
+= 1.5.5 =
+* Security: SVG uploads are accepted by file extension only, and .svgz stays blocked.
+* Fix: custom post types added from the WordPress screen now register as public, with a 20-character slug limit and labels that follow the saved names.
+* Fix: the object cache keeps core data classes such as WP_Post, WP_User, WP_Query and update transients instead of discarding them.
+* Fix: the custom login URL works on sites installed in a subdirectory, and firewall wildcards match the request path.
+* Fix: DONOTCACHEPAGE, WooCommerce cart cookies and a 12-hour page-cache ceiling are honoured before a page is cached.
+* Hardening: request values are sanitized at read time, labels use literal strings, and page scripts print through the core wp_print_inline_script_tag helper.
+* Privacy: the readme lists the ipwho.is and Cloudflare terms and privacy links, and the Cloudflare purge text now matches the code.
+* Changed: the admin notices drawer is off by default, the object-cache drop-in is removed on deactivation, and "Disable all updates" shows a warning.
+
 = 1.5.4 =
 * Refresh: new listing banner, icon and seven screenshots, with the Screenshots section updated to match them.
 
@@ -15079,23 +15376,21 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.5.7 =
+* Security: the export JSON and the password fields no longer show saved secrets, the maintenance-mode exclusions match the path only, [mwp_option] prints only fields marked Public, the login limiter also counts per username and supports trusted proxies, and toggling a PHP snippet needs the PHP snippet capability.
+* Fix: the page cache ignores query strings except a short allowlist, caps the number of files and deletes expired files daily. A content save purges only the affected pages and no longer flushes the object cache.
+* Fix: editors and authors can read the author list from the REST API, the duplicator copies excerpt, parent, order, template, password and comment status, and redirects match the path and count hits.
+
 = 1.5.6 =
 * Fix: the page cache checks DONOTCACHEPAGE again when the page is saved, so pages a form, membership plugin or shortcode marks private are not cached.
 * Fix: the object-cache allowlist filter applies when a plugin adds it, and the footer year uses wp_date().
 
-= 1.5.5 =
-* Security: SVG uploads are accepted by file extension only, and .svgz stays blocked.
-* Fix: custom post types added from the WordPress screen now register as public, with a 20-character slug limit and labels that follow the saved names.
-* Fix: the object cache keeps core data classes such as WP_Post, WP_User, WP_Query and update transients instead of discarding them.
-* Fix: the custom login URL works on sites installed in a subdirectory, and firewall wildcards match the request path.
-* Fix: DONOTCACHEPAGE, WooCommerce cart cookies and a 12-hour page-cache ceiling are honoured before a page is cached.
-* Hardening: request values are sanitized at read time, labels use literal strings, and page scripts print through the core wp_print_inline_script_tag helper.
-* Privacy: the readme lists the ipwho.is and Cloudflare terms and privacy links, and the Cloudflare purge text now matches the code.
-* Changed: the admin notices drawer is off by default, the object-cache drop-in is removed on deactivation, and "Disable all updates" shows a warning.
-
-Older release notes (1.5.4 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
+Older release notes (1.5.5 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
 == Upgrade Notice ==
+
+= 1.5.7 =
+Security and cache release: secrets are masked, maintenance mode cannot be bypassed, and the page cache stops growing without limit. Settings are kept.
 
 = 1.5.6 =
 Cache fix: pages marked DONOTCACHEPAGE while they render are no longer cached. Settings and options are kept.

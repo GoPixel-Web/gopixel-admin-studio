@@ -671,6 +671,19 @@ export const CptFieldsModule: React.FC<CptFieldsModuleProps> = ({
                         />
                         Required
                       </label>
+                      <label className="flex items-center gap-1.5 text-xs text-slate-300 shrink-0 cursor-pointer" title="Allow [mwp_option] to print this value on the front end">
+                        <input
+                          type="checkbox"
+                          checked={!!f.public}
+                          onChange={e => {
+                            const updated = [...fieldGroups];
+                            updated[gIdx].fields[fIdx].public = e.target.checked;
+                            onUpdateFieldGroups(updated);
+                          }}
+                          className="rounded accent-violet-500"
+                        />
+                        Public
+                      </label>
                       <button
                         onClick={() => handleRemoveFieldFromGroup(fg.id, f.id)}
                         className="flex items-center gap-1 px-2 py-1 text-xs font-semibold text-rose-300 hover:text-white bg-rose-500/15 hover:bg-rose-600 border border-rose-500/30 rounded-lg transition-colors shrink-0 cursor-pointer"

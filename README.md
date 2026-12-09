@@ -207,6 +207,21 @@ A pre-submission audit of 1.5.4 found one vulnerability and several functional b
 - **"Disable all updates" warning.** The option blocks core security releases too, and both the settings screen and the builder say so in red.
 - **Plugin Check items.** Request values are sanitized at read time, labels use literal strings with `sprintf`, `parse_url()` became `wp_parse_url()`, and the plugin's own page scripts print through `wp_print_inline_script_tag()` instead of a hand-written `<script>` tag. The readme lists the ipwho.is and Cloudflare terms and privacy links, and the Cloudflare purge text matches the code (post update, theme switch, plugin (de)activation). `Tested up to` is 7.2.
 
+## Second-audit fixes (1.5.7)
+
+1.5.7 fixes the remaining items from the first audit and was tested on a live WordPress 7.2 site.
+
+- **Secrets masked (S2).** The export JSON replaces `redisPassword` and `cloudflareApiToken` with `***REDACTED***`, and the password fields print blank. A save with the field empty keeps the stored secret, and an explicit checkbox clears it.
+- **Maintenance exclusions (S3).** The pattern matches the request path only and is anchored, so `?/contact` no longer bypasses maintenance mode.
+- **`[mwp_option]` (S4).** A value prints only when its field is ticked **Public** in the field group builder.
+- **Login limiter (S5).** A second counter is keyed by username alone, so an attack spread across many IPs is still limited. A trusted proxy list (`mwp_trusted_proxies` filter or `MWP_TRUSTED_PROXIES` constant) makes `X-Forwarded-For` usable behind a load balancer.
+- **PHP snippet toggle (S6).** Toggling a PHP snippet in either direction requires the PHP snippet capability.
+- **Cache growth (bug 7).** The cache key ignores the query string except a short allowlist, the file count is capped, and a daily cron deletes expired files.
+- **Purge scope (bug 8).** A content save purges the post, its permalink, the front page and its archive only. The object cache and the CDN are no longer flushed on every save.
+- **REST users (bug 9).** Editors and authors may read `who=authors`; listing every user still needs `list_users`.
+- **Duplicator (bug 10).** Excerpt, parent, menu order, page template, password, comment status and ping status are copied. Meta is slashed, and `_edit_lock`, `_edit_last`, `_wp_old_slug` and `_wp_old_date` are skipped.
+- **Redirects (bug 11).** Rules match the path, with or without a trailing slash and with any query string, and the hit counter now increments.
+
 ## Cache fix (1.5.6)
 
 A second audit of 1.5.5 found one page-cache problem and three small items. 1.5.6 fixes them.

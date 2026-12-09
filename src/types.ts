@@ -102,6 +102,8 @@ export interface CustomField {
   type: FieldType;
   instructions?: string;
   required: boolean;
+  /** Allow [mwp_option name="..."] to print this value on the front end. */
+  public?: boolean;
   defaultValue?: string;
   options?: string[]; // for select/checkbox
   subFields?: CustomField[]; // for repeater
