@@ -207,6 +207,18 @@ A pre-submission audit of 1.5.4 found one vulnerability and several functional b
 - **"Disable all updates" warning.** The option blocks core security releases too, and both the settings screen and the builder say so in red.
 - **Plugin Check items.** Request values are sanitized at read time, labels use literal strings with `sprintf`, `parse_url()` became `wp_parse_url()`, and the plugin's own page scripts print through `wp_print_inline_script_tag()` instead of a hand-written `<script>` tag. The readme lists the ipwho.is and Cloudflare terms and privacy links, and the Cloudflare purge text matches the code (post update, theme switch, plugin (de)activation). `Tested up to` is 7.2.
 
+## Third-audit fixes (1.5.8)
+
+A third audit of 1.5.7 found one lockout regression and two cache-cleanup bugs, plus five smaller items. 1.5.8 fixes them.
+
+- **Lockout regression.** `check_login_attempts()` set both the per-IP lock and the username-wide lock when either counter tripped. Five wrong attempts from one address then refused the correct password from every address. Each counter now sets its own lock only: 5 tries lock that IP, and the username lock still needs 15 tries.
+- **Brotli cleanup.** `cleanup_expired_cache()` deleted `key.br` but the cache writes `key.html.br`. Expired Brotli files were never removed and stayed on disk. The cleanup now deletes `$file . '.br'`.
+- **Cleanup cron.** `mwp_cache_cleanup` was scheduled on every load, even with page caching off, and nothing removed it. It is scheduled only while page caching is on, and `wp_unschedule_hook()` runs in `on_deactivation()` and `uninstall.php`.
+- **Redirect hits.** Each hit wrote the whole settings option (snippets included) at shutdown. Hits now live in their own non-autoloaded `mwp_redirect_hits` option, so a hit cannot overwrite an admin save. The option is removed on uninstall.
+- **Purge on save.** A save now also purges the post's category, tag and author archives and blog pages 2 to 10. A slug change purges the old permalink through `post_updated`.
+- **Maintenance exclusions.** The anchored pattern allows an optional trailing slash, so `/contact` matches `/contact/` again.
+- **`[mwp_option]` upgrade note.** The Public tick is set in the field group builder and exists only there; the upgrade notice and readme now say that existing shortcodes need it.
+
 ## Second-audit fixes (1.5.7)
 
 1.5.7 fixes the remaining items from the first audit and was tested on a live WordPress 7.2 site.

@@ -9124,9 +9124,17 @@ class Modern_WP_Security {
 
         $attempts = (int) get_transient('mwp_login_fails_' . $key) + 1;
         $user_attempts = (int) get_transient('mwp_login_fails_' . $user_key) + 1;
-        if ($attempts >= $max_attempts || $user_attempts >= $user_max) {
-            set_transient('mwp_login_lock_' . $key, 1, $lockout_mins * MINUTE_IN_SECONDS);
+        // Set only the lock that this counter trips. Setting the username-wide
+        // lock from the per-IP counter let anyone lock the real administrator
+        // out of every IP with a few wrong guesses from one address.
+        if ($user_attempts >= $user_max) {
             set_transient('mwp_login_lock_' . $user_key, 1, $lockout_mins * MINUTE_IN_SECONDS);
+            delete_transient('mwp_login_fails_' . $key);
+            delete_transient('mwp_login_fails_' . $user_key);
+            return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-wp-admin-studio'), $lockout_mins));
+        }
+        if ($attempts >= $max_attempts) {
+            set_transient('mwp_login_lock_' . $key, 1, $lockout_mins * MINUTE_IN_SECONDS);
             delete_transient('mwp_login_fails_' . $key);
             delete_transient('mwp_login_fails_' . $user_key);
             return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-wp-admin-studio'), $lockout_mins));
@@ -9735,6 +9743,7 @@ class Modern_WP_Caching {
         // Automatic Invalidation on content updates
         if (!empty($caching['purgeOnPostUpdate'])) {
             add_action('save_post', [__CLASS__, 'on_post_update'], 10, 2);
+            add_action('post_updated', [__CLASS__, 'purge_old_permalink'], 10, 3);
             add_action('wp_trash_post', [__CLASS__, 'purge_all_cache']);
         }
         if (!empty($caching['purgeOnComment'])) {
@@ -9777,7 +9786,8 @@ class Modern_WP_Caching {
         // Expired page-cache files used to be removed only by a full purge, so
         // they piled up until someone pressed Purge. A daily cron deletes them.
         add_action('mwp_cache_cleanup', [__CLASS__, 'cleanup_expired_cache']);
-        if (function_exists('wp_next_scheduled') && function_exists('wp_schedule_event')
+        if (!empty($caching['enablePageCache'])
+            && function_exists('wp_next_scheduled') && function_exists('wp_schedule_event')
             && !wp_next_scheduled('mwp_cache_cleanup')) {
             wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'mwp_cache_cleanup');
         }
@@ -9801,7 +9811,7 @@ class Modern_WP_Caching {
             if (!$mtime || ($now - $mtime) >= $ttl_seconds) {
                 @unlink($file);
                 @unlink($file . '.gz');
-                @unlink(substr($file, 0, -5) . '.br');
+                @unlink($file . '.br');
                 continue;
             }
             $kept[] = ['file' => $file, 'mtime' => $mtime];
@@ -9815,7 +9825,7 @@ class Modern_WP_Caching {
                 $file = $kept[$i]['file'];
                 @unlink($file);
                 @unlink($file . '.gz');
-                @unlink(substr($file, 0, -5) . '.br');
+                @unlink($file . '.br');
             }
         }
     }
@@ -10136,8 +10146,8 @@ class Modern_WP_Caching {
     }
 
     /**
-     * Deletes the cached HTML for one post's permalink, plus the front page and
-     * the post-type archive, which usually list it. Other pages stay cached.
+     * Deletes the cached HTML for one post's permalink, plus every archive that
+     * lists it. Other pages stay cached.
      */
     public static function purge_post_cache($post_id) {
         $dir = self::get_cache_dir_path();
@@ -10155,6 +10165,42 @@ class Modern_WP_Caching {
                 $urls[] = $archive;
             }
         }
+
+        // Category, tag and author archives also list the post.
+        foreach (['category', 'post_tag'] as $taxonomy) {
+            $terms = get_the_terms($post_id, $taxonomy);
+            if (is_array($terms)) {
+                foreach ($terms as $term) {
+                    $link = get_term_link($term);
+                    if (is_string($link) && $link !== '') {
+                        $urls[] = $link;
+                    }
+                }
+            }
+        }
+        $post_object = get_post($post_id);
+        if ($post_object) {
+            $author_link = get_author_posts_url((int) $post_object->post_author);
+            if (is_string($author_link) && $author_link !== '') {
+                $urls[] = $author_link;
+            }
+        }
+        // Page 2 and later of the blog index are separate cached pages.
+        if ($post_type === 'post') {
+            for ($page = 2; $page <= 10; $page++) {
+                $urls[] = home_url('/page/' . $page . '/');
+            }
+        }
+
+        self::purge_urls($urls);
+    }
+
+    /**
+     * Purges the cached HTML for one or more URLs.
+     */
+    public static function purge_urls($urls) {
+        $dir = self::get_cache_dir_path();
+        if (!is_dir($dir)) return;
 
         $salt = function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? AUTH_KEY : 'mwp-page-cache');
         $host = sanitize_text_field($_SERVER['HTTP_HOST'] ?? (string) wp_parse_url(home_url('/'), PHP_URL_HOST));
@@ -10181,6 +10227,19 @@ class Modern_WP_Caching {
                     }
                 }
             }
+        }
+    }
+
+    /**
+     * Purges the cached HTML of a post's previous permalink after a slug change.
+     */
+    public static function purge_old_permalink($post_id, $post_after, $post_before) {
+        if (!($post_before instanceof WP_Post) || !($post_after instanceof WP_Post)) return;
+        if ($post_before->post_name === $post_after->post_name) return;
+        if ($post_after->post_status !== 'publish') return;
+        $old_permalink = get_permalink($post_before);
+        if (is_string($old_permalink) && $old_permalink !== '') {
+            self::purge_urls([$old_permalink]);
         }
     }
 
@@ -10481,6 +10540,11 @@ class Modern_WP_Caching {
     }
 
     public static function on_deactivation() {
+        // The cleanup cron only runs while page caching is on, but remove it
+        // on deactivation so it never runs with the plugin inactive.
+        if (function_exists('wp_unschedule_hook')) {
+            wp_unschedule_hook('mwp_cache_cleanup');
+        }
         // Only ever delete this plugin's own drop-in, never a third-party one.
         $target = WP_CONTENT_DIR . '/object-cache.php';
         if (file_exists($target)) {
@@ -10788,18 +10852,14 @@ class Modern_WP_Maintenance_Redirects {
         $rule_id = sanitize_text_field((string) $rule_id);
         if ($rule_id === '') return;
         add_action('shutdown', function () use ($rule_id) {
-            $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
-            $changed = false;
-            foreach ((array) ($config['redirects'] ?? []) as $index => $rule) {
-                if (($rule['id'] ?? '') === $rule_id) {
-                    $config['redirects'][$index]['hits'] = absint($rule['hits'] ?? 0) + 1;
-                    $changed = true;
-                    break;
-                }
+            // A separate, non-autoloaded option: a redirect hit must never write
+            // the whole settings option (snippets included) over an admin save.
+            $hits = get_option('mwp_redirect_hits', []);
+            if (!is_array($hits)) {
+                $hits = [];
             }
-            if ($changed) {
-                update_option('modern_wp_admin_config', $config);
-            }
+            $hits[$rule_id] = absint($hits[$rule_id] ?? 0) + 1;
+            update_option('mwp_redirect_hits', $hits, false);
         });
     }
 
@@ -10821,7 +10881,7 @@ class Modern_WP_Maintenance_Redirects {
         foreach ($excluded as $exc) {
             $exc = trim((string) $exc);
             if ($exc === '') continue;
-            $pattern = '#^' . str_replace('\\*', '.*', preg_quote($exc, '#')) . '$#i';
+            $pattern = '#^' . str_replace('\\*', '.*', preg_quote($exc, '#')) . '/?$#i';
             if (@preg_match($pattern, $path)) {
                 return;
             }
@@ -15022,6 +15082,10 @@ function wp_cache_reset() {
   // readme.txt so the readme stays small enough for the directory parser.
   const changelogTxt = `=== Changelog (older releases) ===
 
+= 1.5.6 =
+* Fix: the page cache checks DONOTCACHEPAGE again when the page is saved, so pages a form, membership plugin or shortcode marks private are not cached.
+* Fix: the object-cache allowlist filter applies when a plugin adds it, and the footer year uses wp_date().
+
 = 1.5.5 =
 * Security: SVG uploads are accepted by file extension only, and .svgz stays blocked.
 * Fix: custom post types added from the WordPress screen now register as public, with a 20-character slug limit and labels that follow the saved names.
@@ -15376,30 +15440,27 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.5.8 =
+* Fix: the login limiter sets only the lock that tripped, so wrong guesses from one IP cannot lock the account on every IP.
+* Fix: expired Brotli cache files are deleted, the daily cleanup cron runs only with page caching on, and deactivation and uninstall remove it.
+* Fix: redirect hits use their own option, a post save also purges its category, tag and author archives, later blog pages and its old URL, and maintenance exclusions also match a trailing slash.
+* Note: [mwp_option] prints only fields marked Public. Tick Public on each field you print.
+
 = 1.5.7 =
 * Security: the export JSON and the password fields no longer show saved secrets, the maintenance-mode exclusions match the path only, [mwp_option] prints only fields marked Public, the login limiter also counts per username and supports trusted proxies, and toggling a PHP snippet needs the PHP snippet capability.
 * Fix: the page cache ignores query strings except a short allowlist, caps the number of files and deletes expired files daily. A content save purges only the affected pages and no longer flushes the object cache.
 * Fix: editors and authors can read the author list from the REST API, the duplicator copies excerpt, parent, order, template, password and comment status, and redirects match the path and count hits.
 
-= 1.5.6 =
-* Fix: the page cache checks DONOTCACHEPAGE again when the page is saved, so pages a form, membership plugin or shortcode marks private are not cached.
-* Fix: the object-cache allowlist filter applies when a plugin adds it, and the footer year uses wp_date().
-
-Older release notes (1.5.5 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
+Older release notes (1.5.6 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
 == Upgrade Notice ==
+
+= 1.5.8 =
+Login limiter, cache cleanup and redirect-hit fixes. Settings are kept. [mwp_option] prints only fields marked Public, so tick Public on any field you print.
 
 = 1.5.7 =
 Security and cache release: secrets are masked, maintenance mode cannot be bypassed, and the page cache stops growing without limit. Settings are kept.
 
-= 1.5.6 =
-Cache fix: pages marked DONOTCACHEPAGE while they render are no longer cached. Settings and options are kept.
-
-= 1.5.5 =
-Security and bug-fix release: SVG upload gate, custom post types, object cache, login URL and cache exclusions. The notices drawer now starts off. Saved settings are kept.
-
-= 1.5.4 =
-Artwork refresh: new listing banner, icon and screenshots. Settings unchanged.
 
 `;
 
@@ -15417,11 +15478,12 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 
 global $wpdb;
 
-$mwp_options = [
+    $mwp_options = [
     'modern_wp_admin_config',
     'mwp_theme_enabled',
     'mwp_menu_toggler_state',
     'mwp_flush_rewrite_needed',
+    'mwp_redirect_hits',
 ];
 
 if (is_multisite() && function_exists('get_sites') && function_exists('switch_to_blog')) {
@@ -15437,6 +15499,11 @@ foreach ($mwp_sites as $mwp_site_id) {
 
     foreach ($mwp_options as $mwp_option) {
         delete_option($mwp_option);
+    }
+
+    // The daily page-cache cleanup cron.
+    if (function_exists('wp_unschedule_hook')) {
+        wp_unschedule_hook('mwp_cache_cleanup');
     }
 
     // Values saved by the custom options pages (mwp_opt_<field_name>).
