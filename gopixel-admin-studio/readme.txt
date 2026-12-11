@@ -5,7 +5,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.1
+Stable tag: 1.8.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 7. The branded 503 page visitors see while maintenance mode is on.
 
 == Changelog ==
+
+= 1.8.2 =
+* Changed: a dismiss without manage_options shows a 403; the 1.6.0 note no longer says to delete the old copy.
 
 = 1.8.1 =
 * Fixed: deactivating the plugin removes an object-cache.php drop-in from 1.6.x again, and its config file. The drop-in stays while the Pro add-on is active.

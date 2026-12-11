@@ -2,7 +2,7 @@
 
 = 1.6.0 =
 * Changed: the plugin is now GoPixel Admin Studio, and the slug and text domain are gopixel-admin-studio. The old name held "wp", a term WordPress.org restricts.
-* Upgrade: deactivate and delete the old copy first, then upload this ZIP. Settings, snippets, content types, redirect counts and the object-cache drop-in are kept, and rules that point at the old Studio pages still match.
+* Upgrade: activate this ZIP before you delete the old copy. Deleting the old plugin removes its saved settings. Rules that point at the old Studio pages still match.
 * Compatibility: the Plugin Check reports no errors and no warnings.
 * Fix: [mwp_option] prints fields saved before the Public flag existed, and each field on an options page has a "Show this value with the [mwp_option] shortcode" checkbox.
 * Fix: the redirect list shows how often each rule fired.

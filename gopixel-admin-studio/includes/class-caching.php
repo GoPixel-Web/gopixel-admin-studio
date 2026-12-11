@@ -155,6 +155,7 @@ class Modern_WP_Caching {
             $mobile_suffix = '_mobile';
         }
         // The Pro add-on owns the mobile cache switch and adds its suffix here.
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
         $mobile_suffix = (string) apply_filters('mwp_cache_key_mobile_suffix', $mobile_suffix);
         // Pages rendered for a specific logged-in user must never be served to
         // anyone else, so the user identity is part of the cache key.

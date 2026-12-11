@@ -153,6 +153,7 @@ class Modern_WP_CPT_Fields {
 
         // The Pro add-on draws its own field types (relationship, gallery,
         // flexible content) here. It returns null for every other type.
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
         $pro_html = apply_filters('mwp_field_input_html', null, $f, $val);
         if ($pro_html !== null) {
             return (string) $pro_html;
@@ -264,6 +265,7 @@ class Modern_WP_CPT_Fields {
 
         // The Pro add-on cleans the values of the field types it owns. It
         // returns null when the type belongs to the free plugin.
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
         $pro_value = apply_filters('mwp_sanitize_field_value', null, $f, $raw);
         if ($pro_value !== null) {
             return $pro_value;
@@ -336,6 +338,7 @@ class Modern_WP_CPT_Fields {
         if (empty($fname)) return '';
         // The Pro add-on uses this hook to add the attributes that carry a
         // conditional-logic rule on the row.
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
         $row_attrs = (string) apply_filters('mwp_field_row_attributes', '', $f, $val);
         $html  = '<div class="mwp-field-row" style="margin-bottom: 14px;"' . ($row_attrs !== '' ? ' ' . $row_attrs : '') . '>';
         $html .= '<label style="display:block; font-weight:600; margin-bottom: 4px;">' . esc_html($f['label'] ?? $fname) . '</label>';
