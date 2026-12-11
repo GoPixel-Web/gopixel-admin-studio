@@ -6,7 +6,7 @@ This repository holds the **free edition build only**, at version **1.8.0**.
 
 ## Install
 
-1. Download `gopixel-admin-studio-1.8.0.zip` from [Releases](../../releases/latest), or upload the ZIP in this repository.
+1. Download `gopixel-admin-studio-1.8.0.zip` from [Releases](../../releases/latest).
 2. In WordPress, open **Plugins → Add New → Upload Plugin**, pick the ZIP and press **Install Now**.
 3. Activate the plugin, then open **Admin Studio** in the dashboard menu.
 
@@ -24,9 +24,7 @@ The paid Pro add-on is a separate plugin, built in a separate private repository
 
 ## Checksums
 
-```
-a234d064c5a9e207a050b867ada186a4fa42ca5ea26f33dcdb7a0d4a86f75ea9 *gopixel-admin-studio-1.8.0.zip
-```
+a234d064c5a9e207a050b867ada186a4fa42ca5ea26f33dcdb7a0d4a86f75ea9 gopixel-admin-studio-1.8.0.zip
 
 ## License
 
