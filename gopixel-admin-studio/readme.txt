@@ -5,7 +5,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.3
+Stable tag: 1.8.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +92,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.8.4 =
+* New: a GoPixel Pro screen lists the add-on modules, with one link to the Pro page. A user who looks for upgrade information can now find it.
+
 = 1.8.3 =
 * Fixed: the Studio header prints GoPixel Admin Studio, not the old name.
 
@@ -114,13 +117,7 @@ Older release notes (1.6.0 through 1.0.0) ship in changelog.txt inside the plugi
 
 == Upgrade Notice ==
 
-= 1.8.1 =
-Deactivation cleans up an old object-cache.php drop-in again. PHP snippets and regex, wildcard and 410 redirects need the Pro add-on; a notice lists the ones you saved.
-
-= 1.8.0 =
-Adds the field hooks the Pro add-on 1.1.0 uses. Safe on its own.
-
-= 1.7.0 =
-Cache automation and edge purge moved to the Pro add-on. The disk page cache keeps working on its own, and your settings are kept.
+= 1.8.4 =
+Adds a GoPixel Pro screen with the add-on modules and one link. The free plugin works the same.
 
 

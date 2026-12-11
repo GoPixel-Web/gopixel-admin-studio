@@ -3,7 +3,7 @@
  * Plugin Name:       GoPixel Admin Studio
  * Plugin URI:        https://github.com/GoPixel-Web/gopixel-admin-studio
  * Description:       Supercharge WordPress with an ultra-modern glassmorphism admin panel, Custom Content Types (CPT & custom fields alternative to ACF Pro), security hardening, code snippets manager, login customizer, bloat remover, and maintenance suite.
- * Version:           1.8.3
+ * Version:           1.8.4
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            GoPixel
@@ -61,7 +61,7 @@ if (!function_exists('wp_cache_supports')) {
     }
 }
 
-define('MWPAS_VERSION', '1.8.3');
+define('MWPAS_VERSION', '1.8.4');
 define('MWPAS_PLUGIN_FILE', __FILE__);
 define('MWPAS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('MWPAS_PLUGIN_URL', plugin_dir_url(__FILE__));
@@ -126,7 +126,7 @@ final class Modern_WP_Admin_Studio {
     public static function get_default_config() {
         static $defaults = null;
         if ($defaults === null) {
-            $defaults = json_decode('{"theme":{"enabled":true,"mode":"dark","preset":"cyber-violet","primaryColor":"#8b5cf6","accentColor":"#ec4899","glassBlur":14,"glassOpacity":0.75,"borderOpacity":0.15,"sidebarWidth":260,"isCollapsed":false,"adminLogoUrl":"","adminLogoPosition":"menu-top","customFooterLeft":"Crafted with GoPixel Admin Studio & Toolkit • Supercharged WordPress","customFooterRight":"v1.8.3 Engine • High Performance","enableVibrantGlows":true,"hideWpLogo":false,"hideUpdatesCount":false,"hideCommentsIcon":false,"hideNewContentMenu":false,"hideHowdyGreeting":true,"hideScreenOptions":false,"hideHelpTab":true,"hideAdminBarFrontend":true,"hideAdminBarRoles":["subscriber","customer"],"hideAdminNoticesInDrawer":false,"activePluginsFirst":true,"mediaInfiniteScroll":true},"customBarItems":[],"postTypes":[],"taxonomies":[],"fieldGroups":[{"id":"fg-global-brand","title":"Global Brand Settings","locationPostTypes":[],"locationOptionsPages":["site-global-options"],"integrations":{"bricks":false,"breakdance":false,"oxygen":false,"elementor":false,"wpml":false,"translatePress":false},"fields":[{"id":"brand_name","name":"brand_name","label":"Brand / Company Name","type":"text","required":false,"defaultValue":"GoPixel Studio"},{"id":"brand_tagline","name":"brand_tagline","label":"Tagline","type":"text","instructions":"Short one-liner used in headers and footer areas.","required":false,"defaultValue":"Modern WordPress experiences"},{"id":"accent_color","name":"accent_color","label":"Primary Accent Color","type":"color","required":false,"defaultValue":"#8b5cf6"},{"id":"support_email","name":"support_email","label":"Support Email","type":"text","required":false,"defaultValue":"hello@example.com"},{"id":"footer_note","name":"footer_note","label":"Footer Note","type":"textarea","required":false,"defaultValue":"© 2026 GoPixel Studio — All rights reserved."}]},{"id":"fg-notice-banner","title":"Notice Banner Settings","locationPostTypes":[],"locationOptionsPages":["announcement-bar-settings"],"integrations":{"bricks":false,"breakdance":false,"oxygen":false,"elementor":false,"wpml":false,"translatePress":false},"fields":[{"id":"banner_message","name":"banner_message","label":"Banner Message","type":"text","required":false,"defaultValue":"Spring sale — 20% off all services this week!"},{"id":"banner_cta_label","name":"banner_cta_label","label":"CTA Button Label","type":"text","required":false,"defaultValue":"Book a call"},{"id":"banner_cta_url","name":"banner_cta_url","label":"CTA Button URL","type":"text","required":false,"defaultValue":"https://example.com/contact"},{"id":"banner_bg_color","name":"banner_bg_color","label":"Banner Background","type":"color","required":false,"defaultValue":"#8b5cf6"}]}],"optionsPages":[{"id":"opt-site-settings","menuTitle":"Global Site Options","pageTitle":"Global Website & Brand Settings","slug":"site-global-options","icon":"sliders","capability":"manage_options"},{"id":"opt-announcements","menuTitle":"Notice Banner","pageTitle":"Header Announcement & Alert Bar","slug":"announcement-bar-settings","icon":"bell","capability":"edit_posts"}],"menuRules":[],"whiteLabel":{"enabled":false,"brandName":"","brandUrl":"","brandLogoUrl":"","adminBarLogo":"keep","removeWpBarItems":false,"replaceFooter":false,"footerText":"","hideWpVersion":false,"replaceAdminTitles":false,"replaceWpStrings":false,"replaceLoginBranding":false,"removeLoginBackLink":false,"removeLoginLanguageSwitcher":false,"hideDashboardNews":false,"hideDashboardAtAGlance":false,"removeWelcomePanel":false,"removeUpdateUi":false,"replaceEmailFromName":false,"emailFromName":"","renameStudio":false,"studioName":""},"firewall":{"enabled":false,"mode":"block","countries":[],"message":"Access from your region is not permitted.","useCloudflareHeader":false,"lookupApi":false},"snippets":[],"customAdminCss":"","customFrontendCss":"","customHeadCode":"","customBodyCode":"","customFooterCode":"","customBodyClass":"","adsTxt":"","appAdsTxt":"","robotsTxt":"","redirects":[],"security":{"limitLoginAttempts":false,"maxAttempts":5,"lockoutMinutes":30,"passwordPolicy":{"enabled":false,"minLength":12,"requireUppercase":true,"requireLowercase":true,"requireNumbers":true,"requireSpecialChars":true},"obfuscateAuthorSlugs":false,"obfuscateEmailAddresses":false,"disableXmlRpc":false},"login":{"changeLoginUrl":false,"loginSlug":"admin-portal","loginRedirect404":false,"wooCommerceCompat":true,"loginIdType":"both","useSiteIdentity":true,"customLogoUrl":"","logoPosition":"center","logoWidth":180,"logoHeight":60,"logoUrl":"","enableCustomHtml":false,"customHtmlContent":"","customHtmlPosition":"above-form","backgroundType":"glass","backgroundColor":"#0f172a","backgroundImageUrl":"","dynamicLoginMenuItem":true,"loginMenuText":"Sign In","logoutMenuText":"Sign Out","showRegistrationColumn":true,"showLastLoginColumn":true,"roleRedirects":[],"disabledUserIds":[]},"optimizer":{"disableGutenberg":false,"disableGutenbergPostTypes":[],"disableBlockAssetsFrontend":false,"disableComments":false,"disableCommentsPostTypes":[],"disableRestApiNonAuth":false,"disableFeeds":false,"disableEmbeds":false,"disableAllUpdates":false,"disableAuthorArchives":false,"disableGeneratorMeta":false,"disableVersionNumber":false,"disableWlwManifest":false,"disableRsdLink":false,"disableShortlink":false,"disableDashiconsFrontend":false,"disableEmojis":false,"disableJqueryMigrate":false,"disableBlockWidgetsScreen":false,"disableNativeLazyLoad":false,"disableApplicationPasswords":false,"disableSiteAdminEmailVerification":false,"disableEmailOnPasswordChange":false,"disableFileEditor":false},"caching":{"enablePageCache":false,"cacheTtlHours":24,"cacheMobileSeparately":true,"preloadCache":false,"bypassForLoggedIn":true,"bypassForWooCommerce":true,"excludedUrls":["/cart/*","/checkout/*","/my-account/*","/wp-admin/*","/wp-login.php"],"enableGzip":true,"enableBrotli":true,"enableBrowserCache":true,"browserCacheExpiresDays":1,"enableObjectCache":false,"objectCacheEngine":"redis","objectCacheDropinInstalled":false,"objectCacheNonPersistentGroups":["comment","counts","plugins","themes","userlogins"],"objectCacheTtl":86400,"objectCacheStrictSiteHealth":true,"enableRedis":false,"redisHost":"127.0.0.1","redisPort":6379,"redisPassword":"","redisDatabase":0,"redisTimeout":1,"redisCachePrefix":"mwp_","enableLiteSpeed":false,"litespeedPurgeOnUpdate":true,"litespeedEsi":false,"litespeedVaryMobile":true,"enableMemcached":false,"memcachedHost":"127.0.0.1","memcachedPort":11211,"enableCloudflare":false,"cloudflareZoneId":"","cloudflareApiToken":"","enableVarnish":false,"varnishServerIp":"127.0.0.1","varnishPort":6081,"showPurgeInAdminBar":true,"purgeOnPostUpdate":true,"purgeOnComment":false},"maintenance":{"enabled":false,"pageTitle":"Maintenance Mode • Upgrading Engine","browserTabTitle":"We Will Be Right Back","heading":"Under Scheduled Maintenance","content":"We are currently performing scheduled system updates to enhance performance and security. We will be back online shortly!","bgType":"glass-pattern","bgColor":"#0b0f19","bgImageUrl":"","excludedUrls":["/api/*","/wp-json/*","/webhook/*"],"bypassRoles":["administrator"]},"utilities":{"enableSvgUpload":false,"svgAllowedRoles":["administrator","editor"],"enableAvifUpload":true,"enableContentDuplication":true,"enableDragDropOrder":true,"enableNavMenuDuplicator":true,"redirect404ToHome":false,"redirect404CustomUrl":"/","showSystemSummary":true,"searchEnginesWarning":true,"disabledDashboardWidgets":[]}}', true) ?: [];
+            $defaults = json_decode('{"theme":{"enabled":true,"mode":"dark","preset":"cyber-violet","primaryColor":"#8b5cf6","accentColor":"#ec4899","glassBlur":14,"glassOpacity":0.75,"borderOpacity":0.15,"sidebarWidth":260,"isCollapsed":false,"adminLogoUrl":"","adminLogoPosition":"menu-top","customFooterLeft":"Crafted with GoPixel Admin Studio & Toolkit • Supercharged WordPress","customFooterRight":"v1.8.4 Engine • High Performance","enableVibrantGlows":true,"hideWpLogo":false,"hideUpdatesCount":false,"hideCommentsIcon":false,"hideNewContentMenu":false,"hideHowdyGreeting":true,"hideScreenOptions":false,"hideHelpTab":true,"hideAdminBarFrontend":true,"hideAdminBarRoles":["subscriber","customer"],"hideAdminNoticesInDrawer":false,"activePluginsFirst":true,"mediaInfiniteScroll":true},"customBarItems":[],"postTypes":[],"taxonomies":[],"fieldGroups":[{"id":"fg-global-brand","title":"Global Brand Settings","locationPostTypes":[],"locationOptionsPages":["site-global-options"],"integrations":{"bricks":false,"breakdance":false,"oxygen":false,"elementor":false,"wpml":false,"translatePress":false},"fields":[{"id":"brand_name","name":"brand_name","label":"Brand / Company Name","type":"text","required":false,"defaultValue":"GoPixel Studio"},{"id":"brand_tagline","name":"brand_tagline","label":"Tagline","type":"text","instructions":"Short one-liner used in headers and footer areas.","required":false,"defaultValue":"Modern WordPress experiences"},{"id":"accent_color","name":"accent_color","label":"Primary Accent Color","type":"color","required":false,"defaultValue":"#8b5cf6"},{"id":"support_email","name":"support_email","label":"Support Email","type":"text","required":false,"defaultValue":"hello@example.com"},{"id":"footer_note","name":"footer_note","label":"Footer Note","type":"textarea","required":false,"defaultValue":"© 2026 GoPixel Studio — All rights reserved."}]},{"id":"fg-notice-banner","title":"Notice Banner Settings","locationPostTypes":[],"locationOptionsPages":["announcement-bar-settings"],"integrations":{"bricks":false,"breakdance":false,"oxygen":false,"elementor":false,"wpml":false,"translatePress":false},"fields":[{"id":"banner_message","name":"banner_message","label":"Banner Message","type":"text","required":false,"defaultValue":"Spring sale — 20% off all services this week!"},{"id":"banner_cta_label","name":"banner_cta_label","label":"CTA Button Label","type":"text","required":false,"defaultValue":"Book a call"},{"id":"banner_cta_url","name":"banner_cta_url","label":"CTA Button URL","type":"text","required":false,"defaultValue":"https://example.com/contact"},{"id":"banner_bg_color","name":"banner_bg_color","label":"Banner Background","type":"color","required":false,"defaultValue":"#8b5cf6"}]}],"optionsPages":[{"id":"opt-site-settings","menuTitle":"Global Site Options","pageTitle":"Global Website & Brand Settings","slug":"site-global-options","icon":"sliders","capability":"manage_options"},{"id":"opt-announcements","menuTitle":"Notice Banner","pageTitle":"Header Announcement & Alert Bar","slug":"announcement-bar-settings","icon":"bell","capability":"edit_posts"}],"menuRules":[],"whiteLabel":{"enabled":false,"brandName":"","brandUrl":"","brandLogoUrl":"","adminBarLogo":"keep","removeWpBarItems":false,"replaceFooter":false,"footerText":"","hideWpVersion":false,"replaceAdminTitles":false,"replaceWpStrings":false,"replaceLoginBranding":false,"removeLoginBackLink":false,"removeLoginLanguageSwitcher":false,"hideDashboardNews":false,"hideDashboardAtAGlance":false,"removeWelcomePanel":false,"removeUpdateUi":false,"replaceEmailFromName":false,"emailFromName":"","renameStudio":false,"studioName":""},"firewall":{"enabled":false,"mode":"block","countries":[],"message":"Access from your region is not permitted.","useCloudflareHeader":false,"lookupApi":false},"snippets":[],"customAdminCss":"","customFrontendCss":"","customHeadCode":"","customBodyCode":"","customFooterCode":"","customBodyClass":"","adsTxt":"","appAdsTxt":"","robotsTxt":"","redirects":[],"security":{"limitLoginAttempts":false,"maxAttempts":5,"lockoutMinutes":30,"passwordPolicy":{"enabled":false,"minLength":12,"requireUppercase":true,"requireLowercase":true,"requireNumbers":true,"requireSpecialChars":true},"obfuscateAuthorSlugs":false,"obfuscateEmailAddresses":false,"disableXmlRpc":false},"login":{"changeLoginUrl":false,"loginSlug":"admin-portal","loginRedirect404":false,"wooCommerceCompat":true,"loginIdType":"both","useSiteIdentity":true,"customLogoUrl":"","logoPosition":"center","logoWidth":180,"logoHeight":60,"logoUrl":"","enableCustomHtml":false,"customHtmlContent":"","customHtmlPosition":"above-form","backgroundType":"glass","backgroundColor":"#0f172a","backgroundImageUrl":"","dynamicLoginMenuItem":true,"loginMenuText":"Sign In","logoutMenuText":"Sign Out","showRegistrationColumn":true,"showLastLoginColumn":true,"roleRedirects":[],"disabledUserIds":[]},"optimizer":{"disableGutenberg":false,"disableGutenbergPostTypes":[],"disableBlockAssetsFrontend":false,"disableComments":false,"disableCommentsPostTypes":[],"disableRestApiNonAuth":false,"disableFeeds":false,"disableEmbeds":false,"disableAllUpdates":false,"disableAuthorArchives":false,"disableGeneratorMeta":false,"disableVersionNumber":false,"disableWlwManifest":false,"disableRsdLink":false,"disableShortlink":false,"disableDashiconsFrontend":false,"disableEmojis":false,"disableJqueryMigrate":false,"disableBlockWidgetsScreen":false,"disableNativeLazyLoad":false,"disableApplicationPasswords":false,"disableSiteAdminEmailVerification":false,"disableEmailOnPasswordChange":false,"disableFileEditor":false},"caching":{"enablePageCache":false,"cacheTtlHours":24,"cacheMobileSeparately":true,"preloadCache":false,"bypassForLoggedIn":true,"bypassForWooCommerce":true,"excludedUrls":["/cart/*","/checkout/*","/my-account/*","/wp-admin/*","/wp-login.php"],"enableGzip":true,"enableBrotli":true,"enableBrowserCache":true,"browserCacheExpiresDays":1,"enableObjectCache":false,"objectCacheEngine":"redis","objectCacheDropinInstalled":false,"objectCacheNonPersistentGroups":["comment","counts","plugins","themes","userlogins"],"objectCacheTtl":86400,"objectCacheStrictSiteHealth":true,"enableRedis":false,"redisHost":"127.0.0.1","redisPort":6379,"redisPassword":"","redisDatabase":0,"redisTimeout":1,"redisCachePrefix":"mwp_","enableLiteSpeed":false,"litespeedPurgeOnUpdate":true,"litespeedEsi":false,"litespeedVaryMobile":true,"enableMemcached":false,"memcachedHost":"127.0.0.1","memcachedPort":11211,"enableCloudflare":false,"cloudflareZoneId":"","cloudflareApiToken":"","enableVarnish":false,"varnishServerIp":"127.0.0.1","varnishPort":6081,"showPurgeInAdminBar":true,"purgeOnPostUpdate":true,"purgeOnComment":false},"maintenance":{"enabled":false,"pageTitle":"Maintenance Mode • Upgrading Engine","browserTabTitle":"We Will Be Right Back","heading":"Under Scheduled Maintenance","content":"We are currently performing scheduled system updates to enhance performance and security. We will be back online shortly!","bgType":"glass-pattern","bgColor":"#0b0f19","bgImageUrl":"","excludedUrls":["/api/*","/wp-json/*","/webhook/*"],"bypassRoles":["administrator"]},"utilities":{"enableSvgUpload":false,"svgAllowedRoles":["administrator","editor"],"enableAvifUpload":true,"enableContentDuplication":true,"enableDragDropOrder":true,"enableNavMenuDuplicator":true,"redirect404ToHome":false,"redirect404CustomUrl":"/","showSystemSummary":true,"searchEnginesWarning":true,"disabledDashboardWidgets":[]}}', true) ?: [];
         }
         return $defaults;
     }
@@ -421,6 +421,19 @@ final class Modern_WP_Admin_Studio {
             'gopixel-admin-studio-settings',
             [$this, 'render_settings_page']
         );
+
+        // The Pro add-on registers this same slug with its own screen. Skip
+        // this page while the add-on is active, so the menu has one entry.
+        if (!class_exists('Mwpasp_Pro')) {
+            add_submenu_page(
+                'gopixel-admin-studio',
+                __('GoPixel Admin Studio Pro', 'gopixel-admin-studio'),
+                __('GoPixel Pro', 'gopixel-admin-studio'),
+                'manage_options',
+                'gopixel-admin-studio-pro',
+                [$this, 'render_pro_page']
+            );
+        }
     }
 
     public function handle_settings_save() {
@@ -1113,6 +1126,7 @@ final class Modern_WP_Admin_Studio {
             'maintenance' => ['title' => __('Maintenance & Redirects', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-maintenance', 'icon' => 'dashicons-warning', 'badge' => $maint_active ? 'ACTIVE' : ''],
             'utilities'   => ['title' => __('Utilities & Tools', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-utilities', 'icon' => 'dashicons-admin-tools', 'badge' => ''],
             'settings'    => ['title' => __('Settings & Backup', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-settings', 'icon' => 'dashicons-admin-settings', 'badge' => ''],
+            'pro'         => ['title' => __('GoPixel Pro', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-pro', 'icon' => 'dashicons-star-filled', 'badge' => 'PRO'],
         ];
 
         // With the glass theme off the page sits on the native white admin, so
@@ -4679,6 +4693,60 @@ final class Modern_WP_Admin_Studio {
                     <input type="submit" class="button button-primary" value="<?php esc_attr_e('Save Utilities Settings', 'gopixel-admin-studio'); ?>" />
                 </p>
             </form>
+        </div>
+        <?php
+        echo '</div>';
+    }
+
+    public function render_pro_page() {
+        $this->render_tabs('pro');
+        $pro_features = [
+            ['label' => __('Object cache engines', 'gopixel-admin-studio'), 'detail' => __('Redis, Memcached and APCu behind one drop-in, with Site Health tuning.', 'gopixel-admin-studio')],
+            ['label' => __('Cache automation', 'gopixel-admin-studio'), 'detail' => __('A separate mobile cache, a purge schedule, a warm-up and edge purge when content changes.', 'gopixel-admin-studio')],
+            ['label' => __('Edge purge', 'gopixel-admin-studio'), 'detail' => __('Purge Cloudflare and Varnish. Send LiteSpeed headers, ESI and mobile vary.', 'gopixel-admin-studio')],
+            ['label' => __('Advanced fields', 'gopixel-admin-studio'), 'detail' => __('Relationship, gallery and flexible content fields, a show-if rule on any field, and JSON import of field groups.', 'gopixel-admin-studio')],
+            ['label' => __('PHP snippets', 'gopixel-admin-studio'), 'detail' => __('PHP snippets that run on your server, with a kill switch and the last error on screen.', 'gopixel-admin-studio')],
+            ['label' => __('Advanced security', 'gopixel-admin-studio'), 'detail' => __('Two-factor login, CAPTCHA, the country firewall, an audit log and email alerts.', 'gopixel-admin-studio')],
+            ['label' => __('Advanced redirects', 'gopixel-admin-studio'), 'detail' => __('Regex and wildcard rules, 410 responses, a 404 log with counts and CSV import.', 'gopixel-admin-studio')],
+            ['label' => __('Client mode', 'gopixel-admin-studio'), 'detail' => __('Hide and rename the Studio, role presets and hidden update screens.', 'gopixel-admin-studio')],
+            ['label' => __('Network tools', 'gopixel-admin-studio'), 'detail' => __('A multisite dashboard and per-site settings presets.', 'gopixel-admin-studio')],
+            ['label' => __('Ops tools', 'gopixel-admin-studio'), 'detail' => __('Database and media library tools, and staging helpers.', 'gopixel-admin-studio')],
+        ];
+        ?>
+        <div class="card" style="max-width: 900px; padding: 24px; border-radius: 12px;">
+            <h2><?php esc_html_e('GoPixel Admin Studio Pro', 'gopixel-admin-studio'); ?></h2>
+            <p style="font-size:14px; color:#475569;">
+                <?php esc_html_e('You have the free plugin. Every feature it shows is open: nothing is locked and there is no trial.', 'gopixel-admin-studio'); ?>
+            </p>
+            <p style="font-size:14px; color:#475569;">
+                <?php esc_html_e('Pro is a separate add-on plugin. It needs the free plugin and adds the modules below. Your saved settings stay as they are, so you can add or remove Pro at any time.', 'gopixel-admin-studio'); ?>
+            </p>
+
+            <table class="widefat striped" style="margin: 18px 0 22px;">
+                <thead>
+                    <tr>
+                        <th scope="col"><?php esc_html_e('Pro module', 'gopixel-admin-studio'); ?></th>
+                        <th scope="col"><?php esc_html_e('What it does', 'gopixel-admin-studio'); ?></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($pro_features as $pro_feature) : ?>
+                        <tr>
+                            <td><strong><?php echo esc_html($pro_feature['label']); ?></strong></td>
+                            <td><?php echo esc_html($pro_feature['detail']); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+
+            <p style="margin: 0 0 8px 0;">
+                <a href="<?php echo esc_url('https://gopixel.in/pages/gopixel-admin-studio'); ?>" target="_blank" rel="noopener noreferrer" class="button button-primary">
+                    <?php esc_html_e('Get GoPixel Admin Studio Pro', 'gopixel-admin-studio'); ?>
+                </a>
+            </p>
+            <p style="font-size:12px; color:#64748b; margin: 0;">
+                <?php esc_html_e('Both editions are GPL-2.0-or-later. A Pro licence pays for updates and support, not for the source code.', 'gopixel-admin-studio'); ?>
+            </p>
         </div>
         <?php
         echo '</div>';
