@@ -20,6 +20,7 @@ global $wpdb;
     'mwp_menu_toggler_state',
     'mwp_flush_rewrite_needed',
     'mwp_redirect_hits',
+    'mwp_pro_moved_notice_dismissed',
 ];
 
 if (is_multisite() && function_exists('get_sites') && function_exists('switch_to_blog')) {

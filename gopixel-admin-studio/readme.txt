@@ -5,7 +5,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,7 +70,7 @@ This plugin runs on your own server. Nothing is sent anywhere unless you switch 
 * Country firewall geolocation: opt-in and off by default. Only when you enable the "Fall back to an HTTPS IP geolocation lookup" option is the visitor IP address sent over HTTPS to ipwhois.io (API host ipwho.is), and the country answer is cached for 12 hours. This is the only third-party front-end request the plugin can make. With the option off, or with define('MWPAS_DISABLE_GEO_LOOKUP', true); in wp-config.php, no request is made. Provider terms: https://ipwhois.io/terms and https://ipwhois.io/privacy.
 * Cloudflare and Varnish cache purge: not in this plugin. Only the Pro add-on can send those requests, and its readme lists the endpoints it calls.
 * Google Fonts: not used. Both admin typefaces ship inside the plugin as local WOFF2 files.
-* What is stored on your site: settings and snippets in the options table, and the page/object cache in wp-content/uploads/mwp-cache/. No telemetry, usage data or credentials are sent to the plugin author. Deleting the plugin removes its options, transients, cache files and the object-cache drop-in.
+* What is stored on your site: settings and snippets in the options table, and the page cache in wp-content/uploads/mwp-cache/. No telemetry, usage data or credentials are sent to the plugin author. Deleting the plugin removes its options, transients and cache files. Deactivating it also removes the object-cache.php drop-in that version 1.6.x or earlier installed, unless the Pro add-on is active.
 
 == License ==
 
@@ -92,17 +92,25 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.8.1 =
+* Fixed: deactivating the plugin removes an object-cache.php drop-in from 1.6.x again, and its config file. The drop-in stays while the Pro add-on is active.
+* Changed: a one-time notice lists the saved PHP snippets and regex, wildcard or 410 redirect rules that need the Pro add-on.
+
 = 1.8.0 =
 * New: three filters, so the Pro add-on can add its own field types, clean their values and put a show-if rule on a field row. A site without Pro keeps every basic field type.
 
 = 1.7.0 =
 * Changed: the disk page cache refreshes itself on a post save, a post trash, a theme switch, a plugin activation and an approved comment, so old HTML never stays on disk.
 * Moved: edge purge (Cloudflare, Varnish, LiteSpeed headers and ESI), the separate mobile cache, the purge schedule, the warm-up and the admin bar purge button are in the Pro add-on. Your values are kept and one Pro screen owns them.
+* Moved: PHP snippets and regex, wildcard and 410 redirect rules are in the Pro add-on. Saved ones stay listed but do not run.
 * Note: the purge button now flushes this plugin's own cache files only.
 
 Older release notes (1.6.0 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
 == Upgrade Notice ==
+
+= 1.8.1 =
+Deactivation cleans up an old object-cache.php drop-in again. PHP snippets and regex, wildcard and 410 redirects need the Pro add-on; a notice lists the ones you saved.
 
 = 1.8.0 =
 Adds the field hooks the Pro add-on 1.1.0 uses. Safe on its own.

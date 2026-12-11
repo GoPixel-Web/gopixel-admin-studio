@@ -535,6 +535,39 @@ class Modern_WP_Caching {
         if (function_exists('wp_unschedule_hook')) {
             wp_unschedule_hook('mwp_cache_cleanup');
         }
+
+        // A drop-in written by 1.6.x or earlier loads on every request, so it
+        // must not outlive the plugin. The Pro add-on owns the drop-in now, so
+        // leave it alone while the add-on is active.
+        if (class_exists('Mwpasp_Object_Cache') || defined('MWPASP_PLUGIN_DIR')) {
+            return;
+        }
+
+        $dropin = WP_CONTENT_DIR . '/object-cache.php';
+        if (!file_exists($dropin)) {
+            return;
+        }
+        $code = file_get_contents($dropin);
+        if (!is_string($code)) {
+            return;
+        }
+        // Only this plugin's own files, under the current or the old marker.
+        // A drop-in from another plugin is never touched.
+        $markers = [
+            'GoPixel Admin Studio Persistent Object Cache Drop-in',
+            'GoPixel ' . 'WP Admin Studio Persistent Object Cache Drop-in',
+        ];
+        foreach ($markers as $marker) {
+            if (strpos($code, $marker) !== false) {
+                wp_delete_file($dropin);
+                // The credentials file belongs to the same feature.
+                $config_file = WP_CONTENT_DIR . '/mwp-object-cache-config.php';
+                if (file_exists($config_file)) {
+                    wp_delete_file($config_file);
+                }
+                break;
+            }
+        }
     }
 
 }
