@@ -451,6 +451,26 @@ class Modern_WP_Admin_Theme {
                 background: rgba(255, 255, 255, 0.25);
                 letter-spacing: 0.5px;
             }
+            /* The Pro entry is an upgrade link, not a module. Keep it gold so a
+               user sees it without reading every pill. */
+            .mwp-nav-pill-pro {
+                color: #fbbf24 !important;
+                background: rgba(251, 191, 36, 0.10);
+                border: 1px solid rgba(251, 191, 36, 0.40);
+            }
+            .mwp-nav-pill-pro:hover {
+                background: rgba(251, 191, 36, 0.22) !important;
+                color: #fde68a !important;
+                border-color: rgba(251, 191, 36, 0.75);
+            }
+            .mwp-nav-pill-pro .mwp-pill-badge {
+                background: rgba(251, 191, 36, 0.95);
+                color: #3b2a03;
+            }
+            #adminmenu a[href*="page=gopixel-admin-studio-pro"] {
+                color: #fbbf24 !important;
+                font-weight: 600;
+            }
 
             /* Modern Studio Card Styles */
             .mwp-studio-card {
@@ -963,6 +983,17 @@ class Modern_WP_Admin_Theme {
             body.mwp-theme-light .mwp-nav-pill:hover {
                 background: #f1f5f9 !important;
                 color: #0f172a !important;
+            }
+            .mwp-studio-page-wrap.mwp-mode-light .mwp-nav-pill-pro,
+            body.mwp-theme-light .mwp-nav-pill-pro {
+                color: #b45309 !important;
+                background: #fffbeb !important;
+                border-color: #fcd34d !important;
+            }
+            .mwp-studio-page-wrap.mwp-mode-light .mwp-nav-pill-pro .mwp-pill-badge,
+            body.mwp-theme-light .mwp-nav-pill-pro .mwp-pill-badge {
+                background: #fcd34d !important;
+                color: #3b2a03 !important;
             }
             .mwp-studio-page-wrap.mwp-mode-light .mwp-studio-card,
             body.mwp-theme-light .mwp-studio-card {
@@ -3354,7 +3385,7 @@ class Modern_WP_Admin_Theme {
         if ($brand !== '' && defined('MWPAS_VERSION')) {
             return esc_html($brand . ' • v' . MWPAS_VERSION);
         }
-        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.4 Engine • High Performance');
+        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.5 Engine • High Performance');
     }
 
     public static function sort_active_plugins_first($plugins) {
