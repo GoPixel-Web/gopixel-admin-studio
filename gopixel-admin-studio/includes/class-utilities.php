@@ -672,7 +672,7 @@ class Modern_WP_WhiteLabel {
         return $name !== '' ? $name : self::brand_name();
     }
 
-    public static function studio_label($default = 'WP Modern Admin Studio') {
+    public static function studio_label($default = 'GoPixel Admin Studio') {
         if (empty(self::$setting['renameStudio'])) {
             return $default;
         }

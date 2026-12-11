@@ -5,7 +5,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.2
+Stable tag: 1.8.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,11 +92,14 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.8.3 =
+* Fixed: the Studio header prints GoPixel Admin Studio, not the old name.
+
 = 1.8.2 =
 * Changed: a dismiss without manage_options shows a 403; the 1.6.0 note no longer says to delete the old copy.
 
 = 1.8.1 =
-* Fixed: deactivating the plugin removes an object-cache.php drop-in from 1.6.x again, and its config file. The drop-in stays while the Pro add-on is active.
+* Fixed: deactivating the plugin removes an object-cache.php drop-in from 1.6.x, and its config file. The drop-in stays while the Pro add-on is active.
 * Changed: a one-time notice lists the saved PHP snippets and regex, wildcard or 410 redirect rules that need the Pro add-on.
 
 = 1.8.0 =
@@ -106,7 +109,6 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Changed: the disk page cache refreshes itself on a post save, a post trash, a theme switch, a plugin activation and an approved comment, so old HTML never stays on disk.
 * Moved: edge purge (Cloudflare, Varnish, LiteSpeed headers and ESI), the separate mobile cache, the purge schedule, the warm-up and the admin bar purge button are in the Pro add-on. Your values are kept and one Pro screen owns them.
 * Moved: PHP snippets and regex, wildcard and 410 redirect rules are in the Pro add-on. Saved ones stay listed but do not run.
-* Note: the purge button now flushes this plugin's own cache files only.
 
 Older release notes (1.6.0 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
