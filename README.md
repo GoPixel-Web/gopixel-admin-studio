@@ -2,11 +2,11 @@
 
 WordPress admin plugin: a modern admin theme, custom post types with a field builder, security tools, a bloat cleaner, a disk page cache and white label.
 
-This repository holds the **free edition build only**, at version **1.8.5**.
+This repository holds the **free edition build only**, at version **1.8.6**.
 
 ## Install
 
-1. Download `gopixel-admin-studio-1.8.5.zip` from [Releases](../../releases/latest).
+1. Download `gopixel-admin-studio-1.8.6.zip` from [Releases](../../releases/latest).
 2. In WordPress, open **Plugins → Add New → Upload Plugin**, pick the ZIP and press **Install Now**.
 3. Activate the plugin, then open **Admin Studio** in the dashboard menu.
 
@@ -15,7 +15,7 @@ Needs WordPress 6.0 or newer and PHP 7.4 or newer.
 ## What is in this repository
 
 - `gopixel-admin-studio/` — the free plugin files, exactly as the ZIP ships them.
-- `gopixel-admin-studio-1.8.5.zip` — the installable build.
+- `gopixel-admin-studio-1.8.6.zip` — the installable build.
 - `SHA256SUMS` — the checksum of that ZIP.
 
 The free edition works alone. It needs no add-on, no trial and no key.
@@ -24,7 +24,7 @@ The paid Pro add-on is a separate plugin, built in a separate private repository
 
 ## Checksums
 
-004393b0491d90bbb97f22cd61865d17b8debbd3c341165e70305e2d5fd2f42c  gopixel-admin-studio-1.8.5.zip
+7c964826bcdd4c2c69deb23f6d03b9859a5d5d98e1b32bf10f3b5e1b8548a2ef  gopixel-admin-studio-1.8.6.zip
 
 ## License
 

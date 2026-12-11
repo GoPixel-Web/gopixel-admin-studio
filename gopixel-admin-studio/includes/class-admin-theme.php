@@ -471,6 +471,16 @@ class Modern_WP_Admin_Theme {
                 color: #fbbf24 !important;
                 font-weight: 600;
             }
+            /* The light theme paints the menu white and sets its own link
+               colour, so gold needs a darker shade and a closer selector. */
+            body.wp-admin.mwp-theme-active.mwp-theme-light #adminmenu .wp-submenu a[href*="page=gopixel-admin-studio-pro"],
+            body.wp-admin.mwp-theme-active.mwp-theme-light #adminmenu .wp-submenu li.current a[href*="page=gopixel-admin-studio-pro"] {
+                color: #b45309 !important;
+            }
+            body.wp-admin.mwp-theme-active.mwp-theme-light #adminmenu .wp-submenu a[href*="page=gopixel-admin-studio-pro"]:hover,
+            body.wp-admin.mwp-theme-active.mwp-theme-light #adminmenu .wp-submenu a[href*="page=gopixel-admin-studio-pro"]:focus {
+                color: #92400e !important;
+            }
 
             /* Modern Studio Card Styles */
             .mwp-studio-card {
@@ -3385,7 +3395,7 @@ class Modern_WP_Admin_Theme {
         if ($brand !== '' && defined('MWPAS_VERSION')) {
             return esc_html($brand . ' • v' . MWPAS_VERSION);
         }
-        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.5 Engine • High Performance');
+        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.6 Engine • High Performance');
     }
 
     public static function sort_active_plugins_first($plugins) {

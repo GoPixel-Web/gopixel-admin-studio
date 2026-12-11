@@ -5,7 +5,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.5
+Stable tag: 1.8.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,8 +92,11 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.8.6 =
+* Fixed: the GoPixel Pro link is readable in the light admin theme.
+
 = 1.8.5 =
-* New: the GoPixel Pro screen compares the free plugin with Pro, area by area. The GoPixel Pro link is gold in the admin menu and the Studio nav bar.
+* New: the GoPixel Pro screen compares the free plugin with Pro, area by area. The GoPixel Pro link is gold in the menu and the Studio nav bar.
 
 = 1.8.4 =
 * New: a GoPixel Pro screen lists the add-on modules, with one link to the Pro page.
@@ -120,7 +123,7 @@ Older release notes (1.6.0 through 1.0.0) ship in changelog.txt inside the plugi
 
 == Upgrade Notice ==
 
-= 1.8.5 =
-The GoPixel Pro screen shows what the free plugin does, and what Pro adds. The free plugin works the same.
+= 1.8.6 =
+The GoPixel Pro link is readable in the light admin theme.
 
 
