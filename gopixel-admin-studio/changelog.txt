@@ -284,7 +284,7 @@
 = 1.0.0 =
 * Official 1.0 release of GoPixel Admin Studio & Toolkit.
 * Rebranded to GoPixel Admin Studio & Toolkit with full GPLv2+ WordPress.org directory compliance.
-* Visual Custom Post Types (CPT) and Custom Field Groups (ACF Pro alternative) with Gutenberg & REST API integration.
+* Visual Custom Post Types (CPT) and custom field groups with Gutenberg & REST API integration.
 * Ultra-modern glassmorphism admin panel with customizable Lite and Dark modes.
 * Comprehensive Security Hardening suite (login cloaking, brute force limiter, 2FA, password policy).
 * Built-in Code Snippets Manager and Performance Optimizer.

@@ -1,11 +1,10 @@
 === GoPixel Admin Studio ===
 Contributors: gopixel
-Donate link: https://gopixel.in
 Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.6
+Stable tag: 1.8.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +91,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.8.7 =
+* Changed: the description and the field group card no longer name another plugin.
+
 = 1.8.6 =
 * Fixed: the GoPixel Pro link is readable in the light admin theme.
 
@@ -105,11 +107,11 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Fixed: the Studio header prints GoPixel Admin Studio, not the old name.
 
 = 1.8.2 =
-* Changed: a dismiss without manage_options shows a 403; the 1.6.0 note no longer says to delete the old copy.
+* Changed: a dismiss without manage_options shows a 403.
 
 = 1.8.1 =
 * Fixed: deactivating the plugin removes an object-cache.php drop-in from 1.6.x, and its config file. The drop-in stays while the Pro add-on is active.
-* Changed: a one-time notice lists the saved PHP snippets and regex, wildcard or 410 redirect rules that need the Pro add-on.
+* Changed: a one-time notice lists the saved snippets and redirect rules that need Pro.
 
 = 1.8.0 =
 * New: three filters, so the Pro add-on can add its own field types, clean their values and put a show-if rule on a field row. A site without Pro keeps every basic field type.
