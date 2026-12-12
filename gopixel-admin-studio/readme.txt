@@ -1,10 +1,10 @@
 === GoPixel Admin Studio ===
-Contributors: kiranmishra, gopixel
+Contributors: gopixel
 Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.8
+Stable tag: 1.8.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.8.9 =
+* Changed: the readme lists one contributor.
+
 = 1.8.8 =
 * Changed: the GoPixel Pro screen marks the modules that Pro does not ship yet as coming soon.
 * Changed: the readme names the geolocation provider ipwho.is everywhere.
@@ -129,6 +132,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 Older release notes (1.6.0 through 1.0.0) ship in changelog.txt inside the plugin ZIP.
 
 == Upgrade Notice ==
+
+= 1.8.9 =
+The readme lists one contributor.
 
 = 1.8.8 =
 The GoPixel Pro screen marks the modules that Pro does not ship yet as coming soon.
