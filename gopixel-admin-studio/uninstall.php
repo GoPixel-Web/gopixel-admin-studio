@@ -6,7 +6,7 @@
  * Removes this plugin's options, transients, managed object-cache drop-in and
  * cache directory. Posts, terms, media and user accounts are never touched.
  */
-if (!defined('WP_UNINSTALL_PLUGIN')) {
+if (!defined('WP_UNINSTALL_PLUGIN') || !defined('ABSPATH')) {
     exit;
 }
 
