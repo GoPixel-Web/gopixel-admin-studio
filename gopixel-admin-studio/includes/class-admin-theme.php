@@ -3401,7 +3401,7 @@ class Modern_WP_Admin_Theme {
         if ($brand !== '' && defined('MWPAS_VERSION')) {
             return esc_html($brand . ' • v' . MWPAS_VERSION);
         }
-        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.10 Engine • High Performance');
+        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.12 Engine • High Performance');
     }
 
     public static function sort_active_plugins_first($plugins) {

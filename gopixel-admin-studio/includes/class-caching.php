@@ -54,7 +54,7 @@ class Modern_WP_Caching {
 
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         $caching = (array) ($config['caching'] ?? []);
-        $ttl_seconds = max(3600, min(12, intval($caching['cacheTtlHours'] ?? 24)) * 3600);
+        $ttl_seconds = max(3600, min(12, intval($caching['cacheTtlHours'] ?? 12)) * 3600);
         $max_entries = max(100, absint($caching['maxCacheEntries'] ?? 5000));
         $now = time();
         $kept = [];
@@ -283,7 +283,7 @@ class Modern_WP_Caching {
         // Capped at 12 hours: a cached page can carry a form nonce, and a nonce
         // stops validating after two 12-hour ticks. A longer TTL would serve a
         // page whose nonce is already invalid.
-        $ttl_seconds = max(3600, min(12, intval($caching['cacheTtlHours'] ?? 24)) * 3600);
+        $ttl_seconds = max(3600, min(12, intval($caching['cacheTtlHours'] ?? 12)) * 3600);
 
         if (file_exists($file)) {
             $mtime = @filemtime($file);
@@ -389,7 +389,7 @@ class Modern_WP_Caching {
             // A copy stored by a browser can never be purged from the server, so
             // it must not outlive the page cache entry it was generated from.
             if (!empty($caching['enablePageCache'])) {
-                $seconds = min($seconds, max(3600, intval($caching['cacheTtlHours'] ?? 24) * 3600));
+                $seconds = min($seconds, max(3600, intval($caching['cacheTtlHours'] ?? 12) * 3600));
             }
             header('Cache-Control: public, max-age=' . $seconds . ', stale-while-revalidate=600');
             header('Expires: ' . gmdate('D, d M Y H:i:s', time() + $seconds) . ' GMT');

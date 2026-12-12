@@ -507,12 +507,12 @@ class Modern_WP_Utilities {
         $post = get_post($post_id);
         if (!$post) return;
         if (!current_user_can('edit_post', $post_id)) {
-            wp_die(esc_html__('You do not have permission to duplicate this item.', 'gopixel-admin-studio'));
+            wp_die(esc_html__('You do not have permission to duplicate this item.', 'gopixel-admin-studio'), '', ['response' => 403]);
         }
         // Editing an item is not enough: the user must be allowed to create one too.
         $post_type_object = get_post_type_object($post->post_type);
         if (!$post_type_object || empty($post_type_object->cap->create_posts) || !current_user_can($post_type_object->cap->create_posts)) {
-            wp_die(esc_html__('You do not have permission to create new items of this type.', 'gopixel-admin-studio'));
+            wp_die(esc_html__('You do not have permission to create new items of this type.', 'gopixel-admin-studio'), '', ['response' => 403]);
         }
 
         $new_post = [

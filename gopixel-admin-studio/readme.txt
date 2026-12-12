@@ -4,7 +4,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.10
+Stable tag: 1.8.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,36 +91,42 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.8.12 =
+* Changed: page cache lifetime defaults to 12 hours, the most it keeps.
+
+= 1.8.11 =
+* Changed: a refused duplicate answers with HTTP 403.
+
 = 1.8.10 =
-* Fixed: a page for a logged-in user was marked public to the LiteSpeed cache. It is no-cache now.
+* Fixed: a page for a logged-in user was public to LiteSpeed. It is no-cache now.
 * Fixed: a redirect target keeps a dollar sign that is not a group reference, such as /shop/?now=$price.
-* Fixed: the page cache screen shows an error when wp-content/uploads is not writable.
+* Fixed: the cache screen shows an error when uploads is not writable.
 * Fixed: the cache lifetime is 1 to 12 hours, in the form and in the save.
-* Fixed: a duplicate needs the create permission of its post type.
-* Fixed: drag-and-drop order saves for the post type on screen, not always for pages.
-* Fixed: uninstall removes the object cache config file only when this plugin wrote it.
-* Changed: the 404 log writes once per path per minute, not on every request.
-* Changed: the front-end cache colours print only when the admin bar shows.
+* Fixed: a duplicate needs the create permission.
+* Fixed: drag-and-drop order saves for the post type on screen.
+* Fixed: uninstall removes the cache config file only when this plugin wrote it.
+* Changed: the 404 log writes once per path per minute.
+* Changed: cache colours print only when the admin bar shows.
 
 = 1.8.9 =
 * Changed: the readme lists one contributor.
 
 = 1.8.8 =
-* Changed: the GoPixel Pro screen marks the modules that Pro does not ship yet as coming soon.
-* Changed: the readme names the geolocation provider ipwho.is everywhere.
+* Changed: the Pro screen marks missing modules as coming soon.
+* Changed: the readme names ipwho.is.
 * Fixed: uninstall.php stops when ABSPATH is missing.
 
 = 1.8.7 =
-* Changed: the description and the field group card no longer name another plugin.
+* Changed: the description no longer names another plugin.
 
 = 1.8.6 =
 * Fixed: the GoPixel Pro link is readable in the light admin theme.
 
 = 1.8.5 =
-* New: a GoPixel Pro screen compares the free plugin with Pro. The Pro link is gold in the menu and nav bar.
+* New: a Pro screen compares the free plugin with Pro.
 
 = 1.8.4 =
-* New: a GoPixel Pro screen lists the add-on modules, with one link to the Pro page.
+* New: a Pro screen lists the add-on modules and links to the Pro page.
 
 = 1.8.3 =
 * Fixed: the Studio header prints GoPixel Admin Studio, not the old name.
@@ -130,7 +136,7 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 = 1.8.1 =
 * Fixed: deactivation removes the 1.6.x object-cache.php drop-in and its config file, but keeps it while Pro is active.
-* Changed: a one-time notice lists the saved snippets and redirect rules that need Pro.
+* Changed: a notice lists the saved snippets and redirect rules that need Pro.
 
 = 1.8.0 =
 * New: three filters, so the Pro add-on can add its own field types and a show-if rule.
@@ -138,6 +144,12 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 Older notes (1.7.0 and older) are in changelog.txt in the ZIP.
 
 == Upgrade Notice ==
+
+= 1.8.12 =
+Page cache lifetime defaults to 12 hours, the most it keeps.
+
+= 1.8.11 =
+A refused duplicate answers with 403.
 
 = 1.8.10 =
 Private pages go to LiteSpeed as no-cache. The 404 log writes once per path per minute. Cache lifetime is 1 to 12 hours.
