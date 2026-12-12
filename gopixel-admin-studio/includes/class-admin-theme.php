@@ -28,6 +28,7 @@ class Modern_WP_Admin_Theme {
         add_action('admin_bar_menu', [__CLASS__, 'customize_admin_bar'], 999);
         add_action('wp_before_admin_bar_render', [__CLASS__, 'remove_howdy_late'], 999);
         add_action('admin_head', [__CLASS__, 'inject_dynamic_glass_css']);
+        // On the front end the block only styles the admin bar.
         add_action('wp_head', [__CLASS__, 'inject_dynamic_glass_css']);
 
         // Ensure assets and classes are loaded for Studio pages, full theme, and maintenance alert
@@ -90,6 +91,11 @@ class Modern_WP_Admin_Theme {
     }
 
     public static function inject_dynamic_glass_css() {
+        // A visitor without the admin bar gets no value from this block, only bytes.
+        if (!is_admin() && !(function_exists('is_admin_bar_showing') && is_admin_bar_showing())) {
+            return;
+        }
+
         $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
         $theme = $config['theme'] ?? [];
         $is_theme_enabled = self::is_enabled();
@@ -3395,7 +3401,7 @@ class Modern_WP_Admin_Theme {
         if ($brand !== '' && defined('MWPAS_VERSION')) {
             return esc_html($brand . ' • v' . MWPAS_VERSION);
         }
-        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.9 Engine • High Performance');
+        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.10 Engine • High Performance');
     }
 
     public static function sort_active_plugins_first($plugins) {

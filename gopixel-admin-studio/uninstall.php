@@ -106,5 +106,9 @@ if (file_exists($mwp_dropin)) {
 
 $mwp_cache_config = WP_CONTENT_DIR . '/mwp-object-cache-config.php';
 if (file_exists($mwp_cache_config)) {
-    wp_delete_file($mwp_cache_config);
+    // Only remove the file this plugin wrote. Another plugin may own that name.
+    $mwp_cache_config_code = @file_get_contents($mwp_cache_config);
+    if (is_string($mwp_cache_config_code) && strpos($mwp_cache_config_code, 'GoPixel') !== false) {
+        wp_delete_file($mwp_cache_config);
+    }
 }

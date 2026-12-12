@@ -139,7 +139,8 @@ class Modern_WP_Utilities {
         wp_register_script('mwp-sort-order', false, ['jquery', 'jquery-ui-sortable'], MWPAS_VERSION, true);
         wp_enqueue_script('mwp-sort-order');
         wp_localize_script('mwp-sort-order', 'MWP_SORT', [
-            'nonce' => wp_create_nonce('mwp_sort_nonce'),
+            'nonce'     => wp_create_nonce('mwp_sort_nonce'),
+            'post_type' => $screen->post_type,
         ]);
         add_action('admin_print_footer_scripts', [__CLASS__, 'print_drag_drop_footer_script'], 99);
     }
@@ -177,6 +178,7 @@ class Modern_WP_Utilities {
                     $.post(ajaxurl, {
                         action: 'mwp_update_menu_order',
                         nonce: MWP_SORT.nonce,
+                        post_type: MWP_SORT.post_type,
                         ids: ids
                     });
                 }
@@ -506,6 +508,11 @@ class Modern_WP_Utilities {
         if (!$post) return;
         if (!current_user_can('edit_post', $post_id)) {
             wp_die(esc_html__('You do not have permission to duplicate this item.', 'gopixel-admin-studio'));
+        }
+        // Editing an item is not enough: the user must be allowed to create one too.
+        $post_type_object = get_post_type_object($post->post_type);
+        if (!$post_type_object || empty($post_type_object->cap->create_posts) || !current_user_can($post_type_object->cap->create_posts)) {
+            wp_die(esc_html__('You do not have permission to create new items of this type.', 'gopixel-admin-studio'));
         }
 
         $new_post = [

@@ -1,5 +1,10 @@
 === Changelog (older releases) ===
 
+= 1.7.0 =
+* Changed: the disk page cache refreshes itself on a post save, post trash, theme switch, plugin activation and an approved comment.
+* Moved: edge purge (Cloudflare, Varnish, LiteSpeed headers and ESI), the separate mobile cache, the purge schedule, the warm-up and the admin bar purge button are in the Pro add-on. Your values are kept and one Pro screen owns them.
+* Moved: PHP snippets and regex, wildcard and 410 redirect rules are in the Pro add-on. Saved ones stay listed but do not run.
+
 = 1.6.0 =
 * Changed: the plugin is now GoPixel Admin Studio, and the slug and text domain are gopixel-admin-studio. The old name held "wp", a term WordPress.org restricts.
 * Upgrade: activate this ZIP before you delete the old copy. Deleting the old plugin removes its saved settings. Rules that point at the old Studio pages still match.

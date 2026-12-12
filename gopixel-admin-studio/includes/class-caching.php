@@ -91,6 +91,27 @@ class Modern_WP_Caching {
         return trailingslashit($base) . 'mwp-cache/';
     }
 
+    /**
+     * True when the cache folder exists (or can be made) and accepts files.
+     * A read-only uploads folder used to make the page cache fail without a word.
+     */
+    public static function is_cache_dir_writable() {
+        $dir = self::get_cache_dir_path();
+        if (!file_exists($dir) && !wp_mkdir_p($dir)) {
+            return false;
+        }
+        if (!is_dir($dir)) {
+            return false;
+        }
+        // A real write is the test that matches what the cache then does.
+        $probe = $dir . 'write-test-' . wp_generate_password(6, false) . '.tmp';
+        if (@file_put_contents($probe, 'ok') === false) {
+            return false;
+        }
+        wp_delete_file($probe);
+        return true;
+    }
+
     public static function get_cache_dir() {
         if (self::$cache_dir === null) {
             self::$cache_dir = self::get_cache_dir_path();
@@ -561,10 +582,14 @@ class Modern_WP_Caching {
         foreach ($markers as $marker) {
             if (strpos($code, $marker) !== false) {
                 wp_delete_file($dropin);
-                // The credentials file belongs to the same feature.
+                // The credentials file belongs to the same feature. Only remove
+                // it when it carries our marker, never a file from another plugin.
                 $config_file = WP_CONTENT_DIR . '/mwp-object-cache-config.php';
                 if (file_exists($config_file)) {
-                    wp_delete_file($config_file);
+                    $config_code = @file_get_contents($config_file);
+                    if (is_string($config_code) && strpos($config_code, 'GoPixel') !== false) {
+                        wp_delete_file($config_file);
+                    }
                 }
                 break;
             }
