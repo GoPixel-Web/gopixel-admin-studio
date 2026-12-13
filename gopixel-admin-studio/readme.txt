@@ -4,7 +4,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.13
+Stable tag: 1.8.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,10 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.8.14 =
+* Changed: these notes list only this plugin's fixes. The Pro fixes are in the Pro add-on notes.
+* Fixed: the cache folder write test runs only when page caching is on.
+
 = 1.8.13 =
 * Fixed: a page cache lifetime saved above 12 hours by an older version shows 12 on the screen and runs as 12.
 
@@ -101,14 +105,11 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Changed: a refused duplicate answers with HTTP 403.
 
 = 1.8.10 =
-* Fixed: a page for a logged-in user was public to LiteSpeed. It is no-cache now.
-* Fixed: a redirect target keeps a dollar sign that is not a group reference, such as /shop/?now=$price.
 * Fixed: the cache screen shows an error when uploads is not writable.
 * Fixed: the cache lifetime is 1 to 12 hours, in the form and in the save.
 * Fixed: a duplicate needs the create permission.
 * Fixed: drag-and-drop order saves for the post type on screen.
 * Fixed: uninstall removes the cache config file only when this plugin wrote it.
-* Changed: the 404 log writes once per path per minute.
 * Changed: cache colours print only when the admin bar shows.
 
 = 1.8.9 =
@@ -123,6 +124,9 @@ Older notes (1.8.7 and older) are in changelog.txt in the ZIP.
 
 == Upgrade Notice ==
 
+= 1.8.14 =
+The cache folder write test runs only when page caching is on.
+
 = 1.8.13 =
 A page cache lifetime saved above 12 hours now shows 12.
 
@@ -133,6 +137,6 @@ Page cache lifetime defaults to 12 hours, the most it keeps.
 A refused duplicate answers with 403.
 
 = 1.8.10 =
-Private pages go to LiteSpeed as no-cache. The 404 log writes once per path per minute. Cache lifetime is 1 to 12 hours.
+Cache lifetime is 1 to 12 hours. The cache screen warns when uploads is not writable.
 
 
