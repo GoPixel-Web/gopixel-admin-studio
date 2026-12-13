@@ -3392,7 +3392,7 @@ class Modern_WP_Admin_Theme {
         if ($brand !== '') {
             return esc_html($brand);
         }
-        return esc_html($config['theme']['customFooterLeft'] ?? 'Crafted with GoPixel Admin Studio & Toolkit • Supercharged WordPress');
+        return esc_html($config['theme']['customFooterLeft'] ?? 'Crafted with GoPixel Admin Studio • Supercharged WordPress');
     }
 
     public static function custom_footer_right() {
@@ -3401,7 +3401,7 @@ class Modern_WP_Admin_Theme {
         if ($brand !== '' && defined('MWPAS_VERSION')) {
             return esc_html($brand . ' • v' . MWPAS_VERSION);
         }
-        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.14 Engine • High Performance');
+        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.15 Engine • High Performance');
     }
 
     public static function sort_active_plugins_first($plugins) {

@@ -4,7 +4,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.14
+Stable tag: 1.8.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 7. The branded 503 page visitors see while maintenance mode is on.
 
 == Changelog ==
+
+= 1.8.15 =
+* Fixed: the Theme & Presets card shows the 12 presets that the theme screen offers.
 
 = 1.8.14 =
 * Changed: these notes list only this plugin's fixes. The Pro fixes are in the Pro add-on notes.
