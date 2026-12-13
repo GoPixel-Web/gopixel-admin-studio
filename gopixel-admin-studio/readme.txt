@@ -4,7 +4,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.12
+Stable tag: 1.8.13
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -91,6 +91,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.8.13 =
+* Fixed: a page cache lifetime saved above 12 hours by an older version shows 12 on the screen and runs as 12.
+
 = 1.8.12 =
 * Changed: page cache lifetime defaults to 12 hours, the most it keeps.
 
@@ -116,34 +119,12 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Changed: the readme names ipwho.is.
 * Fixed: uninstall.php stops when ABSPATH is missing.
 
-= 1.8.7 =
-* Changed: the description no longer names another plugin.
-
-= 1.8.6 =
-* Fixed: the GoPixel Pro link is readable in the light admin theme.
-
-= 1.8.5 =
-* New: a Pro screen compares the free plugin with Pro.
-
-= 1.8.4 =
-* New: a Pro screen lists the add-on modules and links to the Pro page.
-
-= 1.8.3 =
-* Fixed: the Studio header prints GoPixel Admin Studio, not the old name.
-
-= 1.8.2 =
-* Changed: a dismiss without manage_options shows a 403.
-
-= 1.8.1 =
-* Fixed: deactivation removes the 1.6.x object-cache.php drop-in and its config file, but keeps it while Pro is active.
-* Changed: a notice lists the saved snippets and redirect rules that need Pro.
-
-= 1.8.0 =
-* New: three filters, so the Pro add-on can add its own field types and a show-if rule.
-
-Older notes (1.7.0 and older) are in changelog.txt in the ZIP.
+Older notes (1.8.7 and older) are in changelog.txt in the ZIP.
 
 == Upgrade Notice ==
+
+= 1.8.13 =
+A page cache lifetime saved above 12 hours now shows 12.
 
 = 1.8.12 =
 Page cache lifetime defaults to 12 hours, the most it keeps.

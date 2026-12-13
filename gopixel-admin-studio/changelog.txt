@@ -1,5 +1,30 @@
 === Changelog (older releases) ===
 
+= 1.8.7 =
+* Changed: the description no longer names another plugin.
+
+= 1.8.6 =
+* Fixed: the GoPixel Pro link is readable in the light admin theme.
+
+= 1.8.5 =
+* New: a Pro screen compares the free plugin with Pro.
+
+= 1.8.4 =
+* New: a Pro screen lists the add-on modules and links to the Pro page.
+
+= 1.8.3 =
+* Fixed: the Studio header prints GoPixel Admin Studio, not the old name.
+
+= 1.8.2 =
+* Changed: a dismiss without manage_options shows a 403.
+
+= 1.8.1 =
+* Fixed: deactivation removes the 1.6.x object-cache.php drop-in and its config file, but keeps it while Pro is active.
+* Changed: a notice lists the saved snippets and redirect rules that need Pro.
+
+= 1.8.0 =
+* New: three filters, so the Pro add-on can add its own field types and a show-if rule.
+
 = 1.7.0 =
 * Changed: the disk page cache refreshes itself on a post save, post trash, theme switch, plugin activation and an approved comment.
 * Moved: edge purge (Cloudflare, Varnish, LiteSpeed headers and ESI), the separate mobile cache, the purge schedule, the warm-up and the admin bar purge button are in the Pro add-on. Your values are kept and one Pro screen owns them.
