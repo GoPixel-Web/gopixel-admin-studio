@@ -1,7 +1,7 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-class Modern_WP_Maintenance_Redirects {
+class MWPAS_Maintenance_Redirects {
     private static $banner_rendered = false;
 
     public static function init() {
@@ -10,14 +10,14 @@ class Modern_WP_Maintenance_Redirects {
         add_action('template_redirect', [__CLASS__, 'handle_404_redirect'], 999);
         add_action('admin_notices', [__CLASS__, 'show_maintenance_admin_notice']);
         add_action('admin_bar_menu', [__CLASS__, 'add_maintenance_admin_bar_node'], 25);
-        add_action('admin_head', [__CLASS__, 'inject_maintenance_admin_bar_styles']);
-        add_action('wp_head', [__CLASS__, 'inject_maintenance_admin_bar_styles']);
-        add_action('wp_ajax_mwp_deactivate_maintenance', [__CLASS__, 'ajax_deactivate_maintenance']);
-        add_action('admin_post_mwp_deactivate_maintenance', [__CLASS__, 'admin_post_deactivate_maintenance']);
+        add_action('admin_enqueue_scripts', [__CLASS__, 'inject_maintenance_admin_bar_styles']);
+        add_action('wp_enqueue_scripts', [__CLASS__, 'inject_maintenance_admin_bar_styles']);
+        add_action('wp_ajax_mwpas_deactivate_maintenance', [__CLASS__, 'ajax_deactivate_maintenance']);
+        add_action('admin_post_mwpas_deactivate_maintenance', [__CLASS__, 'admin_post_deactivate_maintenance']);
     }
 
     public static function handle_redirects() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $rules = (array) ($config['redirects'] ?? []);
         // Compare the path, not the full REQUEST_URI: /old?utm_source=x used to
         // miss an exact /old rule.
@@ -37,13 +37,6 @@ class Modern_WP_Maintenance_Redirects {
                 $code = 301;
             }
             if (empty($source) || empty($target)) continue;
-
-            // Regex, wildcard and 410 rules belong to the Pro add-on. Skip
-            // them here, so the free plugin only fires plain path rules and a
-            // site without Pro falls back to those.
-            if (!empty($rule['isRegex']) || !empty($rule['isWildcard']) || $code === 410) {
-                continue;
-            }
 
             // An exact rule matches the path with or without a trailing slash,
             // and ignores the query string.
@@ -67,20 +60,20 @@ class Modern_WP_Maintenance_Redirects {
         if ($rule_id === '') return;
         add_action('shutdown', function () use ($rule_id) {
             // A separate, non-autoloaded option: a redirect hit must never write
-            // the whole settings option (snippets included) over an admin save.
-            $hits = get_option('mwp_redirect_hits', []);
+            // the whole settings option (field groups and rules included) over an admin save.
+            $hits = get_option('mwpas_redirect_hits', []);
             if (!is_array($hits)) {
                 $hits = [];
             }
             $hits[$rule_id] = absint($hits[$rule_id] ?? 0) + 1;
-            update_option('mwp_redirect_hits', $hits, false);
+            update_option('mwpas_redirect_hits', $hits, false);
         });
     }
 
     public static function handle_maintenance_mode() {
         if (current_user_can('manage_options')) return;
 
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $m = $config['maintenance'] ?? [];
         if (empty($m['enabled'])) return;
 
@@ -130,7 +123,9 @@ class Modern_WP_Maintenance_Redirects {
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <title><?php echo esc_html($m['browserTabTitle'] ?? 'Maintenance Mode'); ?></title>
-            <style>
+            <?php
+            ob_start();
+            ?>
                 body {
                     margin: 0;
                     padding: 0;
@@ -210,7 +205,9 @@ class Modern_WP_Maintenance_Redirects {
                     font-size: 13px;
                     margin-bottom: 20px;
                 }
-            </style>
+            <?php
+            MWPAS_Admin_Studio::print_inline_style('mwpas-maintenance-page', (string) ob_get_clean());
+            ?>
         </head>
         <body>
             <div class="glass-box">
@@ -230,7 +227,7 @@ class Modern_WP_Maintenance_Redirects {
 
     public static function handle_404_redirect() {
         if (is_404()) {
-            $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+            $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
             if (!empty($config['utilities']['redirect404ToHome'])) {
                 $target = $config['utilities']['redirect404CustomUrl'] ?? '/';
                 wp_safe_redirect(home_url($target), 301);
@@ -243,7 +240,7 @@ class Modern_WP_Maintenance_Redirects {
         if (!current_user_can('manage_options')) return;
         if (self::$banner_rendered) return;
 
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $m = (array) ($config['maintenance'] ?? []);
         if (empty($m['enabled'])) return;
 
@@ -253,7 +250,7 @@ class Modern_WP_Maintenance_Redirects {
         }
 
         self::$banner_rendered = true;
-        $nonce = wp_create_nonce('mwp_studio_settings_action');
+        $nonce = wp_create_nonce('mwpas_studio_settings_action');
         ?>
         <div id="mwp-maintenance-alert-banner" class="notice notice-error mwp-maintenance-notice mwp-critical-notice" data-mwp-notice="maintenance" style="display:block !important; visibility:visible !important; position:relative !important; z-index:99999 !important; margin:16px 20px 16px 0 !important; background:linear-gradient(135deg, #b91c1c 0%, #991b1b 100%) !important; border:1px solid #ef4444 !important; border-radius:14px !important; color:#ffffff !important; padding:14px 20px !important; box-shadow:0 8px 28px rgba(185, 28, 28, 0.45) !important;">
             <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
@@ -279,8 +276,8 @@ class Modern_WP_Maintenance_Redirects {
                         <?php esc_html_e('Deactivate Now', 'gopixel-admin-studio'); ?>
                     </button>
                     <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display:none;" class="mwp-fallback-deactivate-form">
-                        <input type="hidden" name="action" value="mwp_deactivate_maintenance" />
-                        <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
+                        <input type="hidden" name="action" value="mwpas_deactivate_maintenance" />
+                        <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
                     </form>
                 </div>
             </div>
@@ -292,16 +289,16 @@ class Modern_WP_Maintenance_Redirects {
         if (!current_user_can('manage_options')) {
             wp_send_json_error(['message' => __('Unauthorized permission', 'gopixel-admin-studio')]);
         }
-        $nonce_raw = $GLOBALS['mwpas_input']['post']['nonce'] ?? $GLOBALS['mwpas_input']['post']['mwp_studio_nonce'] ?? '';
+        $nonce_raw = $GLOBALS['mwpas_input']['post']['nonce'] ?? $GLOBALS['mwpas_input']['post']['mwpas_studio_nonce'] ?? '';
         $nonce = sanitize_text_field(is_string($nonce_raw) ? wp_unslash($nonce_raw) : '');
-        if (!wp_verify_nonce($nonce, 'mwp_studio_settings_action')) {
+        if (!wp_verify_nonce($nonce, 'mwpas_studio_settings_action')) {
             wp_send_json_error(['message' => __('Security token expired. Please reload.', 'gopixel-admin-studio')]);
         }
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $config['maintenance']['enabled'] = false;
-        update_option('modern_wp_admin_config', $config);
-        if (class_exists('Modern_WP_Caching')) {
-            Modern_WP_Caching::purge_all_cache();
+        update_option('mwpas_config', $config);
+        if (class_exists('MWPAS_Caching')) {
+            MWPAS_Caching::purge_all_cache();
         }
         wp_send_json_success(['message' => __('Maintenance Mode deactivated! Website is now public and live for all visitors.', 'gopixel-admin-studio')]);
     }
@@ -310,21 +307,21 @@ class Modern_WP_Maintenance_Redirects {
         if (!current_user_can('manage_options')) {
             wp_die(esc_html__('Permission denied.', 'gopixel-admin-studio'));
         }
-        check_admin_referer('mwp_studio_settings_action', 'mwp_studio_nonce');
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        check_admin_referer('mwpas_studio_settings_action', 'mwpas_studio_nonce');
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $config['maintenance']['enabled'] = false;
-        update_option('modern_wp_admin_config', $config);
-        if (class_exists('Modern_WP_Caching')) {
-            Modern_WP_Caching::purge_all_cache();
+        update_option('mwpas_config', $config);
+        if (class_exists('MWPAS_Caching')) {
+            MWPAS_Caching::purge_all_cache();
         }
         $redirect = wp_get_referer() ?: admin_url('admin.php?page=gopixel-admin-studio-maintenance');
-        wp_safe_redirect(add_query_arg('mwp_maint_deactivated', '1', $redirect));
+        wp_safe_redirect(add_query_arg('mwpas_maint_deactivated', '1', $redirect));
         exit;
     }
 
     public static function add_maintenance_admin_bar_node($wp_admin_bar) {
         if (!is_object($wp_admin_bar) || !method_exists($wp_admin_bar, 'add_node')) return;
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $m = (array) ($config['maintenance'] ?? []);
         if (empty($m['enabled'])) return;
 
@@ -348,11 +345,11 @@ class Modern_WP_Maintenance_Redirects {
     }
 
     public static function inject_maintenance_admin_bar_styles() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $m = (array) ($config['maintenance'] ?? []);
         if (empty($m['enabled'])) return;
+        ob_start();
         ?>
-        <style id="mwp-maintenance-adminbar-css">
             #wpadminbar #wp-admin-bar-mwp-maintenance-mode-alert,
             body #wpadminbar #wp-admin-bar-mwp-maintenance-mode-alert,
             #wpadminbar #wp-admin-bar-mwp-maintenance-warning,
@@ -406,7 +403,8 @@ class Modern_WP_Maintenance_Redirects {
                 border-color: #991b1b !important;
                 box-shadow: 0 2px 6px rgba(185, 28, 28, 0.6) !important;
             }
-        </style>
         <?php
+        $mwpas_bar_css = (string) ob_get_clean();
+        MWPAS_Admin_Studio::add_inline_style('mwpas-maintenance-bar', $mwpas_bar_css);
     }
 }

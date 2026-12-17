@@ -1,9 +1,9 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-class Modern_WP_Optimizer {
+class MWPAS_Optimizer {
     public static function init() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $opt = $config['optimizer'] ?? [];
 
         if (!empty($opt['disableGeneratorMeta'])) {
@@ -141,8 +141,8 @@ class Modern_WP_Optimizer {
         }
         if (!empty($opt['disableAuthorArchives'])) {
             add_action('template_redirect', function() {
-                if (is_author() && class_exists('Modern_WP_Security') && method_exists('Modern_WP_Security', 'obfuscate_author_archives')) {
-                    Modern_WP_Security::obfuscate_author_archives();
+                if (is_author() && class_exists('MWPAS_Security') && method_exists('MWPAS_Security', 'obfuscate_author_archives')) {
+                    MWPAS_Security::obfuscate_author_archives();
                 } elseif (is_author()) {
                     global $wp_query;
                     if ($wp_query && method_exists($wp_query, 'set_404')) {

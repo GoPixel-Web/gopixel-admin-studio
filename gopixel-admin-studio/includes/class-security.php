@@ -1,9 +1,9 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-class Modern_WP_Security {
+class MWPAS_Security {
     public static function init() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $sec = $config['security'] ?? [];
         $login = $config['login'] ?? [];
 
@@ -19,7 +19,7 @@ class Modern_WP_Security {
             // answer. Close the endpoint itself for the setting to mean
             // "XML-RPC off". The filter is the documented break-glass switch.
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
-            if (apply_filters('mwp_block_xmlrpc_requests', true)) {
+            if (apply_filters('mwpas_block_xmlrpc_requests', true)) {
                 add_action('init', [__CLASS__, 'block_xmlrpc_requests'], 1);
             }
         }
@@ -59,7 +59,7 @@ class Modern_WP_Security {
         }
 
         // Visual Login Customizer (Logo with positioning, HTML Editor, Custom Atmosphere)
-        add_action('login_head', [__CLASS__, 'render_login_styles']);
+        add_action('login_enqueue_scripts', [__CLASS__, 'render_login_styles']);
         add_filter('login_headerurl', [__CLASS__, 'filter_login_headerurl']);
         add_filter('login_headertext', [__CLASS__, 'filter_login_headertext']);
         add_filter('login_message', [__CLASS__, 'filter_login_message']);
@@ -72,13 +72,13 @@ class Modern_WP_Security {
      * Runs before WordPress parses the request, replies 403 in plain text and
      * never boots the XML-RPC server. Logged-in users are not exempt: the
      * setting disables the endpoint for everyone. Use the
-     * mwp_block_xmlrpc_requests filter to turn this off in an emergency.
+     * mwpas_block_xmlrpc_requests filter to turn this off in an emergency.
      */
     public static function block_xmlrpc_requests() {
         if (empty($GLOBALS['mwpas_input']['server']['REQUEST_URI'])) {
             return;
         }
-        $path = wp_parse_url(wp_unslash($GLOBALS['mwpas_input']['server']['REQUEST_URI']), PHP_URL_PATH);
+        $path = wp_parse_url((string) $GLOBALS['mwpas_input']['server']['REQUEST_URI'], PHP_URL_PATH);
         if (!is_string($path) || $path === '') {
             return;
         }
@@ -109,7 +109,7 @@ class Modern_WP_Security {
             return;
         }
 
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $fw = $config['firewall'] ?? [];
         if (empty($fw['enabled'])) {
             return;
@@ -166,9 +166,9 @@ class Modern_WP_Security {
             return false;
         }
         // Cloudflare edge ranges (https://www.cloudflare.com/ips/). Refresh
-        // through the mwp_cloudflare_ip_ranges filter without editing the plugin.
+        // through the mwpas_cloudflare_ip_ranges filter without editing the plugin.
         // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
-        $ranges = (array) apply_filters('mwp_cloudflare_ip_ranges', [
+        $ranges = (array) apply_filters('mwpas_cloudflare_ip_ranges', [
             '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22',
             '141.101.64.0/18', '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20',
             '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
@@ -222,10 +222,10 @@ class Modern_WP_Security {
             return '';
         }
         // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
-        if (!apply_filters('mwp_geo_lookup_enabled', true, $ip)) {
+        if (!apply_filters('mwpas_geo_lookup_enabled', true, $ip)) {
             return '';
         }
-        $key = 'mwp_geo_' . md5($ip);
+        $key = 'mwpas_geo_' . md5($ip);
         $cached = get_transient($key);
         if (is_string($cached) && $cached !== '') {
             return $cached === 'FAIL' ? '' : $cached;
@@ -258,12 +258,12 @@ class Modern_WP_Security {
     }
 
     public static function get_custom_login_slug() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $slug = sanitize_title($config['login']['loginSlug'] ?? 'admin-portal');
         // Also applies to slugs arriving through config import, not just the
         // settings form.
-        if (class_exists('Modern_WP_Admin_Studio')) {
-            return Modern_WP_Admin_Studio::sanitize_login_slug($slug);
+        if (class_exists('MWPAS_Admin_Studio')) {
+            return MWPAS_Admin_Studio::sanitize_login_slug($slug);
         }
         return $slug ?: 'admin-portal';
     }
@@ -321,7 +321,7 @@ class Modern_WP_Security {
             return;
         }
 
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         if (!empty($config['login']['loginRedirect404'])) {
             status_header(404);
             nocache_headers();
@@ -353,7 +353,7 @@ class Modern_WP_Security {
         if (is_wp_error($user)) {
             return $user;
         }
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $type = $config['login']['loginIdType'] ?? 'both';
         if ($type === 'username' && is_email($username)) {
             return new WP_Error('invalid_username', __('Login via email address is disabled. Please use your username.', 'gopixel-admin-studio'));
@@ -367,7 +367,7 @@ class Modern_WP_Security {
         if ('default' !== $domain || 'Username or Email Address' !== $text) {
             return $translated;
         }
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $type = $config['login']['loginIdType'] ?? 'both';
         if ($type === 'email') {
             return 'Email Address';
@@ -385,7 +385,7 @@ class Modern_WP_Security {
      * locked-out pair even when the supplied password is correct.
      */
     public static function check_login_attempts($user, $username, $password) {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $sec = $config['security'] ?? [];
         $lockout_mins = max(1, absint($sec['lockoutMinutes'] ?? 30));
         $max_attempts = max(1, absint($sec['maxAttempts'] ?? 5));
@@ -403,14 +403,14 @@ class Modern_WP_Security {
         $user_key = self::login_username_key($username);
         $user_max = max($max_attempts * 3, 15);
 
-        if (get_transient('mwp_login_lock_' . $key) || get_transient('mwp_login_lock_' . $user_key)) {
+        if (get_transient('mwpas_login_lock_' . $key) || get_transient('mwpas_login_lock_' . $user_key)) {
             /* translators: %d: number of minutes until the lockout ends. */
-            return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-admin-studio'), $lockout_mins));
+            return new WP_Error('mwpas_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-admin-studio'), $lockout_mins));
         }
 
         if ($user instanceof WP_User) {
-            delete_transient('mwp_login_fails_' . $key);
-            delete_transient('mwp_login_fails_' . $user_key);
+            delete_transient('mwpas_login_fails_' . $key);
+            delete_transient('mwpas_login_fails_' . $user_key);
             return $user;
         }
 
@@ -418,27 +418,27 @@ class Modern_WP_Security {
             return $user;
         }
 
-        $attempts = (int) get_transient('mwp_login_fails_' . $key) + 1;
-        $user_attempts = (int) get_transient('mwp_login_fails_' . $user_key) + 1;
+        $attempts = (int) get_transient('mwpas_login_fails_' . $key) + 1;
+        $user_attempts = (int) get_transient('mwpas_login_fails_' . $user_key) + 1;
         // Set only the lock that this counter trips. Setting the username-wide
         // lock from the per-IP counter let anyone lock the real administrator
         // out of every IP with a few wrong guesses from one address.
         if ($user_attempts >= $user_max) {
-            set_transient('mwp_login_lock_' . $user_key, 1, $lockout_mins * MINUTE_IN_SECONDS);
-            delete_transient('mwp_login_fails_' . $key);
-            delete_transient('mwp_login_fails_' . $user_key);
+            set_transient('mwpas_login_lock_' . $user_key, 1, $lockout_mins * MINUTE_IN_SECONDS);
+            delete_transient('mwpas_login_fails_' . $key);
+            delete_transient('mwpas_login_fails_' . $user_key);
             /* translators: %d: number of minutes until the lockout ends. */
-            return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-admin-studio'), $lockout_mins));
+            return new WP_Error('mwpas_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-admin-studio'), $lockout_mins));
         }
         if ($attempts >= $max_attempts) {
-            set_transient('mwp_login_lock_' . $key, 1, $lockout_mins * MINUTE_IN_SECONDS);
-            delete_transient('mwp_login_fails_' . $key);
-            delete_transient('mwp_login_fails_' . $user_key);
+            set_transient('mwpas_login_lock_' . $key, 1, $lockout_mins * MINUTE_IN_SECONDS);
+            delete_transient('mwpas_login_fails_' . $key);
+            delete_transient('mwpas_login_fails_' . $user_key);
             /* translators: %d: number of minutes until the lockout ends. */
-            return new WP_Error('mwp_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-admin-studio'), $lockout_mins));
+            return new WP_Error('mwpas_locked_out', sprintf(__('Too many failed login attempts. Try again in %d minutes.', 'gopixel-admin-studio'), $lockout_mins));
         }
-        set_transient('mwp_login_fails_' . $key, $attempts, $lockout_mins * MINUTE_IN_SECONDS);
-        set_transient('mwp_login_fails_' . $user_key, $user_attempts, $lockout_mins * MINUTE_IN_SECONDS);
+        set_transient('mwpas_login_fails_' . $key, $attempts, $lockout_mins * MINUTE_IN_SECONDS);
+        set_transient('mwpas_login_fails_' . $user_key, $user_attempts, $lockout_mins * MINUTE_IN_SECONDS);
 
         return $user;
     }
@@ -449,10 +449,10 @@ class Modern_WP_Security {
         }
         $key = self::login_attempt_key($user_login);
         $user_key = self::login_username_key($user_login);
-        delete_transient('mwp_login_fails_' . $key);
-        delete_transient('mwp_login_lock_' . $key);
-        delete_transient('mwp_login_fails_' . $user_key);
-        delete_transient('mwp_login_lock_' . $user_key);
+        delete_transient('mwpas_login_fails_' . $key);
+        delete_transient('mwpas_login_lock_' . $key);
+        delete_transient('mwpas_login_fails_' . $user_key);
+        delete_transient('mwpas_login_lock_' . $user_key);
     }
 
     private static function login_attempt_key($username) {
@@ -466,7 +466,7 @@ class Modern_WP_Security {
     /**
      * The client address for rate limiting. REMOTE_ADDR is the only value a
      * visitor cannot forge. A site behind a proxy or load balancer can list the
-     * proxy addresses with the mwp_trusted_proxies filter (or the
+     * proxy addresses with the mwpas_trusted_proxies filter (or the
      * MWP_TRUSTED_PROXIES constant); only then is X-Forwarded-For read, and only
      * the right-most address that is not itself a trusted proxy is used.
      */
@@ -474,7 +474,7 @@ class Modern_WP_Security {
         $remote = isset($GLOBALS['mwpas_input']['server']['REMOTE_ADDR']) ? (string) $GLOBALS['mwpas_input']['server']['REMOTE_ADDR'] : '0.0.0.0';
         $trusted = defined('MWP_TRUSTED_PROXIES') ? (array) MWP_TRUSTED_PROXIES : [];
         // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
-        $trusted = (array) apply_filters('mwp_trusted_proxies', $trusted);
+        $trusted = (array) apply_filters('mwpas_trusted_proxies', $trusted);
         $trusted = array_filter(array_map('trim', array_map('strval', $trusted)));
         if (empty($trusted) || !in_array($remote, $trusted, true)) {
             return $remote;
@@ -506,11 +506,11 @@ class Modern_WP_Security {
         if (empty($GLOBALS['mwpas_input']['post']['pass1']) || !is_string($GLOBALS['mwpas_input']['post']['pass1'])) {
             return;
         }
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $policy = $config['security']['passwordPolicy'] ?? [];
         $min_len = max(6, absint($policy['minLength'] ?? 12));
 
-        $pass = wp_unslash((string) $GLOBALS['mwpas_input']['post']['pass1']);
+        $pass = (string) $GLOBALS['mwpas_input']['post']['pass1'];
         // Characters, not bytes: "pässwörd" is eight characters but more bytes.
         $pass_length = function_exists('mb_strlen') ? mb_strlen($pass, 'UTF-8') : strlen($pass);
         if ($pass_length < $min_len) {
@@ -598,7 +598,7 @@ class Modern_WP_Security {
     }
 
     public static function render_login_styles() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $login = $config['login'] ?? [];
         $theme = $config['theme'] ?? [];
 
@@ -611,8 +611,8 @@ class Modern_WP_Security {
         $bg_type = $login['backgroundType'] ?? 'glass';
         $bg_img = !empty($login['backgroundImageUrl']) ? $login['backgroundImageUrl'] : '';
 
+        ob_start();
         ?>
-        <style id="mwp-login-customizer-css">
             body.login {
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
                 min-height: 100vh !important;
@@ -781,12 +781,13 @@ class Modern_WP_Security {
                 font-size: 13px;
                 line-height: 1.5;
             }
-        </style>
         <?php
+        $mwpas_login_css = (string) ob_get_clean();
+        MWPAS_Admin_Studio::add_inline_style('mwpas-login', $mwpas_login_css);
     }
 
     public static function filter_login_headerurl($url) {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $target = $config['login']['logoUrl'] ?? '';
         return !empty($target) ? esc_url($target) : home_url('/');
     }
@@ -796,20 +797,20 @@ class Modern_WP_Security {
     }
 
     public static function filter_login_message($message) {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $login = $config['login'] ?? [];
         if (!empty($login['enableCustomHtml']) && ($login['customHtmlPosition'] ?? 'above-form') === 'above-form' && !empty($login['customHtmlContent'])) {
-            $message = $message . '<div class="mwp-custom-login-html mwp-html-above" style="margin-bottom: 20px;">' . $login['customHtmlContent'] . '</div>';
+            $message = $message . '<div class="mwp-custom-login-html mwp-html-above" style="margin-bottom: 20px;">' . wp_kses_post($login['customHtmlContent']) . '</div>';
         }
         return $message;
     }
 
     public static function render_login_footer() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $login = $config['login'] ?? [];
         if (!empty($login['enableCustomHtml']) && ($login['customHtmlPosition'] ?? 'above-form') === 'below-form' && !empty($login['customHtmlContent'])) {
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- administrator login HTML, sanitized on save.
-            echo '<div class="mwp-custom-login-html mwp-html-below" style="max-width: 380px; margin: 16px auto 24px auto; text-align: center;">' . $login['customHtmlContent'] . '</div>';
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- login HTML, filtered with wp_kses_post() on output.
+            echo '<div class="mwp-custom-login-html mwp-html-below" style="max-width: 380px; margin: 16px auto 24px auto; text-align: center;">' . wp_kses_post($login['customHtmlContent']) . '</div>';
         }
     }
 }

@@ -1,14 +1,14 @@
 === GoPixel Admin Studio ===
 Contributors: gopixel
 Tags: admin theme, dark mode, custom post types, security, cache
-Requires at least: 6.0
+Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.8.15
+Stable tag: 1.9.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Glassmorphism admin theme with custom post types, custom fields, security hardening, code snippets, caching and white label tools.
+Glassmorphism admin theme with custom post types, custom fields, security hardening, page caching and white label tools.
 
 == Description ==
 
@@ -21,7 +21,6 @@ GoPixel Admin Studio completely redesigns the WordPress administrative panel wit
 * Security Suite: Change login URL, limit login attempts, password policy, XML-RPC protection.
 * Optimizer: Disable Gutenberg, REST API non-auth, feeds, embeds, and 15+ smaller components.
 * Caching & Acceleration: disk page caching, Gzip/Brotli compression, a one-click purge and automatic cache invalidation on content changes. Edge purge (Cloudflare, Varnish, LiteSpeed), the separate mobile cache, the object cache engines and the purge schedule are in the Pro add-on.
-* Code Snippets manager: CSS, JS and HTML by location, plus global admin and frontend CSS and head/body/footer code. PHP snippets are in the Pro add-on.
 * Maintenance Mode & 301/302 Redirect Manager for plain paths. Regex, wildcard, 410, the 404 log and CSV import are in the Pro add-on.
 * White Label: an opt-in layer that replaces WordPress branding with your own name, logo, footer, login branding and email sender. Every area has its own switch and the master switch is off by default.
 
@@ -33,11 +32,11 @@ GoPixel Admin Studio completely redesigns the WordPress administrative panel wit
 
 == Frequently Asked Questions ==
 
-= Does this work with WordPress 6.7+? =
-Yes. The plugin supports WordPress 6.0 and newer and was tested up to WordPress 7.2.
+= Does this work with WordPress 6.9+? =
+Yes. The plugin supports WordPress 6.9 and newer and was tested up to WordPress 7.2.
 
 = Can I use this on multisite? =
-Yes, per site. Activate the plugin on each site you want to customize: settings, snippets, fields and caching are stored per site. There is no network-wide settings screen, and the plugin does not claim network activation (Network: false).
+Yes, per site. Activate the plugin on each site you want to customize: settings, field groups and caching are stored per site. There is no network-wide settings screen, and the plugin does not claim network activation (Network: false).
 
 = Where is persistent object caching? =
 The object cache engines (Redis, Memcached, APCu and a file store) are in the GoPixel Admin Studio Pro add-on. The free plugin shows whether a drop-in is installed.
@@ -48,19 +47,13 @@ No. The custom login slug hides the default entrance from bots and scanners that
 = Does the country firewall send visitor IPs to a third party? =
 Only if you switch it on. The "Fall back to an HTTPS IP geolocation lookup" option ships disabled, so a new install makes no such request; when you enable it and a request carries no Cloudflare header, the visitor IP is sent over HTTPS to ipwho.is and the answer is cached for 12 hours. The Privacy section lists the details and the kill switch.
 
-= Do I have to configure my web server for the cache?
-No, but it is recommended on Nginx. Rendered pages live in wp-content/uploads/mwp-cache/ next to .htaccess, web.config and index.php guards. Apache and IIS act on those files; Nginx ignores them, so add this to your server block and reload:
-location ^~ /wp-content/uploads/mwp-cache/ { deny all; return 403; }
+= Do I have to configure my web server for the cache? =
+No, but it is recommended on Nginx. Rendered pages live in wp-content/uploads/gopixel-admin-studio/ next to .htaccess, web.config and index.php guards. Apache and IIS act on those files; Nginx ignores them, so add this to your server block and reload:
+location ^~ /wp-content/uploads/gopixel-admin-studio/ { deny all; return 403; }
 Cache file names are salted HMACs and cannot be guessed, so this is defence in depth rather than the only protection.
 
 = Are cached pages served to logged-in users? =
 No, by default. "Bypass cache for logged-in administrators and users" ships enabled, so a request with a login cookie skips the page cache; only anonymous visitors get cached HTML. Clearing the checkbox caches pages for signed-in users too, which suits a membership site without per-user markup - but anything rendered from the current user can then leak between accounts. Object-cache entries that hold a PHP object are discarded and recomputed, not instantiated.
-
-= Is the PHP snippet box sandboxed? =
-No, and it cannot be. A PHP snippet runs through eval() with the same privileges as WordPress itself, so it is equivalent to editing a plugin file: it can read the database, write files and take the whole site down. It is gated in three ways - creating, importing or enabling a PHP snippet requires the unfiltered_html capability (plus manage_options for the Studio screen), the runtime checks the same gates before every eval(), and define('MWPAS_DISABLE_PHP_SNIPPETS', true); in wp-config.php switches the whole feature off so a broken snippet is recoverable without touching the database. It is still not a security boundary. Type CSS, JS or HTML snippets instead unless you specifically need PHP.
-
-= Where are the PHP snippets? =
-In the Pro add-on. PHP runs raw code on your server, so it ships as a separate plugin with its own kill switch: define('MWPAS_DISABLE_PHP_SNIPPETS', true); in wp-config.php stops every PHP snippet at once. CSS, JavaScript and HTML snippets stay in this plugin.
 
 == Privacy ==
 
@@ -69,7 +62,7 @@ This plugin runs on your own server. Nothing is sent anywhere unless you switch 
 * Country firewall geolocation: opt-in and off by default. Only when you enable the "Fall back to an HTTPS IP geolocation lookup" option is the visitor IP address sent over HTTPS to ipwho.is, and the country answer is cached for 12 hours. This is the only third-party front-end request the plugin can make. With the option off, or with define('MWPAS_DISABLE_GEO_LOOKUP', true); in wp-config.php, no request is made. Provider terms: https://ipwhois.io/terms and https://ipwhois.io/privacy.
 * Cloudflare and Varnish cache purge: not in this plugin. Only the Pro add-on can send those requests, and its readme lists the endpoints it calls.
 * Google Fonts: not used. Both admin typefaces ship inside the plugin as local WOFF2 files.
-* What is stored on your site: settings and snippets in the options table, and the page cache in wp-content/uploads/mwp-cache/. No telemetry, usage data or credentials are sent to the plugin author. Deleting the plugin removes its options, transients and cache files. Deactivating it also removes the object-cache.php drop-in that version 1.6.x or earlier installed, unless the Pro add-on is active.
+* What is stored on your site: settings in the options table, and the page cache in wp-content/uploads/gopixel-admin-studio/. No telemetry, usage data or credentials are sent to the plugin author. Deleting the plugin removes its options, transients and cache files. Deactivating it also removes the object-cache.php drop-in that version 1.6.x or earlier installed, unless the Pro add-on is active.
 
 == License ==
 
@@ -91,6 +84,29 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.9.5 =
+* Fixed: Plugin Check warnings for saved login HTML, maintenance content and the import JSON field.
+
+= 1.9.4 =
+* Changed: the option shortcode is [mwpas_option] only.
+
+= 1.9.3 =
+* Changed: the custom fields REST route is /wp-json/mwpas/v1/fields/{post_id}.
+* Changed: custom field values use the _mwpas_ post meta prefix; saved values move on update.
+* Fixed: the host is cleaned as plain text, so the login preview URL is correct.
+* Fixed: the redirect screen no longer says Pro rules show in the free list.
+
+= 1.9.2 =
+* Changed: saved settings hold only the cache keys this plugin defines. The old mobile cache switch moves to Pro 1.1.4, which keeps it in its own option.
+
+= 1.9.1 =
+* Security: login and maintenance HTML goes through wp_kses_post() on save and on output.
+* Security: the settings import sanitizes every value with the same rules as a form save; unknown keys are dropped.
+* Security: the request copy has no exception; markup and JSON fields are read from the raw request and sanitized at the point of use.
+* Changed: options, transients, hooks, shortcodes and script handles use the mwpas_ prefix; saved settings move on update. Cache folder: wp-content/uploads/gopixel-admin-studio/.
+* Changed: the wp_cache_* polyfills left the plugin; the object-cache drop-in holds them.
+* Changed: the free plugin no longer reads or lists Pro redirect rules.
+
 = 1.8.15 =
 * Fixed: the Theme & Presets card shows the 12 presets that the theme screen offers.
 
@@ -99,7 +115,7 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Fixed: the cache folder write test runs only when page caching is on.
 
 = 1.8.13 =
-* Fixed: a page cache lifetime saved above 12 hours by an older version shows 12 on the screen and runs as 12.
+* Fixed: a saved page cache lifetime above 12 hours shows 12 and runs as 12.
 
 = 1.8.12 =
 * Changed: page cache lifetime defaults to 12 hours, the most it keeps.
@@ -115,9 +131,6 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 * Fixed: uninstall removes the cache config file only when this plugin wrote it.
 * Changed: cache colours print only when the admin bar shows.
 
-= 1.8.9 =
-* Changed: the readme lists one contributor.
-
 = 1.8.8 =
 * Changed: the Pro screen marks missing modules as coming soon.
 * Changed: the readme names ipwho.is.
@@ -127,19 +140,19 @@ Older notes (1.8.7 and older) are in changelog.txt in the ZIP.
 
 == Upgrade Notice ==
 
-= 1.8.14 =
-The cache folder write test runs only when page caching is on.
+= 1.9.5 =
+Plugin Check cleanup only. No setting changes.
 
-= 1.8.13 =
-A page cache lifetime saved above 12 hours now shows 12.
+= 1.9.4 =
+The option shortcode is [mwpas_option] only.
 
-= 1.8.12 =
-Page cache lifetime defaults to 12 hours, the most it keeps.
+= 1.9.3 =
+Post meta keys move to _mwpas_ on update, and the REST route is now /wp-json/mwpas/v1/.
 
-= 1.8.11 =
-A refused duplicate answers with 403.
+= 1.9.2 =
+Saved settings are cleaned of cache keys this plugin does not use. Your other settings stay.
 
-= 1.8.10 =
-Cache lifetime is 1 to 12 hours. The cache screen warns when uploads is not writable.
+= 1.9.1 =
+This release removes the snippet manager, custom CSS and the code fields, and needs WordPress 6.9 or newer. Saved settings and rules are kept.
 
 

@@ -1,5 +1,15 @@
 === Changelog (older releases) ===
 
+= 1.9.0 =
+* Removed: the snippet manager, custom CSS, head, body and footer code, body class, robots.txt and ads.txt. No code is inserted into a page.
+* Changed: every style goes through the WordPress style API; no inline style element of its own.
+* Changed: styles load on the enqueue hooks (admin_enqueue_scripts, wp_enqueue_scripts, login_enqueue_scripts) instead of the head hooks.
+* Changed: the page cache uses the WordPress 6.9 template output buffer. The plugin needs WordPress 6.9 or newer.
+* Changed: the main menu sits at position 81, below the core menus.
+* Fixed: the request copy every handler reads is sanitized once on load; the settings import payload is decoded and type checked.
+* Fixed: the cache folder path comes from wp_upload_dir() only, and a failed SVG cleanup write stops the upload.
+* Fixed: the readme cache FAQ heading, the copy that described the removed snippet manager, and the mobile cache mention.
+
 = 1.8.7 =
 * Changed: the description no longer names another plugin.
 
@@ -34,7 +44,7 @@
 * Changed: the plugin is now GoPixel Admin Studio, and the slug and text domain are gopixel-admin-studio. The old name held "wp", a term WordPress.org restricts.
 * Upgrade: activate this ZIP before you delete the old copy. Deleting the old plugin removes its saved settings. Rules that point at the old Studio pages still match.
 * Compatibility: the Plugin Check reports no errors and no warnings.
-* Fix: [mwp_option] prints fields saved before the Public flag existed, and each field on an options page has a "Show this value with the [mwp_option] shortcode" checkbox.
+* Fix: [mwpas_option] prints fields saved before the Public flag existed, and each field on an options page has a "Show this value with the [mwpas_option] shortcode" checkbox.
 * Fix: the redirect list shows how often each rule fired.
 * Fix: turning page caching off removes the daily cache cleanup job at once.
 
@@ -47,10 +57,10 @@
 * Fix: the login limiter sets only the lock that tripped, so wrong guesses from one IP cannot lock the account on every IP.
 * Fix: expired Brotli cache files are deleted, the daily cleanup cron runs only with page caching on, and deactivation and uninstall remove it.
 * Fix: redirect hits use their own option, a post save also purges its category, tag and author archives, later blog pages and its old URL, and maintenance exclusions also match a trailing slash.
-* Note: [mwp_option] prints only fields marked Public. Tick Public on each field you print.
+* Note: [mwpas_option] prints only fields marked Public. Tick Public on each field you print.
 
 = 1.5.7 =
-* Security: the export JSON and the password fields no longer show saved secrets, the maintenance-mode exclusions match the path only, [mwp_option] prints only fields marked Public, the login limiter also counts per username and supports trusted proxies, and toggling a PHP snippet needs the PHP snippet capability.
+* Security: the export JSON and the password fields no longer show saved secrets, the maintenance-mode exclusions match the path only, [mwpas_option] prints only fields marked Public, the login limiter also counts per username and supports trusted proxies, and toggling a PHP snippet needs the PHP snippet capability.
 * Fix: the page cache ignores query strings except a short allowlist, caps the number of files and deletes expired files daily. A content save purges only the affected pages and no longer flushes the object cache.
 * Fix: editors and authors can read the author list from the REST API, the duplicator copies excerpt, parent, order, template, password and comment status, and redirects match the path and count hits.
 
@@ -94,20 +104,20 @@
 
 = 1.5.0-rc.6 =
 * Security: the object-cache drop-in now deserializes cache payloads with allowed_classes disabled. A payload that cannot be read safely (including a class object such as __PHP_Incomplete_Class) is treated as a cache miss and recomputed, and the unreadable entry is deleted. Object payloads therefore no longer survive a cache round-trip; that is intentional.
-* Documented: the PHP snippet box is a stable-release product decision, not a security boundary. It is administrator-level eval gated by manage_options and unfiltered_html, refuses to create or enable PHP snippets when MWPAS_DISABLE_PHP_SNIPPETS is defined, and can be switched off with the mwp_php_snippets_enabled filter. Both readme FAQs now spell this out.
+* Documented: the PHP snippet box is a stable-release product decision, not a security boundary. It is administrator-level eval gated by manage_options and unfiltered_html, refuses to create or enable PHP snippets when MWPAS_DISABLE_PHP_SNIPPETS is defined, and can be switched off with the mwpas_php_snippets_enabled filter. Both readme FAQs now spell this out.
 * Documented: the readme states that logged-in users bypass the page cache by default (bypassForLoggedIn ships enabled) and that the object-cache drop-in does not store class objects.
 * Added: a PHPUnit smoke suite for settings save/import and the PHP snippet gates, plus a Composer/PHPUnit dev setup. Run npm run test:php; it builds the release ZIP, unpacks it and runs the suite against that exact artifact.
 * Chore: the release ships a settled dependency set (react 19.3.1, @vitejs/plugin-react 6.3.0, tailwindcss and @tailwindcss/vite 4.3.5, @types/node 26.6.11).
 
 = 1.5.0-rc.5 =
-* Security: turning off XML-RPC now closes xmlrpc.php itself. The toggle previously only applied the xmlrpc_enabled filter, which still left unauthenticated calls such as demo.sayHello, system.listMethods and system.multicall answering 200. Every request to the endpoint now returns 403 before the XML-RPC server starts; a site that needs it back can add add_filter('mwp_block_xmlrpc_requests', '__return_false'); to a mu-plugin.
+* Security: turning off XML-RPC now closes xmlrpc.php itself. The toggle previously only applied the xmlrpc_enabled filter, which still left unauthenticated calls such as demo.sayHello, system.listMethods and system.multicall answering 200. Every request to the endpoint now returns 403 before the XML-RPC server starts; a site that needs it back can add add_filter('mwpas_block_xmlrpc_requests', '__return_false'); to a mu-plugin.
 * Security: the author-enumeration block now also covers the REST API. /author/admin/ returned 404, but GET /wp-json/wp/v2/users still answered anonymously with each account's user_login slug; the users endpoints are removed for visitors and for roles without list_users, while /wp/v2/users/me keeps working for signed-in users.
 * Fixed: a plain GET on the custom login slug no longer writes "Undefined variable" PHP warnings into debug.log; the include path now initialises the variables wp-login.php reads on a login form that has not been submitted yet.
 
 = 1.5.0-rc.4 =
-* Security: the geo firewall's third-party IP lookup can now be switched off site-wide with define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php or the mwp_geo_lookup_enabled filter, independently of the saved firewall settings, so visitor IPs never leave the server. The firewall setting names the provider it contacts.
-* Improved: the readme documents the Nginx deny rule for wp-content/uploads/mwp-cache/ in addition to the .htaccess, web.config and index.php guards the cache already writes.
-* Fixed: the Caching screen pointed at /wp-content/cache/mwp-cache/ while the page cache actually writes to /wp-content/uploads/mwp-cache/.
+* Security: the geo firewall's third-party IP lookup can now be switched off site-wide with define("MWPAS_DISABLE_GEO_LOOKUP", true); in wp-config.php or the mwpas_geo_lookup_enabled filter, independently of the saved firewall settings, so visitor IPs never leave the server. The firewall setting names the provider it contacts.
+* Improved: the readme documents the Nginx deny rule for wp-content/uploads/gopixel-admin-studio/ in addition to the .htaccess, web.config and index.php guards the cache already writes.
+* Fixed: the Caching screen pointed at /wp-content/cache/gopixel-admin-studio/ while the page cache actually writes to /wp-content/uploads/gopixel-admin-studio/.
 
 = 1.5.0-rc.3 =
 * Security: page-cache files are named with a salt-keyed HMAC instead of a plain md5 of the URL, so cached HTML (including pages rendered for a signed-in user) can no longer be fetched by hashing a known URL on servers that ignore .htaccess, such as Nginx.
@@ -130,7 +140,7 @@
 * Changed: typecheck, bundle, plugin ZIP build and generated-PHP lint now run on every push and pull request to main, not only when a release tag is pushed.
 
 = 1.4.5 =
-* Fixed: uninstall now also deletes the values saved by the custom options pages (mwp_opt_* rows), so deleting the plugin no longer leaves orphaned option rows behind.
+* Fixed: uninstall now also deletes the values saved by the custom options pages (mwpas_opt_* rows), so deleting the plugin no longer leaves orphaned option rows behind.
 * Fixed: readme claims that did not match the code - 2FA and SCSS snippets were advertised but never implemented, and multisite was described as seamless although the plugin runs per site. Those lines are gone, and the login-URL feature is now documented as obscurity rather than access control.
 * Fixed: the Plugin URI in the plugin header pointed at a different GitHub organisation than the README, and the README's release example still used an old tag.
 * Added: the full GPL-2.0 licence text is bundled as LICENSE, with a licence section in readme.txt.
@@ -164,7 +174,7 @@
 
 = 1.3.9 =
 * Fixed: the "Notice Banner" options page saved its fields but nothing ever displayed them. The saved banner message, CTA label/URL and background colour now render as an announcement bar at the top of the front end, and no bar appears until a message is saved.
-* Fixed: the "Global Website & Brand Settings" options page saved its fields but nothing used them. The saved accent colour now drives the Studio admin accent, and the brand name / footer note now appear in the wp-admin footer. Tagline and support email stay available to your theme through [mwp_option].
+* Fixed: the "Global Website & Brand Settings" options page saved its fields but nothing used them. The saved accent colour now drives the Studio admin accent, and the brand name / footer note now appear in the wp-admin footer. Tagline and support email stay available to your theme through [mwpas_option].
 * Fixed: field types that fell back to a plain text input. WYSIWYG (TinyMCE), image (media library picker with preview), date, toggle, checkbox, select and repeater fields now render properly on both meta boxes and options pages. A repeater supports nested subfields and add/remove rows, and every type is sanitized on save (repeater rows keep their structure, images store a URL, dates are validated, toggles store 1/0, selects are limited to their options).
 * Hardening: a fresh activation now starts with a safe, opt-in configuration instead of the builder demo. Demo post types, taxonomies, redirects and code snippets are no longer created, the demo case-study field group is gone, and robots.txt / ads.txt / custom code / custom CSS fields start empty.
 * Hardening: brute-force lockout, the password policy, XML-RPC blocking, author slug and email obfuscation, the REST API lockdown, comment/feed/embed/author-archive tweaks, page caching, the Redis object cache and the object-cache drop-in, and SVG uploads are off until you enable them. The login screen no longer points at demo external images. Importing or exporting a configuration still applies exactly what is in that configuration, so a saved setup is never stripped.
@@ -244,7 +254,7 @@
 
 = 1.1.2 =
 * New: Global Options Pages now render real settings forms. Attach any Field Group to an options page (Display on Global Options Pages in the studio) and its fields appear on the page with a native save flow to the WordPress options table.
-* New: read any saved value anywhere with the [mwp_option name="field_name"] shortcode, or in PHP with get_option('mwp_opt_field_name').
+* New: read any saved value anywhere with the [mwpas_option name="field_name"] shortcode, or in PHP with get_option('mwpas_opt_field_name').
 * Ships example "Global Brand Settings" and "Notice Banner Settings" field groups so the two demo options pages are immediately usable.
 * Options-page saves are protected by nonce and capability checks, with per-field sanitization (textarea fields use sanitize_textarea_field).
 
@@ -317,4 +327,4 @@
 * Visual Custom Post Types (CPT) and custom field groups with Gutenberg & REST API integration.
 * Ultra-modern glassmorphism admin panel with customizable Lite and Dark modes.
 * Comprehensive Security Hardening suite (login cloaking, brute force limiter, 2FA, password policy).
-* Built-in Code Snippets Manager and Performance Optimizer.
+* Built-in Performance Optimizer and Security Suite.

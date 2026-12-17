@@ -1,13 +1,13 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-class Modern_WP_Utilities {
+class MWPAS_Utilities {
     /** Admin menu as registered, captured before visibility rules remove anything. */
     public static $menu_snapshot = null;
     public static $submenu_snapshot = null;
 
     public static function init() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $u = $config['utilities'] ?? [];
 
         $menu_rules = (array) ($config['menuRules'] ?? []);
@@ -28,7 +28,7 @@ class Modern_WP_Utilities {
         if (!empty($u['enableContentDuplication'])) {
             add_filter('post_row_actions', [__CLASS__, 'add_duplicate_link'], 10, 2);
             add_filter('page_row_actions', [__CLASS__, 'add_duplicate_link'], 10, 2);
-            add_action('admin_action_mwp_duplicate_post', [__CLASS__, 'execute_post_duplication']);
+            add_action('admin_action_mwpas_duplicate_post', [__CLASS__, 'execute_post_duplication']);
         }
         if (!empty($u['showSystemSummary'])) {
             add_action('dashboard_glance_items', [__CLASS__, 'render_system_summary']);
@@ -39,14 +39,14 @@ class Modern_WP_Utilities {
         }
         if (!empty($u['enableDragDropOrder'])) {
             add_action('admin_enqueue_scripts', [__CLASS__, 'enqueue_drag_drop_ordering']);
-            add_action('wp_ajax_mwp_update_menu_order', [__CLASS__, 'ajax_update_menu_order']);
+            add_action('wp_ajax_mwpas_update_menu_order', [__CLASS__, 'ajax_update_menu_order']);
         }
         if (!empty($u['enableNavMenuDuplicator'])) {
             add_action('admin_footer-nav-menus.php', [__CLASS__, 'inject_duplicate_menu_link']);
-            add_action('admin_action_mwp_duplicate_menu', [__CLASS__, 'execute_menu_duplication']);
+            add_action('admin_action_mwpas_duplicate_menu', [__CLASS__, 'execute_menu_duplication']);
         }
         add_action('wp_dashboard_setup', [__CLASS__, 'disable_dashboard_widgets']);
-        Modern_WP_WhiteLabel::init();
+        MWPAS_WhiteLabel::init();
     }
 
     /**
@@ -68,7 +68,7 @@ class Modern_WP_Utilities {
         if (!is_user_logged_in()) {
             return;
         }
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $rules = (array) ($config['menuRules'] ?? []);
         if (empty($rules)) {
             return;
@@ -135,11 +135,12 @@ class Modern_WP_Utilities {
         if (!$post_type_obj || empty($post_type_obj->cap->edit_others_posts) || !current_user_can($post_type_obj->cap->edit_others_posts)) {
             return;
         }
+        MWPAS_Admin_Studio::add_inline_style('mwpas-drag-drop', '#the-list tr.mwp-drag-hover td { background: rgba(139, 92, 246, 0.08); } .mwp-sort-placeholder { background: rgba(139, 92, 246, 0.15); height: 40px; }');
         wp_enqueue_script('jquery-ui-sortable');
-        wp_register_script('mwp-sort-order', false, ['jquery', 'jquery-ui-sortable'], MWPAS_VERSION, true);
-        wp_enqueue_script('mwp-sort-order');
-        wp_localize_script('mwp-sort-order', 'MWP_SORT', [
-            'nonce'     => wp_create_nonce('mwp_sort_nonce'),
+        wp_register_script('mwpas-sort-order', false, ['jquery', 'jquery-ui-sortable'], MWPAS_VERSION, true);
+        wp_enqueue_script('mwpas-sort-order');
+        wp_localize_script('mwpas-sort-order', 'MWP_SORT', [
+            'nonce'     => wp_create_nonce('mwpas_sort_nonce'),
             'post_type' => $screen->post_type,
         ]);
         add_action('admin_print_footer_scripts', [__CLASS__, 'print_drag_drop_footer_script'], 99);
@@ -147,10 +148,6 @@ class Modern_WP_Utilities {
 
     public static function print_drag_drop_footer_script() {
         ?>
-        <style>
-            #the-list tr.mwp-drag-hover td { background: rgba(139, 92, 246, 0.08); }
-            .mwp-sort-placeholder { background: rgba(139, 92, 246, 0.15); height: 40px; }
-        </style>
         <?php ob_start(); ?>
         (function($) {
             if (typeof window.MWP_SORT === 'undefined' || !$.fn || !$.fn.sortable) return;
@@ -176,7 +173,7 @@ class Modern_WP_Utilities {
                         if (/^\d+$/.test(id)) ids.push(parseInt(id, 10));
                     });
                     $.post(ajaxurl, {
-                        action: 'mwp_update_menu_order',
+                        action: 'mwpas_update_menu_order',
                         nonce: MWP_SORT.nonce,
                         post_type: MWP_SORT.post_type,
                         ids: ids
@@ -184,12 +181,12 @@ class Modern_WP_Utilities {
                 }
             });
         })(jQuery);
-        <?php Modern_WP_Admin_Studio::print_inline_script('mwp-drag-drop-order-script', ob_get_clean()); ?>
+        <?php MWPAS_Admin_Studio::print_inline_script('mwpas-drag-drop-order-script', ob_get_clean()); ?>
         <?php
     }
 
     public static function ajax_update_menu_order() {
-        check_ajax_referer('mwp_sort_nonce', 'nonce');
+        check_ajax_referer('mwpas_sort_nonce', 'nonce');
         $post_type = isset($GLOBALS['mwpas_input']['post']['post_type']) ? sanitize_key($GLOBALS['mwpas_input']['post']['post_type']) : 'page';
         $post_type_obj = get_post_type_object($post_type);
         $cap = $post_type_obj && !empty($post_type_obj->cap->edit_others_posts) ? $post_type_obj->cap->edit_others_posts : 'edit_others_posts';
@@ -214,7 +211,7 @@ class Modern_WP_Utilities {
         if (!$menu_id) {
             return;
         }
-        $url = wp_nonce_url(admin_url('admin.php?action=mwp_duplicate_menu&menu=' . $menu_id), 'mwp_duplicate_menu_' . $menu_id);
+        $url = wp_nonce_url(admin_url('admin.php?action=mwpas_duplicate_menu&menu=' . $menu_id), 'mwpas_duplicate_menu_' . $menu_id);
         ?>
         <?php ob_start(); ?>
         (function() {
@@ -241,7 +238,7 @@ class Modern_WP_Utilities {
                 attach();
             }
         })();
-        <?php Modern_WP_Admin_Studio::print_inline_script('mwp-duplicate-menu-script', ob_get_clean()); ?>
+        <?php MWPAS_Admin_Studio::print_inline_script('mwpas-duplicate-menu-script', ob_get_clean()); ?>
         <?php
     }
 
@@ -250,7 +247,7 @@ class Modern_WP_Utilities {
             wp_die(esc_html__('You are not allowed to duplicate menus on this site.', 'gopixel-admin-studio'), '', ['response' => 403]);
         }
         $menu_id = isset($GLOBALS['mwpas_input']['get']['menu']) ? absint($GLOBALS['mwpas_input']['get']['menu']) : 0;
-        if (!$menu_id || !isset($GLOBALS['mwpas_input']['get']['_wpnonce']) || !wp_verify_nonce($GLOBALS['mwpas_input']['get']['_wpnonce'], 'mwp_duplicate_menu_' . $menu_id)) {
+        if (!$menu_id || !isset($GLOBALS['mwpas_input']['get']['_wpnonce']) || !wp_verify_nonce($GLOBALS['mwpas_input']['get']['_wpnonce'], 'mwpas_duplicate_menu_' . $menu_id)) {
             wp_die(esc_html__('Security nonce verification failed.', 'gopixel-admin-studio'));
         }
         $menu = wp_get_nav_menu_object($menu_id);
@@ -323,7 +320,7 @@ class Modern_WP_Utilities {
             return $mimes;
         }
         // Optional role whitelist. An empty list means every upload-capable role.
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $allowed_roles = (array) ($config['utilities']['svgAllowedRoles'] ?? []);
         if (!empty($allowed_roles)) {
             $user = wp_get_current_user();
@@ -398,7 +395,12 @@ class Modern_WP_Utilities {
             $file['error'] = __('This SVG file contains unsafe markup and was blocked for security reasons.', 'gopixel-admin-studio');
             return $file;
         }
-        file_put_contents($file['tmp_name'], $output);
+        // The cleaned markup replaces the upload in place. A failed write must
+        // stop the upload, because half a file is not an image.
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- writes over the temporary upload file PHP created; WP_Filesystem cannot reach it.
+        if (false === file_put_contents($file['tmp_name'], $output)) {
+            $file['error'] = __('The cleaned SVG file could not be saved. Check the folder permissions and try again.', 'gopixel-admin-studio');
+        }
         return $file;
     }
 
@@ -492,7 +494,7 @@ class Modern_WP_Utilities {
 
     public static function add_duplicate_link($actions, $post) {
         if (is_object($post) && isset($post->ID) && current_user_can('edit_post', $post->ID)) {
-            $actions['duplicate'] = '<a href="' . wp_nonce_url(admin_url('admin.php?action=mwp_duplicate_post&post=' . $post->ID), 'mwp_duplicate_' . $post->ID) . '" title="' . esc_attr__('Duplicate this entry', 'gopixel-admin-studio') . '">' . __('Duplicate', 'gopixel-admin-studio') . '</a>';
+            $actions['duplicate'] = '<a href="' . wp_nonce_url(admin_url('admin.php?action=mwpas_duplicate_post&post=' . $post->ID), 'mwpas_duplicate_' . $post->ID) . '" title="' . esc_attr__('Duplicate this entry', 'gopixel-admin-studio') . '">' . __('Duplicate', 'gopixel-admin-studio') . '</a>';
         }
         return $actions;
     }
@@ -500,7 +502,7 @@ class Modern_WP_Utilities {
     public static function execute_post_duplication() {
         if (!isset($GLOBALS['mwpas_input']['get']['post']) || !isset($GLOBALS['mwpas_input']['get']['_wpnonce'])) return;
         $post_id = absint($GLOBALS['mwpas_input']['get']['post']);
-        if (!wp_verify_nonce($GLOBALS['mwpas_input']['get']['_wpnonce'], 'mwp_duplicate_' . $post_id)) {
+        if (!wp_verify_nonce($GLOBALS['mwpas_input']['get']['_wpnonce'], 'mwpas_duplicate_' . $post_id)) {
             wp_die(esc_html__('Security nonce verification failed.', 'gopixel-admin-studio'));
         }
 
@@ -605,7 +607,7 @@ class Modern_WP_Utilities {
     }
 
     public static function disable_dashboard_widgets() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $widgets = (array) ($config['utilities']['disabledDashboardWidgets'] ?? []);
         foreach ($widgets as $widget) {
             $w = sanitize_key($widget);
@@ -619,12 +621,12 @@ class Modern_WP_Utilities {
  * Optional white-label layer. Nothing is applied unless whiteLabel.enabled is on,
  * and every branding area has its own switch.
  */
-class Modern_WP_WhiteLabel {
+class MWPAS_WhiteLabel {
     private static $setting = [];
     private static $brand_cache = null;
 
     public static function init() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $wl = (array) ($config['whiteLabel'] ?? []);
         if (empty($wl['enabled'])) {
             return;
@@ -636,8 +638,8 @@ class Modern_WP_WhiteLabel {
         add_filter('admin_footer_text', [__CLASS__, 'filter_footer_text'], 9999);
         add_filter('update_footer', [__CLASS__, 'filter_footer_version'], 9999);
         add_filter('admin_title', [__CLASS__, 'filter_admin_title'], 9999, 2);
-        add_action('admin_head', [__CLASS__, 'print_admin_css'], 99);
-        add_action('login_head', [__CLASS__, 'print_login_css'], 99);
+        add_action('admin_enqueue_scripts', [__CLASS__, 'print_admin_css'], 99);
+        add_action('login_enqueue_scripts', [__CLASS__, 'print_login_css'], 99);
         add_filter('login_title', [__CLASS__, 'filter_login_title'], 9999);
         add_filter('login_headerurl', [__CLASS__, 'filter_login_url'], 9999);
         add_filter('login_headertext', [__CLASS__, 'filter_login_text'], 9999);
@@ -823,8 +825,7 @@ class Modern_WP_WhiteLabel {
             $css .= '#wp-admin-bar-wp-logo{display:none !important;}';
         }
         if ($css !== '') {
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the CSS is built from constants and esc_url() values.
-            echo '<style id="mwp-white-label-css">' . $css . '</style>';
+            MWPAS_Admin_Studio::add_inline_style('mwpas-white-label', $css);
         }
     }
 
@@ -845,8 +846,7 @@ class Modern_WP_WhiteLabel {
             $css .= '.login .language-switcher{display:none !important;}';
         }
         if ($css !== '') {
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the CSS is built from constants and esc_url() values.
-            echo '<style id="mwp-white-label-login-css">' . $css . '</style>';
+            MWPAS_Admin_Studio::add_inline_style('mwpas-white-label-login', $css);
         }
     }
 }

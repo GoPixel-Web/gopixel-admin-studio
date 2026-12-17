@@ -1,16 +1,16 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-class Modern_WP_Admin_Theme {
+class MWPAS_Admin_Theme {
     public static function is_enabled() {
-        return (bool) get_option('mwp_theme_enabled', 1);
+        return (bool) get_option('mwpas_theme_enabled', 1);
     }
 
     public static function init() {
         // Safe filters that do not alter visual styling
         add_filter('admin_footer_text', [__CLASS__, 'custom_footer_left']);
         add_filter('update_footer', [__CLASS__, 'custom_footer_right'], 999);
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $theme = $config['theme'] ?? [];
         if (!empty($theme['activePluginsFirst'])) {
             add_filter('all_plugins', [__CLASS__, 'sort_active_plugins_first']);
@@ -27,9 +27,9 @@ class Modern_WP_Admin_Theme {
         add_filter('gettext_with_context', [__CLASS__, 'filter_howdy_gettext_context'], 10, 4);
         add_action('admin_bar_menu', [__CLASS__, 'customize_admin_bar'], 999);
         add_action('wp_before_admin_bar_render', [__CLASS__, 'remove_howdy_late'], 999);
-        add_action('admin_head', [__CLASS__, 'inject_dynamic_glass_css']);
+        add_action('admin_enqueue_scripts', [__CLASS__, 'inject_dynamic_glass_css']);
         // On the front end the block only styles the admin bar.
-        add_action('wp_head', [__CLASS__, 'inject_dynamic_glass_css']);
+        add_action('wp_enqueue_scripts', [__CLASS__, 'inject_dynamic_glass_css']);
 
         // Ensure assets and classes are loaded for Studio pages, full theme, and maintenance alert
         $is_studio = isset($GLOBALS['mwpas_input']['get']['page']) && strpos(sanitize_text_field($GLOBALS['mwpas_input']['get']['page']), 'gopixel-admin-studio') === 0;
@@ -43,7 +43,7 @@ class Modern_WP_Admin_Theme {
     }
 
     public static function add_theme_body_class($classes) {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $is_studio = isset($GLOBALS['mwpas_input']['get']['page']) && strpos(sanitize_text_field($GLOBALS['mwpas_input']['get']['page']), 'gopixel-admin-studio') === 0;
         $theme = $config['theme'] ?? [];
         $mode = ($theme['mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
@@ -67,13 +67,13 @@ class Modern_WP_Admin_Theme {
         // Typography ships in assets/fonts and is declared at the top of
         // admin-glass.css, so the admin makes no external font request.
         wp_enqueue_style(
-            'mwp-admin-glass',
+            'mwpas-admin-glass',
             MWPAS_PLUGIN_URL . 'assets/css/admin-glass.css',
             [],
             MWPAS_VERSION . '.' . time()
         );
         wp_enqueue_script(
-            'mwp-admin-glass-js',
+            'mwpas-admin-glass-js',
             MWPAS_PLUGIN_URL . 'assets/js/admin-glass.js',
             ['jquery'],
             MWPAS_VERSION . '.' . time(),
@@ -83,7 +83,7 @@ class Modern_WP_Admin_Theme {
 
     public static function enqueue_login_glass() {
         wp_enqueue_style(
-            'mwp-login-glass',
+            'mwpas-login-glass',
             MWPAS_PLUGIN_URL . 'assets/css/admin-glass.css',
             [],
             MWPAS_VERSION . '.' . time()
@@ -96,7 +96,7 @@ class Modern_WP_Admin_Theme {
             return;
         }
 
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $theme = $config['theme'] ?? [];
         $is_theme_enabled = self::is_enabled();
 
@@ -179,7 +179,7 @@ class Modern_WP_Admin_Theme {
         $muted_text = $p['muted'];
 
         // "Global Website & Brand Settings" accent colour wins over the theme colour
-        $brand_accent = sanitize_hex_color(self::branded_option('mwp_opt_accent_color'));
+        $brand_accent = sanitize_hex_color(self::branded_option('mwpas_opt_accent_color'));
         if (!empty($brand_accent)) {
             $accent = $brand_accent;
             $brand_glow = self::rgba_from_hex($brand_accent, 0.22);
@@ -191,8 +191,8 @@ class Modern_WP_Admin_Theme {
         $blur = absint($theme['glassBlur'] ?? 14);
         $opacity = max(0.1, min(1.0, floatval($theme['glassOpacity'] ?? 0.75)));
         $sidebar_width = absint($theme['sidebarWidth'] ?? 260);
+        ob_start();
         ?>
-        <style id="mwp-dynamic-admin-glass">
             :root {
                 --mwp-primary: <?php echo esc_attr($primary); ?>;
                 --mwp-accent: <?php echo esc_attr($accent); ?>;
@@ -3180,29 +3180,30 @@ class Modern_WP_Admin_Theme {
             body #wp-admin-bar-my-account .howdy { display: none !important; }
             <?php endif; ?>
             <?php
-            $mwp_logo_url = trim((string) ($theme['adminLogoUrl'] ?? ''));
-            $mwp_logo_pos = (string) ($theme['adminLogoPosition'] ?? 'menu-top');
+            $mwpas_logo_url = trim((string) ($theme['adminLogoUrl'] ?? ''));
+            $mwpas_logo_pos = (string) ($theme['adminLogoPosition'] ?? 'menu-top');
             ?>
-            <?php if ($mwp_logo_url !== '' && in_array($mwp_logo_pos, ['menu-top', 'both'], true)) : ?>
+            <?php if ($mwpas_logo_url !== '' && in_array($mwpas_logo_pos, ['menu-top', 'both'], true)) : ?>
             #adminmenu::before {
                 content: '';
                 display: block;
                 width: 70%;
                 height: 48px;
                 margin: 14px auto 8px auto;
-                background: url('<?php echo esc_url($mwp_logo_url); ?>') center / contain no-repeat;
+                background: url('<?php echo esc_url($mwpas_logo_url); ?>') center / contain no-repeat;
                 opacity: 0.95;
                 pointer-events: none;
             }
             <?php endif; ?>
-            <?php if ($mwp_logo_url !== '' && in_array($mwp_logo_pos, ['admin-bar', 'both'], true)) : ?>
+            <?php if ($mwpas_logo_url !== '' && in_array($mwpas_logo_pos, ['admin-bar', 'both'], true)) : ?>
             #wpadminbar #wp-admin-bar-mwp-admin-logo .ab-item { display: flex; align-items: center; height: 32px; }
             #wpadminbar #wp-admin-bar-mwp-admin-logo img { max-height: 20px; width: auto; display: block; }
             #wpadminbar #wp-admin-bar-wp-logo { display: none !important; }
             body #wp-admin-bar-wp-logo { display: none !important; }
             <?php endif; ?>
-        </style>
         <?php
+        $mwpas_dynamic_css = (string) ob_get_clean();
+        MWPAS_Admin_Studio::add_inline_style('mwpas-admin-glass', $mwpas_dynamic_css);
     }
 
     public static function customize_admin_bar($wp_admin_bar) {
@@ -3210,20 +3211,20 @@ class Modern_WP_Admin_Theme {
             return;
         }
 
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $theme = $config['theme'] ?? [];
 
         if (!empty($theme['hideWpLogo'])) {
             $wp_admin_bar->remove_node('wp-logo');
         }
 
-        $mwp_logo_url = trim((string) ($theme['adminLogoUrl'] ?? ''));
-        $mwp_logo_pos = (string) ($theme['adminLogoPosition'] ?? 'menu-top');
-        if ($mwp_logo_url !== '' && in_array($mwp_logo_pos, ['admin-bar', 'both'], true)) {
+        $mwpas_logo_url = trim((string) ($theme['adminLogoUrl'] ?? ''));
+        $mwpas_logo_pos = (string) ($theme['adminLogoPosition'] ?? 'menu-top');
+        if ($mwpas_logo_url !== '' && in_array($mwpas_logo_pos, ['admin-bar', 'both'], true)) {
             $wp_admin_bar->remove_node('wp-logo');
             $wp_admin_bar->add_node([
                 'id'    => 'mwp-admin-logo',
-                'title' => '<img src="' . esc_url($mwp_logo_url) . '" alt="' . esc_attr(get_bloginfo('name')) . '" />',
+                'title' => '<img src="' . esc_url($mwpas_logo_url) . '" alt="' . esc_attr(get_bloginfo('name')) . '" />',
                 'href'  => home_url('/'),
                 'meta'  => ['title' => get_bloginfo('name')],
             ]);
@@ -3256,7 +3257,7 @@ class Modern_WP_Admin_Theme {
             }
         }
 
-        // Maintenance Mode Warning is managed by Modern_WP_Maintenance_Redirects.
+        // Maintenance Mode Warning is managed by MWPAS_Maintenance_Redirects.
         // If a duplicate node was added by any legacy hook, remove the redundant one.
         if ($wp_admin_bar->get_node('mwp-maintenance-mode-alert') && $wp_admin_bar->get_node('mwp-maintenance-warning')) {
             $wp_admin_bar->remove_node('mwp-maintenance-warning');
@@ -3302,7 +3303,7 @@ class Modern_WP_Admin_Theme {
     }
 
     public static function filter_howdy_gettext($translated, $text, $domain) {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $theme = $config['theme'] ?? [];
         if (!empty($theme['hideHowdyGreeting'])) {
             if ($text === 'Howdy, %1$s' || $text === 'Howdy, %s') {
@@ -3313,7 +3314,7 @@ class Modern_WP_Admin_Theme {
     }
 
     public static function filter_howdy_gettext_context($translated, $text, $context, $domain) {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $theme = $config['theme'] ?? [];
         if (!empty($theme['hideHowdyGreeting'])) {
             if ($text === 'Howdy, %1$s' || $text === 'Howdy, %s') {
@@ -3326,7 +3327,7 @@ class Modern_WP_Admin_Theme {
     public static function remove_howdy_late() {
         global $wp_admin_bar;
         if (!is_object($wp_admin_bar) || !method_exists($wp_admin_bar, 'get_node')) return;
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $theme = $config['theme'] ?? [];
         if (empty($theme['hideHowdyGreeting'])) return;
 
@@ -3383,12 +3384,12 @@ class Modern_WP_Admin_Theme {
     }
 
     public static function custom_footer_left() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
-        $footer_note = self::branded_option('mwp_opt_footer_note');
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
+        $footer_note = self::branded_option('mwpas_opt_footer_note');
         if ($footer_note !== '') {
             return esc_html($footer_note);
         }
-        $brand = self::branded_option('mwp_opt_brand_name');
+        $brand = self::branded_option('mwpas_opt_brand_name');
         if ($brand !== '') {
             return esc_html($brand);
         }
@@ -3396,12 +3397,12 @@ class Modern_WP_Admin_Theme {
     }
 
     public static function custom_footer_right() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
-        $brand = self::branded_option('mwp_opt_brand_name');
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
+        $brand = self::branded_option('mwpas_opt_brand_name');
         if ($brand !== '' && defined('MWPAS_VERSION')) {
             return esc_html($brand . ' • v' . MWPAS_VERSION);
         }
-        return esc_html($config['theme']['customFooterRight'] ?? 'v1.8.15 Engine • High Performance');
+        return esc_html($config['theme']['customFooterRight'] ?? 'v1.9.5 Engine • High Performance');
     }
 
     public static function sort_active_plugins_first($plugins) {
@@ -3428,7 +3429,7 @@ class Modern_WP_Admin_Theme {
         if (!is_user_logged_in()) return false;
         $user = wp_get_current_user();
         if (!$user || empty($user->roles) || !is_array($user->roles)) return $show;
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $roles_to_hide = (array) ($config['theme']['hideAdminBarRoles'] ?? ['subscriber']);
         foreach ($user->roles as $role) {
             if (in_array($role, $roles_to_hide, true)) {

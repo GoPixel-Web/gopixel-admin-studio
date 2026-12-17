@@ -96,11 +96,11 @@ jQuery(document).ready(function($) {
   $(document).on('click', '.mwp-deactivate-maint-btn', function(e) {
     e.preventDefault();
     var $btn = $(this);
-    var nonce = $btn.data('nonce') || $('input[name="mwp_studio_nonce"]').val();
+    var nonce = $btn.data('nonce') || $('input[name="mwpas_studio_nonce"]').val();
     $btn.text('Deactivating...').css('opacity', '0.7').prop('disabled', true);
 
     $.post(ajaxurl, {
-      action: 'mwp_deactivate_maintenance',
+      action: 'mwpas_deactivate_maintenance',
       nonce: nonce
     }, function(res) {
       if (res && res.success) {

@@ -2,83 +2,89 @@
 /**
  * Plugin Name:       GoPixel Admin Studio
  * Plugin URI:        https://github.com/GoPixel-Web/gopixel-admin-studio
- * Description:       A glassmorphism admin theme with visual custom post types, custom field groups, login and security hardening, a code snippets manager, page caching and white label controls.
- * Version:           1.8.15
- * Requires at least: 6.0
+ * Description:       A glassmorphism admin theme with visual custom post types, custom field groups, login and security hardening, page caching and white label controls.
+ * Version:           1.9.5
+ * Requires at least: 6.9
  * Requires PHP:      7.4
  * Author:            GoPixel
  * Author URI:        https://gopixel.in
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       gopixel-admin-studio
- * Tags:              admin theme, glassmorphism, custom post types, acf alternative, security, login customizer, bloat cleaner, cache, dark mode, redis, code snippets, white label
  */
 
 if (!defined('ABSPATH')) {
     exit; // Exit if accessed directly
 }
 
-// Core Cache Fallback Polyfills: Guarantees zero fatal errors during WordPress shutdown
-// even if an incomplete third-party or legacy drop-in exists at wp-content/object-cache.php
-if (!function_exists('wp_cache_close')) {
-    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
-    function wp_cache_close() {
-        global $wp_object_cache;
-        if (is_object($wp_object_cache) && method_exists($wp_object_cache, 'close')) {
-            return $wp_object_cache->close();
-        }
-        return true;
-    }
-}
-if (!function_exists('wp_cache_switch_to_blog')) {
-    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
-    function wp_cache_switch_to_blog($blog_id) {
-        global $wp_object_cache;
-        if (is_object($wp_object_cache) && method_exists($wp_object_cache, 'switch_to_blog')) {
-            return $wp_object_cache->switch_to_blog($blog_id);
-        }
-        return true;
-    }
-}
-if (!function_exists('wp_cache_reset')) {
-    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
-    function wp_cache_reset() {
-        global $wp_object_cache;
-        if (is_object($wp_object_cache) && method_exists($wp_object_cache, 'reset')) {
-            return $wp_object_cache->reset();
-        }
-        return true;
-    }
-}
-if (!function_exists('wp_cache_supports')) {
-    // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- WordPress object cache API function the drop-in provides.
-    function wp_cache_supports($feature) {
-        global $wp_object_cache;
-        if (is_object($wp_object_cache) && method_exists($wp_object_cache, 'supports')) {
-            return $wp_object_cache->supports($feature);
-        }
-        return false;
-    }
-}
-
-define('MWPAS_VERSION', '1.8.15');
+define('MWPAS_VERSION', '1.9.5');
 define('MWPAS_PLUGIN_FILE', __FILE__);
 define('MWPAS_PLUGIN_DIR', plugin_dir_path(__FILE__));
 define('MWPAS_PLUGIN_URL', plugin_dir_url(__FILE__));
 
-// WordPress adds slashes to every superglobal on input. Unslash the request
-// data once here and give the handlers plain copies, so a saved value keeps
-// exactly the characters the user typed.
+// WordPress adds slashes to every superglobal on input. This makes a cleaned
+// copy of the request once, so every handler reads sanitized data. Values that
+// hold markup or JSON text are read from the raw request at the point of use,
+// where the handler runs wp_kses_post() or json_decode() itself.
+if (!function_exists('mwpas_sanitize_request')) {
+    /**
+     * Returns a cleaned copy of request data, one level at a time.
+     *
+     * Each plain value is unslashed and stripped of tags. A value with line
+     * breaks keeps them, so a multi-line list stays a list.
+     */
+    function mwpas_sanitize_request($data) {
+        $clean = [];
+        foreach ((array) $data as $key => $value) {
+            if (is_array($value)) {
+                $clean[$key] = mwpas_sanitize_request($value);
+                continue;
+            }
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- unslashed here, sanitized on the next lines.
+            $raw = wp_unslash((string) $value);
+            $clean[$key] = strpos($raw, "
+") !== false ? sanitize_textarea_field($raw) : sanitize_text_field($raw);
+        }
+        return $clean;
+    }
+}
+
+if (!function_exists('mwpas_sanitize_server')) {
+    /**
+     * Returns a cleaned copy of $_SERVER. URL values keep their URL characters;
+     * host values and every other value go through sanitize_text_field().
+     */
+    function mwpas_sanitize_server($data) {
+        $url_keys = ['REQUEST_URI', 'HTTP_REFERER', 'HTTP_ORIGIN'];
+        $host_keys = ['HTTP_HOST', 'HTTP_X_FORWARDED_HOST'];
+        $clean = [];
+        foreach ((array) $data as $key => $value) {
+            if (!is_string($key) || !is_string($value)) {
+                continue;
+            }
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- unslashed here, sanitized on the next lines.
+            $raw = wp_unslash($value);
+            if (in_array($key, $host_keys, true)) {
+                $clean[$key] = sanitize_text_field($raw);
+            } else {
+                $clean[$key] = in_array($key, $url_keys, true) ? esc_url_raw($raw) : sanitize_text_field($raw);
+            }
+        }
+        return $clean;
+    }
+}
+
 if (!isset($GLOBALS['mwpas_input'])) {
     // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- request copy for the whole plugin.
     $GLOBALS['mwpas_input'] = [
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- one normalized copy of the request; every handler verifies its own nonce.
-        'get'     => wp_unslash($_GET),
-        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- one normalized copy of the request; every handler verifies its own nonce.
-        'post'    => wp_unslash($_POST),
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- one normalized copy of the request; every handler verifies its own nonce.
-        'request' => wp_unslash($_REQUEST),
-        'server'  => wp_unslash($_SERVER),
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- one sanitized copy of the request; every handler verifies its own nonce.
+        'get'     => mwpas_sanitize_request($_GET),
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- one sanitized copy of the request; every handler verifies its own nonce.
+        'post'    => mwpas_sanitize_request($_POST),
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- one sanitized copy of the request; every handler verifies its own nonce.
+        'request' => mwpas_sanitize_request($_REQUEST),
+        // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every value is sanitized inside mwpas_sanitize_server().
+        'server'  => mwpas_sanitize_server($_SERVER),
     ];
 }
 
@@ -90,7 +96,6 @@ $mwpas_modules = [
     'class-security.php',
     'class-optimizer.php',
     'class-caching.php',
-    'class-snippets.php',
     'class-maintenance-redirects.php',
     'class-utilities.php',
 ];
@@ -104,7 +109,7 @@ foreach ($mwpas_modules as $file) {
     }
 }
 
-final class Modern_WP_Admin_Studio {
+final class MWPAS_Admin_Studio {
     private static $instance = null;
 
     public static function instance() {
@@ -123,16 +128,51 @@ final class Modern_WP_Admin_Studio {
         wp_print_inline_script_tag($code, ['id' => sanitize_html_class($id)]);
     }
 
+    /**
+     * Adds plugin CSS through the WordPress style API.
+     *
+     * The handle carries no source file, so WordPress prints the given rules
+     * inside its own style tag, on the screens that enqueued it.
+     */
+    public static function add_inline_style($handle, $css) {
+        if (!is_string($css) || trim($css) === '') return;
+        $handle = sanitize_key($handle);
+        if ($handle === '') return;
+        if (!wp_style_is($handle, 'registered')) {
+            wp_register_style($handle, false, [], MWPAS_VERSION);
+        }
+        wp_enqueue_style($handle);
+        wp_add_inline_style($handle, $css);
+    }
+
+    /**
+     * Prints one style block through the style API.
+     *
+     * For a page WordPress does not render itself, such as the maintenance
+     * screen, so the plugin never writes a style element by hand.
+     */
+    public static function print_inline_style($handle, $css) {
+        if (!is_string($css) || trim($css) === '') return;
+        $handle = sanitize_key($handle);
+        if ($handle === '') return;
+        if (!wp_style_is($handle, 'registered')) {
+            wp_register_style($handle, false, [], MWPAS_VERSION);
+        }
+        wp_enqueue_style($handle);
+        wp_add_inline_style($handle, $css);
+        wp_print_styles($handle);
+    }
+
     public static function get_default_config() {
         static $defaults = null;
         if ($defaults === null) {
-            $defaults = json_decode('{"theme":{"enabled":true,"mode":"dark","preset":"cyber-violet","primaryColor":"#8b5cf6","accentColor":"#ec4899","glassBlur":14,"glassOpacity":0.75,"borderOpacity":0.15,"sidebarWidth":260,"isCollapsed":false,"adminLogoUrl":"","adminLogoPosition":"menu-top","customFooterLeft":"Crafted with GoPixel Admin Studio • Supercharged WordPress","customFooterRight":"v1.8.15 Engine • High Performance","enableVibrantGlows":true,"hideWpLogo":false,"hideUpdatesCount":false,"hideCommentsIcon":false,"hideNewContentMenu":false,"hideHowdyGreeting":true,"hideScreenOptions":false,"hideHelpTab":true,"hideAdminBarFrontend":true,"hideAdminBarRoles":["subscriber","customer"],"hideAdminNoticesInDrawer":false,"activePluginsFirst":true,"mediaInfiniteScroll":true},"customBarItems":[],"postTypes":[],"taxonomies":[],"fieldGroups":[{"id":"fg-global-brand","title":"Global Brand Settings","locationPostTypes":[],"locationOptionsPages":["site-global-options"],"integrations":{"bricks":false,"breakdance":false,"oxygen":false,"elementor":false,"wpml":false,"translatePress":false},"fields":[{"id":"brand_name","name":"brand_name","label":"Brand / Company Name","type":"text","required":false,"defaultValue":"GoPixel Studio"},{"id":"brand_tagline","name":"brand_tagline","label":"Tagline","type":"text","instructions":"Short one-liner used in headers and footer areas.","required":false,"defaultValue":"Modern WordPress experiences"},{"id":"accent_color","name":"accent_color","label":"Primary Accent Color","type":"color","required":false,"defaultValue":"#8b5cf6"},{"id":"support_email","name":"support_email","label":"Support Email","type":"text","required":false,"defaultValue":"hello@example.com"},{"id":"footer_note","name":"footer_note","label":"Footer Note","type":"textarea","required":false,"defaultValue":"© 2026 GoPixel Studio — All rights reserved."}]},{"id":"fg-notice-banner","title":"Notice Banner Settings","locationPostTypes":[],"locationOptionsPages":["announcement-bar-settings"],"integrations":{"bricks":false,"breakdance":false,"oxygen":false,"elementor":false,"wpml":false,"translatePress":false},"fields":[{"id":"banner_message","name":"banner_message","label":"Banner Message","type":"text","required":false,"defaultValue":"Spring sale — 20% off all services this week!"},{"id":"banner_cta_label","name":"banner_cta_label","label":"CTA Button Label","type":"text","required":false,"defaultValue":"Book a call"},{"id":"banner_cta_url","name":"banner_cta_url","label":"CTA Button URL","type":"text","required":false,"defaultValue":"https://example.com/contact"},{"id":"banner_bg_color","name":"banner_bg_color","label":"Banner Background","type":"color","required":false,"defaultValue":"#8b5cf6"}]}],"optionsPages":[{"id":"opt-site-settings","menuTitle":"Global Site Options","pageTitle":"Global Website & Brand Settings","slug":"site-global-options","icon":"sliders","capability":"manage_options"},{"id":"opt-announcements","menuTitle":"Notice Banner","pageTitle":"Header Announcement & Alert Bar","slug":"announcement-bar-settings","icon":"bell","capability":"edit_posts"}],"menuRules":[],"whiteLabel":{"enabled":false,"brandName":"","brandUrl":"","brandLogoUrl":"","adminBarLogo":"keep","removeWpBarItems":false,"replaceFooter":false,"footerText":"","hideWpVersion":false,"replaceAdminTitles":false,"replaceWpStrings":false,"replaceLoginBranding":false,"removeLoginBackLink":false,"removeLoginLanguageSwitcher":false,"hideDashboardNews":false,"hideDashboardAtAGlance":false,"removeWelcomePanel":false,"removeUpdateUi":false,"replaceEmailFromName":false,"emailFromName":"","renameStudio":false,"studioName":""},"firewall":{"enabled":false,"mode":"block","countries":[],"message":"Access from your region is not permitted.","useCloudflareHeader":false,"lookupApi":false},"snippets":[],"customAdminCss":"","customFrontendCss":"","customHeadCode":"","customBodyCode":"","customFooterCode":"","customBodyClass":"","adsTxt":"","appAdsTxt":"","robotsTxt":"","redirects":[],"security":{"limitLoginAttempts":false,"maxAttempts":5,"lockoutMinutes":30,"passwordPolicy":{"enabled":false,"minLength":12,"requireUppercase":true,"requireLowercase":true,"requireNumbers":true,"requireSpecialChars":true},"obfuscateAuthorSlugs":false,"obfuscateEmailAddresses":false,"disableXmlRpc":false},"login":{"changeLoginUrl":false,"loginSlug":"admin-portal","loginRedirect404":false,"wooCommerceCompat":true,"loginIdType":"both","useSiteIdentity":true,"customLogoUrl":"","logoPosition":"center","logoWidth":180,"logoHeight":60,"logoUrl":"","enableCustomHtml":false,"customHtmlContent":"","customHtmlPosition":"above-form","backgroundType":"glass","backgroundColor":"#0f172a","backgroundImageUrl":"","dynamicLoginMenuItem":true,"loginMenuText":"Sign In","logoutMenuText":"Sign Out","showRegistrationColumn":true,"showLastLoginColumn":true,"roleRedirects":[],"disabledUserIds":[]},"optimizer":{"disableGutenberg":false,"disableGutenbergPostTypes":[],"disableBlockAssetsFrontend":false,"disableComments":false,"disableCommentsPostTypes":[],"disableRestApiNonAuth":false,"disableFeeds":false,"disableEmbeds":false,"disableAllUpdates":false,"disableAuthorArchives":false,"disableGeneratorMeta":false,"disableVersionNumber":false,"disableWlwManifest":false,"disableRsdLink":false,"disableShortlink":false,"disableDashiconsFrontend":false,"disableEmojis":false,"disableJqueryMigrate":false,"disableBlockWidgetsScreen":false,"disableNativeLazyLoad":false,"disableApplicationPasswords":false,"disableSiteAdminEmailVerification":false,"disableEmailOnPasswordChange":false,"disableFileEditor":false},"caching":{"enablePageCache":false,"cacheTtlHours":12,"cacheMobileSeparately":true,"preloadCache":false,"bypassForLoggedIn":true,"bypassForWooCommerce":true,"excludedUrls":["/cart/*","/checkout/*","/my-account/*","/wp-admin/*","/wp-login.php"],"enableGzip":true,"enableBrotli":true,"enableBrowserCache":true,"browserCacheExpiresDays":1,"enableObjectCache":false,"objectCacheEngine":"redis","objectCacheDropinInstalled":false,"objectCacheNonPersistentGroups":["comment","counts","plugins","themes","userlogins"],"objectCacheTtl":86400,"objectCacheStrictSiteHealth":true,"enableRedis":false,"redisHost":"127.0.0.1","redisPort":6379,"redisPassword":"","redisDatabase":0,"redisTimeout":1,"redisCachePrefix":"mwp_","enableLiteSpeed":false,"litespeedPurgeOnUpdate":true,"litespeedEsi":false,"litespeedVaryMobile":true,"enableMemcached":false,"memcachedHost":"127.0.0.1","memcachedPort":11211,"enableCloudflare":false,"cloudflareZoneId":"","cloudflareApiToken":"","enableVarnish":false,"varnishServerIp":"127.0.0.1","varnishPort":6081,"showPurgeInAdminBar":true,"purgeOnPostUpdate":true,"purgeOnComment":false},"maintenance":{"enabled":false,"pageTitle":"Maintenance Mode • Upgrading Engine","browserTabTitle":"We Will Be Right Back","heading":"Under Scheduled Maintenance","content":"We are currently performing scheduled system updates to enhance performance and security. We will be back online shortly!","bgType":"glass-pattern","bgColor":"#0b0f19","bgImageUrl":"","excludedUrls":["/api/*","/wp-json/*","/webhook/*"],"bypassRoles":["administrator"]},"utilities":{"enableSvgUpload":false,"svgAllowedRoles":["administrator","editor"],"enableAvifUpload":true,"enableContentDuplication":true,"enableDragDropOrder":true,"enableNavMenuDuplicator":true,"redirect404ToHome":false,"redirect404CustomUrl":"/","showSystemSummary":true,"searchEnginesWarning":true,"disabledDashboardWidgets":[]}}', true) ?: [];
+            $defaults = json_decode('{"theme":{"enabled":true,"mode":"dark","preset":"cyber-violet","primaryColor":"#8b5cf6","accentColor":"#ec4899","glassBlur":14,"glassOpacity":0.75,"borderOpacity":0.15,"sidebarWidth":260,"isCollapsed":false,"adminLogoUrl":"","adminLogoPosition":"menu-top","customFooterLeft":"Crafted with GoPixel Admin Studio • Supercharged WordPress","customFooterRight":"v1.9.5 Engine • High Performance","enableVibrantGlows":true,"hideWpLogo":false,"hideUpdatesCount":false,"hideCommentsIcon":false,"hideNewContentMenu":false,"hideHowdyGreeting":true,"hideScreenOptions":false,"hideHelpTab":true,"hideAdminBarFrontend":true,"hideAdminBarRoles":["subscriber","customer"],"hideAdminNoticesInDrawer":false,"activePluginsFirst":true,"mediaInfiniteScroll":true},"customBarItems":[],"postTypes":[],"taxonomies":[],"fieldGroups":[{"id":"fg-global-brand","title":"Global Brand Settings","locationPostTypes":[],"locationOptionsPages":["site-global-options"],"integrations":{"bricks":false,"breakdance":false,"oxygen":false,"elementor":false,"wpml":false,"translatePress":false},"fields":[{"id":"brand_name","name":"brand_name","label":"Brand / Company Name","type":"text","required":false,"defaultValue":"GoPixel Studio"},{"id":"brand_tagline","name":"brand_tagline","label":"Tagline","type":"text","instructions":"Short one-liner used in headers and footer areas.","required":false,"defaultValue":"Modern WordPress experiences"},{"id":"accent_color","name":"accent_color","label":"Primary Accent Color","type":"color","required":false,"defaultValue":"#8b5cf6"},{"id":"support_email","name":"support_email","label":"Support Email","type":"text","required":false,"defaultValue":"hello@example.com"},{"id":"footer_note","name":"footer_note","label":"Footer Note","type":"textarea","required":false,"defaultValue":"© 2026 GoPixel Studio — All rights reserved."}]},{"id":"fg-notice-banner","title":"Notice Banner Settings","locationPostTypes":[],"locationOptionsPages":["announcement-bar-settings"],"integrations":{"bricks":false,"breakdance":false,"oxygen":false,"elementor":false,"wpml":false,"translatePress":false},"fields":[{"id":"banner_message","name":"banner_message","label":"Banner Message","type":"text","required":false,"defaultValue":"Spring sale — 20% off all services this week!"},{"id":"banner_cta_label","name":"banner_cta_label","label":"CTA Button Label","type":"text","required":false,"defaultValue":"Book a call"},{"id":"banner_cta_url","name":"banner_cta_url","label":"CTA Button URL","type":"text","required":false,"defaultValue":"https://example.com/contact"},{"id":"banner_bg_color","name":"banner_bg_color","label":"Banner Background","type":"color","required":false,"defaultValue":"#8b5cf6"}]}],"optionsPages":[{"id":"opt-site-settings","menuTitle":"Global Site Options","pageTitle":"Global Website & Brand Settings","slug":"site-global-options","icon":"sliders","capability":"manage_options"},{"id":"opt-announcements","menuTitle":"Notice Banner","pageTitle":"Header Announcement & Alert Bar","slug":"announcement-bar-settings","icon":"bell","capability":"edit_posts"}],"menuRules":[],"whiteLabel":{"enabled":false,"brandName":"","brandUrl":"","brandLogoUrl":"","adminBarLogo":"keep","removeWpBarItems":false,"replaceFooter":false,"footerText":"","hideWpVersion":false,"replaceAdminTitles":false,"replaceWpStrings":false,"replaceLoginBranding":false,"removeLoginBackLink":false,"removeLoginLanguageSwitcher":false,"hideDashboardNews":false,"hideDashboardAtAGlance":false,"removeWelcomePanel":false,"removeUpdateUi":false,"replaceEmailFromName":false,"emailFromName":"","renameStudio":false,"studioName":""},"firewall":{"enabled":false,"mode":"block","countries":[],"message":"Access from your region is not permitted.","useCloudflareHeader":false,"lookupApi":false},"redirects":[],"security":{"limitLoginAttempts":false,"maxAttempts":5,"lockoutMinutes":30,"passwordPolicy":{"enabled":false,"minLength":12,"requireUppercase":true,"requireLowercase":true,"requireNumbers":true,"requireSpecialChars":true},"obfuscateAuthorSlugs":false,"obfuscateEmailAddresses":false,"disableXmlRpc":false},"login":{"changeLoginUrl":false,"loginSlug":"admin-portal","loginRedirect404":false,"wooCommerceCompat":true,"loginIdType":"both","useSiteIdentity":true,"customLogoUrl":"","logoPosition":"center","logoWidth":180,"logoHeight":60,"logoUrl":"","enableCustomHtml":false,"customHtmlContent":"","customHtmlPosition":"above-form","backgroundType":"glass","backgroundColor":"#0f172a","backgroundImageUrl":"","dynamicLoginMenuItem":true,"loginMenuText":"Sign In","logoutMenuText":"Sign Out","showRegistrationColumn":true,"showLastLoginColumn":true,"roleRedirects":[],"disabledUserIds":[]},"optimizer":{"disableGutenberg":false,"disableGutenbergPostTypes":[],"disableBlockAssetsFrontend":false,"disableComments":false,"disableCommentsPostTypes":[],"disableRestApiNonAuth":false,"disableFeeds":false,"disableEmbeds":false,"disableAllUpdates":false,"disableAuthorArchives":false,"disableGeneratorMeta":false,"disableVersionNumber":false,"disableWlwManifest":false,"disableRsdLink":false,"disableShortlink":false,"disableDashiconsFrontend":false,"disableEmojis":false,"disableJqueryMigrate":false,"disableBlockWidgetsScreen":false,"disableNativeLazyLoad":false,"disableApplicationPasswords":false,"disableSiteAdminEmailVerification":false,"disableEmailOnPasswordChange":false,"disableFileEditor":false},"caching":{"enablePageCache":false,"cacheTtlHours":12,"preloadCache":false,"bypassForLoggedIn":true,"bypassForWooCommerce":true,"excludedUrls":["/cart/*","/checkout/*","/my-account/*","/wp-admin/*","/wp-login.php"],"enableGzip":true,"enableBrotli":true,"enableBrowserCache":true,"browserCacheExpiresDays":1,"enableObjectCache":false,"objectCacheEngine":"redis","objectCacheDropinInstalled":false,"objectCacheNonPersistentGroups":["comment","counts","plugins","themes","userlogins"],"objectCacheTtl":86400,"objectCacheStrictSiteHealth":true,"enableRedis":false,"redisHost":"127.0.0.1","redisPort":6379,"redisPassword":"","redisDatabase":0,"redisTimeout":1,"redisCachePrefix":"mwpas_","enableLiteSpeed":false,"litespeedPurgeOnUpdate":true,"litespeedEsi":false,"litespeedVaryMobile":true,"enableMemcached":false,"memcachedHost":"127.0.0.1","memcachedPort":11211,"enableCloudflare":false,"cloudflareZoneId":"","cloudflareApiToken":"","enableVarnish":false,"varnishServerIp":"127.0.0.1","varnishPort":6081,"showPurgeInAdminBar":true,"purgeOnPostUpdate":true,"purgeOnComment":false},"maintenance":{"enabled":false,"pageTitle":"Maintenance Mode • Upgrading Engine","browserTabTitle":"We Will Be Right Back","heading":"Under Scheduled Maintenance","content":"We are currently performing scheduled system updates to enhance performance and security. We will be back online shortly!","bgType":"glass-pattern","bgColor":"#0b0f19","bgImageUrl":"","excludedUrls":["/api/*","/wp-json/*","/webhook/*"],"bypassRoles":["administrator"]},"utilities":{"enableSvgUpload":false,"svgAllowedRoles":["administrator","editor"],"enableAvifUpload":true,"enableContentDuplication":true,"enableDragDropOrder":true,"enableNavMenuDuplicator":true,"redirect404ToHome":false,"redirect404CustomUrl":"/","showSystemSummary":true,"searchEnginesWarning":true,"disabledDashboardWidgets":[]}}', true) ?: [];
         }
         return $defaults;
     }
 
     public static function get_config() {
-        $saved = get_option('modern_wp_admin_config', null);
+        $saved = get_option('mwpas_config', null);
         $defaults = self::get_default_config();
         if (!is_array($saved)) {
             return $defaults;
@@ -141,7 +181,7 @@ final class Modern_WP_Admin_Studio {
 
         // Crucial: Collection / list arrays must be replaced entirely by user's saved choices,
         // rather than merged by numeric index via array_replace_recursive (which causes deleted CPTs and items to reappear).
-        $list_keys = ['postTypes', 'taxonomies', 'fieldGroups', 'optionsPages', 'snippets', 'redirects', 'customBarItems', 'menuRules'];
+        $list_keys = ['postTypes', 'taxonomies', 'fieldGroups', 'optionsPages', 'redirects', 'customBarItems', 'menuRules'];
         foreach ($list_keys as $lkey) {
             if (array_key_exists($lkey, $saved)) {
                 $merged[$lkey] = is_array($saved[$lkey]) ? array_values($saved[$lkey]) : [];
@@ -153,9 +193,253 @@ final class Modern_WP_Admin_Studio {
         if (isset($merged['caching']) && is_array($merged['caching'])) {
             $ttl = isset($merged['caching']['cacheTtlHours']) ? (int) $merged['caching']['cacheTtlHours'] : 12;
             $merged['caching']['cacheTtlHours'] = max(1, min(12, $ttl));
+            // Keep only the cache keys this plugin defines, so a key left by
+            // an older build is never read or saved again.
+            $known = isset($defaults['caching']) && is_array($defaults['caching']) ? $defaults['caching'] : [];
+            foreach (array_keys($merged['caching']) as $ckey) {
+                if (!array_key_exists($ckey, $known)) {
+                    unset($merged['caching'][$ckey]);
+                }
+            }
         }
 
         return $merged;
+    }
+
+    /**
+     * Moves settings that older versions saved under the old names to the
+     * mwpas_ names. Runs once per site after the update.
+     */
+    public static function maybe_migrate_legacy_options() {
+        if (get_option('mwpas_legacy_options_migrated')) {
+            return;
+        }
+        $map = [
+            'modern_wp_admin_config' => 'mwpas_config',
+            'mwp_theme_enabled' => 'mwpas_theme_enabled',
+            'mwp_menu_toggler_state' => 'mwpas_menu_toggler_state',
+            'mwp_flush_rewrite_needed' => 'mwpas_flush_rewrite_needed',
+            'mwp_redirect_hits' => 'mwpas_redirect_hits',
+        ];
+        foreach ($map as $old_name => $new_name) {
+            if (get_option($new_name, null) !== null) {
+                continue;
+            }
+            $value = get_option($old_name, null);
+            if ($value !== null) {
+                update_option($new_name, $value);
+                delete_option($old_name);
+            }
+        }
+        update_option('mwpas_legacy_options_migrated', 1);
+    }
+
+    /**
+     * Moves custom field values saved under the old _mwp_ post meta prefix to
+     * _mwpas_. Runs once per site after the update.
+     */
+    public static function maybe_migrate_legacy_post_meta() {
+        if (get_option('mwpas_post_meta_migrated')) {
+            return;
+        }
+        global $wpdb;
+        $old_prefix = '_mwp_';
+        $new_prefix = '_mwpas_';
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time migration of legacy meta rows.
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT post_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE meta_key LIKE %s",
+                $wpdb->esc_like($old_prefix) . '%'
+            )
+        );
+        foreach ((array) $rows as $row) {
+            $new_key = $new_prefix . substr((string) $row->meta_key, strlen($old_prefix));
+            if (!metadata_exists('post', (int) $row->post_id, $new_key)) {
+                add_post_meta((int) $row->post_id, $new_key, maybe_unserialize($row->meta_value));
+            }
+            delete_post_meta((int) $row->post_id, (string) $row->meta_key);
+        }
+        update_option('mwpas_post_meta_migrated', 1);
+    }
+
+    /**
+     * Removes saved cache keys that this version does not define, such as the
+     * mobile cache switch that older builds stored in the free settings.
+     *
+     * Runs on plugins_loaded, after the Pro add-on has moved its own values out.
+     */
+    public static function maybe_clean_saved_config() {
+        if (get_option('mwpas_config_cleaned')) {
+            return;
+        }
+        $saved = get_option('mwpas_config', null);
+        $defaults = self::get_default_config();
+        $known = isset($defaults['caching']) && is_array($defaults['caching']) ? $defaults['caching'] : [];
+        if (is_array($saved) && isset($saved['caching']) && is_array($saved['caching'])) {
+            $changed = false;
+            foreach (array_keys($saved['caching']) as $ckey) {
+                if (!array_key_exists($ckey, $known)) {
+                    unset($saved['caching'][$ckey]);
+                    $changed = true;
+                }
+            }
+            if ($changed) {
+                update_option('mwpas_config', $saved);
+            }
+        }
+        update_option('mwpas_config_cleaned', 1);
+    }
+
+    /**
+     * Sanitizes the decoded settings JSON with the same rules as a form save.
+     *
+     * Each key must exist in the default settings. Every value is checked
+     * against the type of its default: true or false for switches, whole
+     * numbers for counts, and the matching string sanitizer for text:
+     * wp_kses_post() for markup, esc_url_raw() for addresses,
+     * sanitize_hex_color() for colours and sanitize_text_field() for all other
+     * text. Keys that are not in the default settings are dropped.
+     */
+    public static function sanitize_imported_config($input) {
+        if (!is_array($input)) {
+            return [];
+        }
+        $defaults = self::get_default_config();
+        $list_keys = ['postTypes', 'taxonomies', 'fieldGroups', 'optionsPages', 'redirects', 'customBarItems', 'menuRules'];
+        $clean = [];
+        foreach ($input as $key => $value) {
+            if (!is_string($key) || !array_key_exists($key, $defaults)) {
+                continue;
+            }
+            if (in_array($key, $list_keys, true)) {
+                $clean[$key] = self::sanitize_import_list($value);
+                continue;
+            }
+            if (is_array($defaults[$key])) {
+                $clean[$key] = self::is_list_array($defaults[$key]) ? self::sanitize_import_list($value) : self::sanitize_import_section($value, $defaults[$key]);
+                continue;
+            }
+            $clean[$key] = self::sanitize_import_value($key, $value, $defaults[$key]);
+        }
+        return $clean;
+    }
+
+    /** True when an array holds a numbered list, such as the excluded URL list. */
+    private static function is_list_array($arr) {
+        if (!is_array($arr)) {
+            return false;
+        }
+        if ($arr === []) {
+            return true;
+        }
+        return array_keys($arr) === range(0, count($arr) - 1);
+    }
+
+    /** Sanitizes one section of the settings against its default values. */
+    private static function sanitize_import_section($input, $defaults) {
+        if (!is_array($input)) {
+            return [];
+        }
+        $clean = [];
+        foreach ($input as $key => $value) {
+            if (!is_string($key) || !array_key_exists($key, $defaults)) {
+                continue;
+            }
+            if (is_array($defaults[$key])) {
+                $clean[$key] = self::is_list_array($defaults[$key]) ? self::sanitize_import_list($value) : self::sanitize_import_section($value, $defaults[$key]);
+                continue;
+            }
+            $clean[$key] = self::sanitize_import_value($key, $value, $defaults[$key]);
+        }
+        return $clean;
+    }
+
+    /** Sanitizes a list of items: post types, field groups, redirect rules and so on. */
+    private static function sanitize_import_list($input) {
+        if (!is_array($input)) {
+            return [];
+        }
+        $clean = [];
+        foreach ($input as $item) {
+            if (is_array($item)) {
+                $clean[] = self::sanitize_import_item($item);
+            } elseif (is_scalar($item)) {
+                $clean[] = strpos((string) $item, "
+") !== false ? sanitize_textarea_field((string) $item) : sanitize_text_field((string) $item);
+            }
+        }
+        return array_values($clean);
+    }
+
+    /** Sanitizes one item of a list, keeping its own keys and value types. */
+    private static function sanitize_import_item($input) {
+        $clean = [];
+        foreach ($input as $key => $value) {
+            // Keys keep their case, because settings use names such as sourceUrl.
+            $safe_key = is_string($key) ? preg_replace('/[^A-Za-z0-9_-]/', '', $key) : $key;
+            if ($safe_key === '' || $safe_key === null) {
+                continue;
+            }
+            if (is_array($value)) {
+                $clean[$safe_key] = self::sanitize_import_item($value);
+                continue;
+            }
+            if (is_bool($value) || is_int($value) || is_float($value)) {
+                $clean[$safe_key] = $value;
+                continue;
+            }
+            if (!is_scalar($value)) {
+                continue;
+            }
+            $clean[$safe_key] = is_string($safe_key) ? self::sanitize_import_text($safe_key, (string) $value) : sanitize_text_field((string) $value);
+        }
+        return $clean;
+    }
+
+    /** Sanitizes one scalar value against the default value of its key. */
+    private static function sanitize_import_value($key, $value, $default) {
+        if (is_bool($default)) {
+            if (is_bool($value)) {
+                return $value;
+            }
+            if (is_string($value)) {
+                return in_array(strtolower($value), ['1', 'true', 'on', 'yes'], true);
+            }
+            return !empty($value);
+        }
+        if (is_int($default)) {
+            return absint($value);
+        }
+        if (is_float($default)) {
+            return floatval($value);
+        }
+        if (!is_scalar($value)) {
+            return '';
+        }
+        $text = (string) $value;
+        if ($key === 'loginSlug') {
+            return self::sanitize_login_slug($text);
+        }
+        if ($key === 'mode') {
+            return $text === 'light' ? 'light' : 'dark';
+        }
+        return self::sanitize_import_text($key, $text);
+    }
+
+    /** Picks the right string sanitizer for one text value. */
+    private static function sanitize_import_text($key, $text) {
+        if ($key === 'customHtmlContent' || $key === 'content') {
+            return wp_kses_post($text);
+        }
+        if (substr($key, -3) === 'Url' || substr($key, -3) === 'url' || $key === 'url') {
+            return esc_url_raw($text);
+        }
+        if (substr($key, -5) === 'Color' || substr($key, -5) === 'color') {
+            $hex = sanitize_hex_color($text);
+            return $hex === null ? '' : $hex;
+        }
+        return strpos($text, "
+") !== false ? sanitize_textarea_field($text) : sanitize_text_field($text);
     }
 
     /**
@@ -185,21 +469,24 @@ final class Modern_WP_Admin_Studio {
     }
 
     private function __construct() {
-        if (class_exists('Modern_WP_Admin_Theme')) Modern_WP_Admin_Theme::init();
-        if (class_exists('Modern_WP_CPT_Fields')) Modern_WP_CPT_Fields::init();
-        if (class_exists('Modern_WP_Security')) Modern_WP_Security::init();
-        if (class_exists('Modern_WP_Optimizer')) Modern_WP_Optimizer::init();
-        if (class_exists('Modern_WP_Caching')) Modern_WP_Caching::init();
-        if (class_exists('Modern_WP_Snippets')) Modern_WP_Snippets::init();
-        if (class_exists('Modern_WP_Maintenance_Redirects')) Modern_WP_Maintenance_Redirects::init();
-        if (class_exists('Modern_WP_Utilities')) Modern_WP_Utilities::init();
+        self::maybe_migrate_legacy_options();
+        self::maybe_migrate_legacy_post_meta();
+        add_action('plugins_loaded', [__CLASS__, 'maybe_clean_saved_config'], 99);
+        if (did_action('plugins_loaded')) {
+            self::maybe_clean_saved_config();
+        }
+        if (class_exists('MWPAS_Admin_Theme')) MWPAS_Admin_Theme::init();
+        if (class_exists('MWPAS_CPT_Fields')) MWPAS_CPT_Fields::init();
+        if (class_exists('MWPAS_Security')) MWPAS_Security::init();
+        if (class_exists('MWPAS_Optimizer')) MWPAS_Optimizer::init();
+        if (class_exists('MWPAS_Caching')) MWPAS_Caching::init();
+        if (class_exists('MWPAS_Maintenance_Redirects')) MWPAS_Maintenance_Redirects::init();
+        if (class_exists('MWPAS_Utilities')) MWPAS_Utilities::init();
 
         add_action('init', [$this, 'maybe_flush_rewrite_rules'], 999);
         add_action('admin_menu', [$this, 'register_admin_pages'], 9);
         add_action('admin_init', [$this, 'handle_settings_save']);
         add_action('in_admin_footer', [$this, 'close_studio_wrap']);
-        add_action('admin_notices', [$this, 'pro_moved_admin_notice']);
-        add_action('admin_post_mwp_dismiss_pro_moved', [$this, 'dismiss_pro_moved_notice']);
     }
 
     public function close_studio_wrap() {
@@ -207,69 +494,6 @@ final class Modern_WP_Admin_Studio {
         if ($screen && strpos((string) $screen->id, 'gopixel-admin-studio') !== false) {
             echo '</div>';
         }
-    }
-
-    /**
-     * True while the Pro add-on is active. The add-on keeps its own constants
-     * and classes, so either one is enough.
-     */
-    public static function is_pro_addon_active() {
-        return defined('MWPASP_PLUGIN_DIR') || class_exists('Mwpasp_Object_Cache');
-    }
-
-    /**
-     * One-time notice about saved PHP snippets and advanced redirect rules that
-     * moved to the Pro add-on: without it they stop quietly on update.
-     */
-    public function pro_moved_admin_notice() {
-        if (!current_user_can('manage_options')) return;
-        if (get_option('mwp_pro_moved_notice_dismissed')) return;
-        if (self::is_pro_addon_active()) return;
-
-        $screen = function_exists('get_current_screen') ? get_current_screen() : null;
-        if (!$screen || strpos((string) $screen->id, 'gopixel-admin-studio') === false) return;
-
-        $config = self::get_config();
-
-        $php_snippets = 0;
-        foreach ((array) ($config['snippets'] ?? []) as $snippet) {
-            if (is_array($snippet) && !empty($snippet['enabled']) && ($snippet['type'] ?? '') === 'php') {
-                $php_snippets++;
-            }
-        }
-
-        $advanced_rules = 0;
-        foreach ((array) ($config['redirects'] ?? []) as $rule) {
-            if (!is_array($rule) || empty($rule['enabled'])) continue;
-            if (!empty($rule['isRegex']) || !empty($rule['isWildcard']) || intval($rule['statusCode'] ?? 0) === 410) {
-                $advanced_rules++;
-            }
-        }
-
-        if ($php_snippets === 0 && $advanced_rules === 0) return;
-
-        echo '<div class="notice notice-warning" style="margin:16px 20px 16px 0;"><p><strong>';
-        esc_html_e('Some saved features now need the Pro add-on.', 'gopixel-admin-studio');
-        echo '</strong> ';
-        echo esc_html(sprintf(
-            /* translators: 1: number of PHP snippets, 2: number of advanced redirect rules. */
-            __('These are still saved but do not run in this plugin: PHP snippets (%1$s), redirect rules with a regex, a wildcard or a 410 status (%2$s). They need the Pro add-on.', 'gopixel-admin-studio'),
-            (string) $php_snippets,
-            (string) $advanced_rules
-        ));
-        echo ' <a href="' . esc_url(wp_nonce_url(admin_url('admin-post.php?action=mwp_dismiss_pro_moved'), 'mwp_dismiss_pro_moved')) . '">';
-        esc_html_e('Dismiss this notice', 'gopixel-admin-studio');
-        echo '</a></p></div>';
-    }
-
-    public function dismiss_pro_moved_notice() {
-        if (!current_user_can('manage_options')) {
-            wp_die(esc_html__('You are not allowed to dismiss this notice.', 'gopixel-admin-studio'), '', ['response' => 403]);
-        }
-        check_admin_referer('mwp_dismiss_pro_moved');
-        update_option('mwp_pro_moved_notice_dismissed', 1, false);
-        wp_safe_redirect(wp_get_referer() ?: admin_url('admin.php?page=gopixel-admin-studio'));
-        exit;
     }
 
     public function register_admin_pages() {
@@ -281,7 +505,7 @@ final class Modern_WP_Admin_Studio {
             'gopixel-admin-studio',
             [$this, 'render_dashboard_page'],
             'dashicons-superhero',
-            2
+            81
         );
 
         // Submenus consolidated under Admin Studio - all features inside Studio!
@@ -395,15 +619,6 @@ final class Modern_WP_Admin_Studio {
 
         add_submenu_page(
             'gopixel-admin-studio',
-            __('Code Snippets & Scripts', 'gopixel-admin-studio'),
-            __('Code Snippets', 'gopixel-admin-studio'),
-            'manage_options',
-            'gopixel-admin-studio-snippets',
-            [$this, 'render_snippets_page']
-        );
-
-        add_submenu_page(
-            'gopixel-admin-studio',
             __('Maintenance & Redirects', 'gopixel-admin-studio'),
             __('Maintenance & Redirects', 'gopixel-admin-studio'),
             'manage_options',
@@ -448,16 +663,16 @@ final class Modern_WP_Admin_Studio {
             return;
         }
 
-        if (!isset($GLOBALS['mwpas_input']['post']['mwp_studio_action'])) {
+        if (!isset($GLOBALS['mwpas_input']['post']['mwpas_studio_action'])) {
             return;
         }
 
         // check_admin_referer() stops the request itself when the nonce is bad.
-        check_admin_referer('mwp_studio_settings_action', 'mwp_studio_nonce');
+        check_admin_referer('mwpas_studio_settings_action', 'mwpas_studio_nonce');
 
 
         $config = self::get_config();
-        $action = sanitize_text_field($GLOBALS['mwpas_input']['post']['mwp_studio_action']);
+        $action = sanitize_text_field($GLOBALS['mwpas_input']['post']['mwpas_studio_action']);
         $updated = false;
         $needs_rewrite_flush = false;
         $mv_redirect_notice = null;
@@ -465,12 +680,12 @@ final class Modern_WP_Admin_Studio {
 
         if ($action === 'save_dashboard_theme') {
             $enabled = !empty($GLOBALS['mwpas_input']['post']['theme_enabled']) ? 1 : 0;
-            update_option('mwp_theme_enabled', $enabled);
+            update_option('mwpas_theme_enabled', $enabled);
             $config['theme']['enabled'] = (bool) $enabled;
             $updated = true;
         } elseif ($action === 'save_theme_appearance') {
             $enabled = !empty($GLOBALS['mwpas_input']['post']['theme_enabled']) ? 1 : 0;
-            update_option('mwp_theme_enabled', $enabled);
+            update_option('mwpas_theme_enabled', $enabled);
             $config['theme']['enabled'] = (bool) $enabled;
             $config['theme']['mode'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
             $config['theme']['preset'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_preset'] ?? 'cyber-violet');
@@ -497,7 +712,7 @@ final class Modern_WP_Admin_Studio {
             $updated = true;
         } elseif ($action === 'save_theme') {
             $enabled = !empty($GLOBALS['mwpas_input']['post']['theme_enabled']) ? 1 : 0;
-            update_option('mwp_theme_enabled', $enabled);
+            update_option('mwpas_theme_enabled', $enabled);
             $config['theme']['enabled'] = (bool) $enabled;
             if (isset($GLOBALS['mwpas_input']['post']['theme_mode'])) $config['theme']['mode'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_mode']) === 'light' ? 'light' : 'dark';
             $config['theme']['preset'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['theme_preset'] ?? 'cyber-violet');
@@ -542,13 +757,12 @@ final class Modern_WP_Admin_Studio {
             $config['login']['logoHeight'] = max(20, min(400, absint($GLOBALS['mwpas_input']['post']['login_logo_height'] ?? 60)));
             $config['login']['logoUrl'] = esc_url_raw($GLOBALS['mwpas_input']['post']['login_logo_url'] ?? '');
             $config['login']['enableCustomHtml'] = !empty($GLOBALS['mwpas_input']['post']['login_enable_custom_html']);
-            if (current_user_can('unfiltered_html')) {
-                // Login HTML is administrator markup and is printed as saved.
-                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $config['login']['customHtmlContent'] = $GLOBALS['mwpas_input']['post']['login_custom_html_content'] ?? '';
-            } else {
-                $config['login']['customHtmlContent'] = wp_kses_post($GLOBALS['mwpas_input']['post']['login_custom_html_content'] ?? '');
-            }
+            // Login HTML is post markup. It is read from the raw request and
+            // filtered with wp_kses_post() here, for every user, and again on
+            // output.
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- check_admin_referer() above verified the nonce; wp_kses_post() runs on the next line.
+            $raw_login_html = isset($_POST['login_custom_html_content']) ? wp_unslash($_POST['login_custom_html_content']) : '';
+            $config['login']['customHtmlContent'] = wp_kses_post((string) $raw_login_html);
             $login_html_position = sanitize_key($GLOBALS['mwpas_input']['post']['login_custom_html_position'] ?? 'above-form');
             $config['login']['customHtmlPosition'] = in_array($login_html_position, ['above-form', 'below-form'], true) ? $login_html_position : 'above-form';
             $login_bg_type = sanitize_key($GLOBALS['mwpas_input']['post']['login_bg_type'] ?? 'glass');
@@ -568,13 +782,12 @@ final class Modern_WP_Admin_Studio {
             $config['login']['logoHeight'] = max(20, min(400, absint($GLOBALS['mwpas_input']['post']['login_logo_height'] ?? 60)));
             $config['login']['logoUrl'] = esc_url_raw($GLOBALS['mwpas_input']['post']['login_logo_url'] ?? '');
             $config['login']['enableCustomHtml'] = !empty($GLOBALS['mwpas_input']['post']['login_enable_custom_html']);
-            if (current_user_can('unfiltered_html')) {
-                // Login HTML is administrator markup and is printed as saved.
-                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $config['login']['customHtmlContent'] = $GLOBALS['mwpas_input']['post']['login_custom_html_content'] ?? '';
-            } else {
-                $config['login']['customHtmlContent'] = wp_kses_post($GLOBALS['mwpas_input']['post']['login_custom_html_content'] ?? '');
-            }
+            // Login HTML is post markup. It is read from the raw request and
+            // filtered with wp_kses_post() here, for every user, and again on
+            // output.
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- check_admin_referer() above verified the nonce; wp_kses_post() runs on the next line.
+            $raw_login_html = isset($_POST['login_custom_html_content']) ? wp_unslash($_POST['login_custom_html_content']) : '';
+            $config['login']['customHtmlContent'] = wp_kses_post((string) $raw_login_html);
             $login_html_position = sanitize_key($GLOBALS['mwpas_input']['post']['login_custom_html_position'] ?? 'above-form');
             $config['login']['customHtmlPosition'] = in_array($login_html_position, ['above-form', 'below-form'], true) ? $login_html_position : 'above-form';
             $login_bg_type = sanitize_key($GLOBALS['mwpas_input']['post']['login_bg_type'] ?? 'glass');
@@ -604,7 +817,9 @@ final class Modern_WP_Admin_Studio {
             $config['maintenance']['enabled'] = !empty($GLOBALS['mwpas_input']['post']['maint_enabled']);
             $config['maintenance']['heading'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['maint_heading'] ?? 'Under Scheduled Maintenance');
             $config['maintenance']['browserTabTitle'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['maint_browser_tab_title'] ?? 'We Will Be Right Back');
-            $config['maintenance']['content'] = wp_kses_post($GLOBALS['mwpas_input']['post']['maint_content'] ?? '');
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- check_admin_referer() above verified the nonce; wp_kses_post() runs on the next line.
+            $raw_maint_content = isset($_POST['maint_content']) ? wp_unslash($_POST['maint_content']) : '';
+            $config['maintenance']['content'] = wp_kses_post((string) $raw_maint_content);
             $config['maintenance']['bgColor'] = sanitize_hex_color($GLOBALS['mwpas_input']['post']['maint_bg_color'] ?? '#0b0f19') ?: '#0b0f19';
             $requested_bg = sanitize_text_field($GLOBALS['mwpas_input']['post']['maint_bg_type'] ?? 'glass-pattern');
             $config['maintenance']['bgType'] = in_array($requested_bg, ['glass-pattern', 'aurora', 'deep-space'], true) ? $requested_bg : 'glass-pattern';
@@ -616,8 +831,8 @@ final class Modern_WP_Admin_Studio {
             }
             // Cached HTML would otherwise keep serving the normal site (or a
             // stale maintenance page) after this toggle.
-            if (class_exists('Modern_WP_Caching')) {
-                Modern_WP_Caching::purge_all_cache();
+            if (class_exists('MWPAS_Caching')) {
+                MWPAS_Caching::purge_all_cache();
             }
             $updated = true;
         } elseif ($action === 'add_redirect') {
@@ -649,7 +864,7 @@ final class Modern_WP_Admin_Studio {
             $toggler_mode_in = sanitize_key($GLOBALS['mwpas_input']['post']['toggler_mode'] ?? 'hide') === 'show' ? 'show' : 'hide';
             $toggler_roles_in = array_values(array_filter(array_map('sanitize_key', (array) ($GLOBALS['mwpas_input']['post']['toggler_roles'] ?? []))));
             if (empty($toggler_roles_in)) {
-                add_settings_error('mwp_messages', 'mwp_message', __('Select at least one role before applying menu item toggles.', 'gopixel-admin-studio'), 'error');
+                add_settings_error('mwpas_messages', 'mwpas_message', __('Select at least one role before applying menu item toggles.', 'gopixel-admin-studio'), 'error');
             } else {
                 sort($toggler_roles_in);
                 $selected_items = [];
@@ -699,7 +914,7 @@ final class Modern_WP_Admin_Studio {
                 }
                 $config['menuRules'] = $toggled_rules;
                 $updated = true;
-                update_option('mwp_menu_toggler_state', [
+                update_option('mwpas_menu_toggler_state', [
                     'mode' => $toggler_mode_in,
                     'roles' => $toggler_roles_in,
                 ]);
@@ -733,9 +948,9 @@ final class Modern_WP_Admin_Studio {
             $rule_mode = sanitize_key($GLOBALS['mwpas_input']['post']['menu_rule_mode'] ?? 'hide') === 'show' ? 'show' : 'hide';
             $rule_roles = array_values(array_filter(array_map('sanitize_key', (array) ($GLOBALS['mwpas_input']['post']['menu_rule_roles'] ?? []))));
             if ($rule_menu === '') {
-                add_settings_error('mwp_messages', 'mwp_message', __('A menu slug is required (for example edit.php, upload.php or edit.php?post_type=page).', 'gopixel-admin-studio'), 'error');
+                add_settings_error('mwpas_messages', 'mwpas_message', __('A menu slug is required (for example edit.php, upload.php or edit.php?post_type=page).', 'gopixel-admin-studio'), 'error');
             } elseif (empty($rule_roles)) {
-                add_settings_error('mwp_messages', 'mwp_message', __('Select at least one role for the rule - a rule without roles would be inactive and have no effect.', 'gopixel-admin-studio'), 'error');
+                add_settings_error('mwpas_messages', 'mwpas_message', __('Select at least one role for the rule - a rule without roles would be inactive and have no effect.', 'gopixel-admin-studio'), 'error');
             } else {
                 $config['menuRules'][] = [
                     'id' => 'rule-' . (function_exists('wp_generate_uuid4') ? wp_generate_uuid4() : uniqid('', true)),
@@ -782,7 +997,7 @@ final class Modern_WP_Admin_Studio {
             $config['firewall']['lookupApi'] = !empty($GLOBALS['mwpas_input']['post']['fw_lookup_api']);
             $updated = true;
             if ($config['firewall']['enabled'] && empty($config['firewall']['countries'])) {
-                add_settings_error('mwp_messages', 'mwp_message', __('The firewall is enabled but no countries are selected, so nothing is being blocked or allowed yet.', 'gopixel-admin-studio'), 'error');
+                add_settings_error('mwpas_messages', 'mwpas_message', __('The firewall is enabled but no countries are selected, so nothing is being blocked or allowed yet.', 'gopixel-admin-studio'), 'error');
             }
         } elseif ($action === 'save_utilities') {
             $config['utilities']['enableSvgUpload'] = !empty($GLOBALS['mwpas_input']['post']['util_svg_upload']);
@@ -799,90 +1014,6 @@ final class Modern_WP_Admin_Studio {
             $config['utilities']['redirect404CustomUrl'] = sanitize_text_field($GLOBALS['mwpas_input']['post']['util_redirect_404_url'] ?? '/');
             $config['utilities']['showSystemSummary'] = !empty($GLOBALS['mwpas_input']['post']['util_system_summary']);
             $config['utilities']['searchEnginesWarning'] = !empty($GLOBALS['mwpas_input']['post']['util_search_engines_warning']);
-            $updated = true;
-        } elseif ($action === 'save_snippets') {
-            $config['customAdminCss'] = wp_strip_all_tags($GLOBALS['mwpas_input']['post']['custom_admin_css'] ?? '');
-            $config['customFrontendCss'] = wp_strip_all_tags($GLOBALS['mwpas_input']['post']['custom_frontend_css'] ?? '');
-            if (current_user_can('unfiltered_html')) {
-                // Head, body and footer code are administrator markup by design and
-                // are printed as saved. Capability checked above.
-                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $config['customHeadCode'] = $GLOBALS['mwpas_input']['post']['custom_head_code'] ?? '';
-                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $config['customBodyCode'] = $GLOBALS['mwpas_input']['post']['custom_body_code'] ?? '';
-                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $config['customFooterCode'] = $GLOBALS['mwpas_input']['post']['custom_footer_code'] ?? '';
-            }
-            $config['robotsTxt'] = sanitize_textarea_field($GLOBALS['mwpas_input']['post']['robots_txt'] ?? '');
-            $config['adsTxt'] = sanitize_textarea_field($GLOBALS['mwpas_input']['post']['ads_txt'] ?? '');
-            $updated = true;
-        } elseif ($action === 'add_snippet') {
-            $title = sanitize_text_field($GLOBALS['mwpas_input']['post']['new_snippet_title'] ?? '');
-            $snippet_type = sanitize_key($GLOBALS['mwpas_input']['post']['new_snippet_type'] ?? 'css');
-            $type = in_array($snippet_type, ['css', 'js', 'html'], true) ? $snippet_type : 'css';
-            $snippet_location = sanitize_key($GLOBALS['mwpas_input']['post']['new_snippet_location'] ?? 'frontend');
-            $loc = in_array($snippet_location, ['frontend', 'admin', 'everywhere'], true) ? $snippet_location : 'frontend';
-            // Every snippet type is raw code: PHP/JS/HTML execute or render markup,
-            // and a CSS snippet can close the <style> element it is printed into.
-            // All of them require unfiltered_html (stripped from site admins on multisite).
-            if (!current_user_can('unfiltered_html')) {
-                add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to add code snippets on this site.', 'gopixel-admin-studio'), 'error');
-            } else {
-                // Snippet code is stored byte for byte: escaping or kses would break
-                // PHP, JS and CSS. Access is gated by unfiltered_html above.
-                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $code = $GLOBALS['mwpas_input']['post']['new_snippet_code'] ?? '';
-                if (sanitize_key($GLOBALS['mwpas_input']['post']['new_snippet_type'] ?? '') === 'php') {
-                    add_settings_error('mwp_messages', 'mwp_message', __('PHP snippets are in the Pro add-on. Add this snippet there.', 'gopixel-admin-studio'), 'error');
-                    $code = '';
-                }
-                if (!empty($title) && !empty($code)) {
-                    $config['snippets'][] = [
-                        'id' => 'snip-' . (function_exists('wp_generate_uuid4') ? wp_generate_uuid4() : uniqid('', true)),
-                        'title' => $title,
-                        'type' => $type,
-                        'location' => $loc,
-                        'code' => $code,
-                        'enabled' => true,
-                        'priority' => 10,
-                        'created_by' => get_current_user_id(),
-                        'created_at' => time(),
-                        'last_toggled_by' => 0,
-                        'last_toggled_at' => 0,
-                    ];
-                    $updated = true;
-                }
-            }
-        } elseif ($action === 'toggle_snippet') {
-            $snip_id = sanitize_text_field($GLOBALS['mwpas_input']['post']['toggle_snippet_id'] ?? '');
-            if (!empty($config['snippets'])) {
-                foreach ($config['snippets'] as &$s) {
-                    if (($s['id'] ?? '') === $snip_id) {
-                        if (($s['type'] ?? '') !== 'php' && !current_user_can('unfiltered_html')) {
-                            add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to change code snippets on this site.', 'gopixel-admin-studio'), 'error');
-                            break;
-                        }
-                        if (($s['type'] ?? '') === 'php') {
-                            add_settings_error('mwp_messages', 'mwp_message', __('PHP snippets run in the Pro add-on. Activate the add-on to turn this one on.', 'gopixel-admin-studio'), 'error');
-                            break;
-                        }
-                        $s['enabled'] = empty($s['enabled']);
-                        $s['last_toggled_by'] = get_current_user_id();
-                        $s['last_toggled_at'] = time();
-                        $updated = true;
-                        break;
-                    }
-                }
-            }
-        } elseif ($action === 'delete_snippet') {
-            $snip_id = sanitize_text_field($GLOBALS['mwpas_input']['post']['delete_snippet_id'] ?? '');
-            if (!current_user_can('unfiltered_html')) {
-                add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to change code snippets on this site.', 'gopixel-admin-studio'), 'error');
-                $snip_id = 'mwp-denied-' . uniqid();
-            }
-            $config['snippets'] = array_values(array_filter($config['snippets'] ?? [], function($s) use ($snip_id) {
-                return ($s['id'] ?? '') !== $snip_id;
-            }));
             $updated = true;
         } elseif ($action === 'add_cpt') {
             $plural = sanitize_text_field($GLOBALS['mwpas_input']['post']['new_cpt_plural'] ?? '');
@@ -940,57 +1071,35 @@ final class Modern_WP_Admin_Studio {
                 $needs_rewrite_flush = true;
             }
         } elseif ($action === 'import_config') {
-            // Imported JSON can contain arbitrary code fields; require the
-            // unfiltered_html capability (site admins on multisite lack it).
-            if (!current_user_can('unfiltered_html')) {
-                add_settings_error('mwp_messages', 'mwp_message', __('Your account is not allowed to import configuration JSON on this site.', 'gopixel-admin-studio'), 'error');
-            } else {
-                // The import payload is JSON that holds raw snippet code, so it is
-                // decoded as sent instead of run through a text sanitizer.
-                // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-                $json = $GLOBALS['mwpas_input']['post']['mwp_import_config_json'] ?? '';
-                $decoded = json_decode($json, true);
-                if (is_array($decoded)) {
-                    // The export replaces secrets with a placeholder. Importing
-                    // that export must not wipe the saved secret.
-                    $current_config = self::get_config();
-                    foreach (['redisPassword', 'cloudflareApiToken'] as $secret_key) {
-                        if (($decoded['caching'][$secret_key] ?? '') === '***REDACTED***') {
-                            $decoded['caching'][$secret_key] = $current_config['caching'][$secret_key] ?? '';
-                        }
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- check_admin_referer() above verified the nonce; json_decode() reads it here and every value then goes through sanitize_imported_config().
+            $json = isset($_POST['mwpas_import_config_json']) ? wp_unslash($_POST['mwpas_import_config_json']) : '';
+            $decoded = json_decode((string) $json, true);
+            if (is_array($decoded)) {
+                // The export replaces secrets with a placeholder. Importing
+                // that export must not wipe the saved secret.
+                $current_config = self::get_config();
+                foreach (['redisPassword', 'cloudflareApiToken'] as $secret_key) {
+                    if (($decoded['caching'][$secret_key] ?? '') === '***REDACTED***') {
+                        $decoded['caching'][$secret_key] = $current_config['caching'][$secret_key] ?? '';
                     }
-                    $config = array_replace_recursive(self::get_default_config(), $decoded);
-                    $list_keys = ['postTypes', 'taxonomies', 'fieldGroups', 'optionsPages', 'snippets', 'redirects', 'customBarItems', 'menuRules'];
-                    foreach ($list_keys as $lkey) {
-                        if (array_key_exists($lkey, $decoded)) {
-                            $config[$lkey] = is_array($decoded[$lkey]) ? array_values($decoded[$lkey]) : [];
-                        }
-                    }
-                    // PHP snippets belong to the Pro add-on, so free drops them on
-                    // import instead of storing code it never runs.
-                    if (!empty($config['snippets'])) {
-                        $mwp_before = count((array) $config['snippets']);
-                        $config['snippets'] = array_values(array_filter($config['snippets'], function ($s) {
-                            return !is_array($s) || ($s['type'] ?? '') !== 'php';
-                        }));
-                        if (count((array) $config['snippets']) < $mwp_before) {
-                            add_settings_error('mwp_messages', 'mwp_message', __('PHP snippets were left out of the import. They run only in the Pro add-on.', 'gopixel-admin-studio'), 'warning');
-                        }
-                    }
-                    // Never trust scalar type confusion from imported JSON.
-                    if (isset($decoded['theme']['mode'])) {
-                        $config['theme']['mode'] = $decoded['theme']['mode'] === 'light' ? 'light' : 'dark';
-                    }
-                    if (!empty($decoded['theme']['enabled'])) {
-                        update_option('mwp_theme_enabled', 1);
-                    } elseif (isset($decoded['theme']['enabled'])) {
-                        update_option('mwp_theme_enabled', 0);
-                    }
-                    if (!empty($decoded['postTypes']) || !empty($decoded['taxonomies'])) {
-                        $needs_rewrite_flush = true;
-                    }
-                    $updated = true;
                 }
+                $decoded = self::sanitize_imported_config($decoded);
+                $config = array_replace_recursive(self::get_default_config(), $decoded);
+                $list_keys = ['postTypes', 'taxonomies', 'fieldGroups', 'optionsPages', 'redirects', 'customBarItems', 'menuRules'];
+                foreach ($list_keys as $lkey) {
+                    if (array_key_exists($lkey, $decoded)) {
+                        $config[$lkey] = is_array($decoded[$lkey]) ? array_values($decoded[$lkey]) : [];
+                    }
+                }
+                if (!empty($decoded['theme']['enabled'])) {
+                    update_option('mwpas_theme_enabled', 1);
+                } elseif (isset($decoded['theme']['enabled'])) {
+                    update_option('mwpas_theme_enabled', 0);
+                }
+                if (!empty($decoded['postTypes']) || !empty($decoded['taxonomies'])) {
+                    $needs_rewrite_flush = true;
+                }
+                $updated = true;
             }
         } elseif ($action === 'save_caching') {
             $config['caching']['enablePageCache'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_page_cache']);
@@ -1003,48 +1112,48 @@ final class Modern_WP_Admin_Studio {
             $config['caching']['enableBrotli'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_brotli']);
             $config['caching']['enableBrowserCache'] = !empty($GLOBALS['mwpas_input']['post']['caching_enable_browser_cache']);
             $config['caching']['browserCacheExpiresDays'] = max(1, min(365, absint($GLOBALS['mwpas_input']['post']['caching_browser_expires_days'] ?? 1)));
-            // Mobile cache, edge purge and the purge rules are saved by the Pro
-            // add-on into this same array. The free plugin never writes them.
+            // Edge purge and the purge rules are saved by the Pro add-on into
+            // this same array. The free plugin never writes them.
             $raw_urls = isset($GLOBALS['mwpas_input']['post']['caching_excluded_urls']) && is_string($GLOBALS['mwpas_input']['post']['caching_excluded_urls']) ? sanitize_textarea_field($GLOBALS['mwpas_input']['post']['caching_excluded_urls']) : '';
             $config['caching']['excludedUrls'] = array_values(array_filter(array_map('trim', explode("
 ", $raw_urls))));
             $updated = true;
         } elseif ($action === 'purge_all_caches') {
-            if (class_exists('Modern_WP_Caching')) {
-                Modern_WP_Caching::purge_all_cache();
+            if (class_exists('MWPAS_Caching')) {
+                MWPAS_Caching::purge_all_cache();
             }
-            add_settings_error('mwp_messages', 'mwp_message', __('The disk page cache has been purged.', 'gopixel-admin-studio'), 'updated');
+            add_settings_error('mwpas_messages', 'mwpas_message', __('The disk page cache has been purged.', 'gopixel-admin-studio'), 'updated');
             return;
         } elseif ($action === 'reset_defaults') {
-            delete_option('modern_wp_admin_config');
-            update_option('mwp_theme_enabled', 0);
-            add_settings_error('mwp_messages', 'mwp_message', __('All settings reset to default dormant state successfully.', 'gopixel-admin-studio'), 'updated');
+            delete_option('mwpas_config');
+            update_option('mwpas_theme_enabled', 0);
+            add_settings_error('mwpas_messages', 'mwpas_message', __('All settings reset to default dormant state successfully.', 'gopixel-admin-studio'), 'updated');
             return;
         } elseif ($action === 'deactivate_maintenance') {
             $config['maintenance']['enabled'] = false;
             $updated = true;
-            if (class_exists('Modern_WP_Caching')) {
-                Modern_WP_Caching::purge_all_cache();
+            if (class_exists('MWPAS_Caching')) {
+                MWPAS_Caching::purge_all_cache();
             }
-            add_settings_error('mwp_messages', 'mwp_message', __('Maintenance Mode has been deactivated successfully. Site is now live for all visitors!', 'gopixel-admin-studio'), 'updated');
+            add_settings_error('mwpas_messages', 'mwpas_message', __('Maintenance Mode has been deactivated successfully. Site is now live for all visitors!', 'gopixel-admin-studio'), 'updated');
         } elseif ($action === 'toggle_theme_enabled') {
-            $current = (bool) get_option('mwp_theme_enabled', 0);
+            $current = (bool) get_option('mwpas_theme_enabled', 0);
             $new_val = $current ? 0 : 1;
-            update_option('mwp_theme_enabled', $new_val);
+            update_option('mwpas_theme_enabled', $new_val);
             $config['theme']['enabled'] = (bool) $new_val;
             $updated = true;
-            add_settings_error('mwp_messages', 'mwp_message', $new_val ? __('Modern Admin Theme has been activated across WordPress!', 'gopixel-admin-studio') : __('Modern Admin Theme deactivated. WordPress is now using 100% native styling.', 'gopixel-admin-studio'), 'updated');
+            add_settings_error('mwpas_messages', 'mwpas_message', $new_val ? __('Modern Admin Theme has been activated across WordPress!', 'gopixel-admin-studio') : __('Modern Admin Theme deactivated. WordPress is now using 100% native styling.', 'gopixel-admin-studio'), 'updated');
         } elseif ($action === 'switch_theme_mode') {
             $target_mode = sanitize_text_field($GLOBALS['mwpas_input']['post']['target_mode'] ?? 'dark') === 'light' ? 'light' : 'dark';
             $config['theme']['mode'] = $target_mode;
             $config['theme']['preset'] = $target_mode === 'light' ? 'porcelain-clean' : 'cyber-violet';
             $config['theme']['primaryColor'] = $target_mode === 'light' ? '#4f46e5' : '#8b5cf6';
             $config['theme']['accentColor'] = $target_mode === 'light' ? '#0284c7' : '#ec4899';
-            update_option('mwp_theme_enabled', 1);
+            update_option('mwpas_theme_enabled', 1);
             $config['theme']['enabled'] = true;
             $updated = true;
             /* translators: 1: theme mode (light or dark), 2: preset name. */
-            add_settings_error('mwp_messages', 'mwp_message', sprintf(__('Switched to %1$s mode (%2$s preset activated)!', 'gopixel-admin-studio'), ucfirst($target_mode), $target_mode === 'light' ? 'Porcelain Clean' : 'Cyber Violet'), 'updated');
+            add_settings_error('mwpas_messages', 'mwpas_message', sprintf(__('Switched to %1$s mode (%2$s preset activated)!', 'gopixel-admin-studio'), ucfirst($target_mode), $target_mode === 'light' ? 'Porcelain Clean' : 'Cyber Violet'), 'updated');
         } elseif ($action === 'save_white_label') {
             $wl = (array) ($config['whiteLabel'] ?? []);
             $wl['enabled'] = !empty($GLOBALS['mwpas_input']['post']['wl_enabled']);
@@ -1075,15 +1184,15 @@ final class Modern_WP_Admin_Studio {
         }
 
         if ($updated) {
-            update_option('modern_wp_admin_config', $config);
+            update_option('mwpas_config', $config);
 
             // Rewrite rules are flushed on the next request, after init has
             // registered the updated post types/taxonomies.
             if ($needs_rewrite_flush) {
-                update_option('mwp_flush_rewrite_needed', 1);
+                update_option('mwpas_flush_rewrite_needed', 1);
             }
 
-            add_settings_error('mwp_messages', 'mwp_message', __('Settings updated successfully and saved to WordPress.', 'gopixel-admin-studio'), 'updated');
+            add_settings_error('mwpas_messages', 'mwpas_message', __('Settings updated successfully and saved to WordPress.', 'gopixel-admin-studio'), 'updated');
         }
 
         // Menu visibility rules change the admin menu itself. WordPress has
@@ -1091,7 +1200,7 @@ final class Modern_WP_Admin_Studio {
         // the page: the follow-up request rebuilds the sidebar with the new
         // rules and the change is visible immediately.
         if ($mv_redirect_notice !== null) {
-            set_transient('mwp_mv_notice_' . get_current_user_id(), [
+            set_transient('mwpas_mv_notice_' . get_current_user_id(), [
                 'message' => $mv_redirect_notice,
                 'type' => $mv_redirect_notice_type,
             ], 60);
@@ -1101,15 +1210,15 @@ final class Modern_WP_Admin_Studio {
     }
 
     public function maybe_flush_rewrite_rules() {
-        if (get_option('mwp_flush_rewrite_needed')) {
-            delete_option('mwp_flush_rewrite_needed');
+        if (get_option('mwpas_flush_rewrite_needed')) {
+            delete_option('mwpas_flush_rewrite_needed');
             flush_rewrite_rules();
         }
     }
 
     private function render_tabs($active_tab) {
         $config = self::get_config();
-        $theme_enabled = (bool) get_option('mwp_theme_enabled', !empty($config['theme']['enabled']));
+        $theme_enabled = (bool) get_option('mwpas_theme_enabled', !empty($config['theme']['enabled']));
         $mode = $config['theme']['mode'] ?? 'dark';
         $cpt_count = count((array) ($config['postTypes'] ?? []));
         $maint_active = !empty($config['maintenance']['enabled']);
@@ -1130,7 +1239,6 @@ final class Modern_WP_Admin_Studio {
             'firewall'    => ['title' => __('Country Firewall', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-firewall', 'icon' => 'dashicons-shield-alt', 'badge' => $firewall_active ? 'ACTIVE' : ''],
             'optimizer'   => ['title' => __('Optimizer', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-optimizer', 'icon' => 'dashicons-performance', 'badge' => 'CLEAN'],
             'caching'     => ['title' => __('Caching & Performance', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-caching', 'icon' => 'dashicons-superhero', 'badge' => $cache_active ? 'FAST' : ''],
-            'snippets'    => ['title' => __('Code Snippets', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-snippets', 'icon' => 'dashicons-editor-code', 'badge' => ''],
             'maintenance' => ['title' => __('Maintenance & Redirects', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-maintenance', 'icon' => 'dashicons-warning', 'badge' => $maint_active ? 'ACTIVE' : ''],
             'utilities'   => ['title' => __('Utilities & Tools', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-utilities', 'icon' => 'dashicons-admin-tools', 'badge' => ''],
             'settings'    => ['title' => __('Settings & Backup', 'gopixel-admin-studio'), 'slug' => 'gopixel-admin-studio-settings', 'icon' => 'dashicons-admin-settings', 'badge' => ''],
@@ -1151,7 +1259,7 @@ final class Modern_WP_Admin_Studio {
                 </div>
                 <div>
                     <div class="mwp-brand-title">
-                        <?php echo esc_html(class_exists('Modern_WP_WhiteLabel') ? Modern_WP_WhiteLabel::studio_label('GoPixel Admin Studio') : 'GoPixel Admin Studio'); ?>
+                        <?php echo esc_html(class_exists('MWPAS_WhiteLabel') ? MWPAS_WhiteLabel::studio_label('GoPixel Admin Studio') : 'GoPixel Admin Studio'); ?>
                         <span class="mwp-version-badge">v<?php echo esc_html(MWPAS_VERSION); ?></span>
                     </div>
                     <div class="mwp-brand-subtitle">
@@ -1163,8 +1271,8 @@ final class Modern_WP_Admin_Studio {
             <div class="mwp-topbar-controls">
                 <!-- Theme Mode Quick Switcher Form -->
                 <form method="post" action="" style="display:inline-flex; margin:0;">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="switch_theme_mode" />
+                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                    <input type="hidden" name="mwpas_studio_action" value="switch_theme_mode" />
                     <div class="mwp-mode-segmented">
                         <button type="submit" name="target_mode" value="light" class="mwp-mode-btn <?php echo $mode === 'light' ? 'is-active' : ''; ?>" title="<?php esc_attr_e('Switch to Lite Glass Theme', 'gopixel-admin-studio'); ?>">
                             <span class="dashicons dashicons-sun"></span>
@@ -1179,8 +1287,8 @@ final class Modern_WP_Admin_Studio {
 
                 <!-- Theme Activation Status Toggle Form -->
                 <form method="post" action="" style="display:inline-flex; margin:0;">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="toggle_theme_enabled" />
+                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                    <input type="hidden" name="mwpas_studio_action" value="toggle_theme_enabled" />
                     <button type="submit" class="mwp-toggle-pill <?php echo $theme_enabled ? 'is-enabled' : 'is-dormant'; ?>" title="<?php esc_attr_e('Toggle Theme Application across WordPress', 'gopixel-admin-studio'); ?>">
                         <span class="mwp-dot"></span>
                         <span class="mwp-toggle-label"><?php echo $theme_enabled ? esc_html__('Theme: Active', 'gopixel-admin-studio') : esc_html__('Theme: Dormant (Native WP)', 'gopixel-admin-studio'); ?></span>
@@ -1215,12 +1323,12 @@ final class Modern_WP_Admin_Studio {
                 <a href="<?php echo esc_url(admin_url('admin.php?page=gopixel-admin-studio-maintenance')); ?>" class="button" style="background: rgba(255, 255, 255, 0.15); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px; font-weight: 700; padding: 6px 14px; height: auto; text-decoration: none;">
                     <?php esc_html_e('Maintenance Settings', 'gopixel-admin-studio'); ?>
                 </a>
-                <button type="button" class="button mwp-deactivate-maint-btn" data-nonce="<?php echo esc_attr(wp_create_nonce('mwp_studio_settings_action')); ?>" style="background: #ffffff; color: #b91c1c; border: none; border-radius: 8px; font-weight: 800; padding: 6px 16px; height: auto; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.25);">
+                <button type="button" class="button mwp-deactivate-maint-btn" data-nonce="<?php echo esc_attr(wp_create_nonce('mwpas_studio_settings_action')); ?>" style="background: #ffffff; color: #b91c1c; border: none; border-radius: 8px; font-weight: 800; padding: 6px 16px; height: auto; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.25);">
                     <?php esc_html_e('Deactivate Now', 'gopixel-admin-studio'); ?>
                 </button>
                 <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" style="display: none;" class="mwp-fallback-deactivate-form">
-                    <input type="hidden" name="action" value="mwp_deactivate_maintenance" />
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
+                    <input type="hidden" name="action" value="mwpas_deactivate_maintenance" />
+                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
                 </form>
             </div>
         </div>
@@ -1242,20 +1350,19 @@ final class Modern_WP_Admin_Studio {
             <?php endforeach; ?>
         </nav>
         <?php
-        settings_errors('mwp_messages');
+        settings_errors('mwpas_messages');
     }
 
     public function render_dashboard_page() {
         $this->render_tabs('dashboard');
-        $theme_enabled = (bool) get_option('mwp_theme_enabled', 1);
+        $theme_enabled = (bool) get_option('mwpas_theme_enabled', 1);
         $config = self::get_config();
         $mode = $config['theme']['mode'] ?? 'dark';
         $cpt_count = count((array) ($config['postTypes'] ?? []));
         $fg_count = count((array) ($config['fieldGroups'] ?? []));
-        $snippets_count = count((array) ($config['snippets'] ?? []));
         $page_cache_active = !empty($config['caching']['enablePageCache']);
         $maint_active = !empty($config['maintenance']['enabled']);
-        $dropin_installed = class_exists('Modern_WP_Caching') ? Modern_WP_Caching::is_object_cache_dropin_installed() : file_exists(WP_CONTENT_DIR . '/object-cache.php');
+        $dropin_installed = class_exists('MWPAS_Caching') ? MWPAS_Caching::is_object_cache_dropin_installed() : file_exists(WP_CONTENT_DIR . '/object-cache.php');
         $login_status = !empty($config['login']['changeLoginUrl']) 
             ? ('/' . esc_html($config['login']['loginSlug'] ?? 'admin-portal')) 
             : esc_html__('Standard', 'gopixel-admin-studio');
@@ -1344,8 +1451,8 @@ final class Modern_WP_Admin_Studio {
                     </div>
 
                     <form method="post" action="" style="display: flex; align-items: center; gap: 14px; margin: 0;">
-                        <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                        <input type="hidden" name="mwp_studio_action" value="save_dashboard_theme" />
+                        <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                        <input type="hidden" name="mwpas_studio_action" value="save_dashboard_theme" />
                         <label class="mwp-switch" title="<?php esc_attr_e('Toggle Theme Application', 'gopixel-admin-studio'); ?>">
                             <input type="checkbox" name="theme_enabled" value="1" <?php checked($theme_enabled, true); ?> onchange="this.form.submit();" />
                             <span class="mwp-slider-toggle"></span>
@@ -1593,7 +1700,7 @@ final class Modern_WP_Admin_Studio {
         $this->render_tabs('theme');
         $config = self::get_config();
         $theme = $config['theme'] ?? [];
-        $theme_enabled = (bool) get_option('mwp_theme_enabled', !empty($theme['enabled']));
+        $theme_enabled = (bool) get_option('mwpas_theme_enabled', !empty($theme['enabled']));
         $mode = $theme['mode'] ?? 'dark';
         $preset = $theme['preset'] ?? 'cyber-violet';
         $primary_color = $theme['primaryColor'] ?? '#8b5cf6';
@@ -1637,10 +1744,10 @@ final class Modern_WP_Admin_Studio {
         ?>
         <div class="mwp-studio-page-content" style="max-width: 1080px;">
             <form method="post" action="" id="mwp-appearance-form">
-                <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                <input type="hidden" name="mwp_studio_action" value="save_theme_appearance" />
-                <input type="hidden" name="theme_preset" id="mwp_hidden_preset" value="<?php echo esc_attr($preset); ?>" />
-                <input type="hidden" name="theme_mode" id="mwp_hidden_mode" value="<?php echo esc_attr($mode); ?>" />
+                <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                <input type="hidden" name="mwpas_studio_action" value="save_theme_appearance" />
+                <input type="hidden" name="theme_preset" id="mwpas_hidden_preset" value="<?php echo esc_attr($preset); ?>" />
+                <input type="hidden" name="theme_mode" id="mwpas_hidden_mode" value="<?php echo esc_attr($mode); ?>" />
 
                 <!-- Action Header Card -->
                 <div class="mwp-studio-card mwp-theme-header-card">
@@ -1653,7 +1760,7 @@ final class Modern_WP_Admin_Studio {
                             </div>
                         </div>
                         <div class="mwp-flex-align" style="gap:10px;">
-                            <button type="submit" name="mwp_studio_action" value="reset_defaults" class="mwp-btn-secondary" onclick="return confirm('<?php echo esc_js(esc_html__('Reset all visual settings to default dormant state?', 'gopixel-admin-studio')); ?>');">
+                            <button type="submit" name="mwpas_studio_action" value="reset_defaults" class="mwp-btn-secondary" onclick="return confirm('<?php echo esc_js(esc_html__('Reset all visual settings to default dormant state?', 'gopixel-admin-studio')); ?>');">
                                 <span class="dashicons dashicons-image-rotate"></span>
                                 <span><?php esc_html_e('Reset Appearance', 'gopixel-admin-studio'); ?></span>
                             </button>
@@ -1693,7 +1800,7 @@ final class Modern_WP_Admin_Studio {
 
                         <div class="mwp-flex-align" style="gap:14px;">
                             <label class="mwp-switch" title="<?php esc_attr_e('Toggle Theme Application', 'gopixel-admin-studio'); ?>">
-                                <input type="checkbox" name="theme_enabled" id="mwp_theme_enabled_toggle" value="1" <?php checked($theme_enabled, true); ?> />
+                                <input type="checkbox" name="theme_enabled" id="mwpas_theme_enabled_toggle" value="1" <?php checked($theme_enabled, true); ?> />
                                 <span class="mwp-slider-toggle round"></span>
                             </label>
                             <span style="font-size:13px; font-weight:700; color:<?php echo $theme_enabled ? '#10b981' : '#64748b'; ?>;">
@@ -1777,10 +1884,10 @@ final class Modern_WP_Admin_Studio {
                         <!-- Glass Blur Slider -->
                         <div class="mwp-tuning-item">
                             <div class="mwp-flex-between">
-                                <label for="mwp_glass_blur_slider"><?php esc_html_e('Backdrop Blur Intensity', 'gopixel-admin-studio'); ?></label>
-                                <span class="mwp-val-pill"><span id="mwp_glass_blur_val"><?php echo esc_html($glass_blur); ?></span>px</span>
+                                <label for="mwpas_glass_blur_slider"><?php esc_html_e('Backdrop Blur Intensity', 'gopixel-admin-studio'); ?></label>
+                                <span class="mwp-val-pill"><span id="mwpas_glass_blur_val"><?php echo esc_html($glass_blur); ?></span>px</span>
                             </div>
-                            <input type="range" id="mwp_glass_blur_slider" name="theme_glass_blur" min="0" max="30" value="<?php echo esc_attr($glass_blur); ?>" class="mwp-range" />
+                            <input type="range" id="mwpas_glass_blur_slider" name="theme_glass_blur" min="0" max="30" value="<?php echo esc_attr($glass_blur); ?>" class="mwp-range" />
                             <div class="mwp-range-hints">
                                 <span>0px (Crisp)</span>
                                 <span>14px (Recommended)</span>
@@ -1791,10 +1898,10 @@ final class Modern_WP_Admin_Studio {
                         <!-- Glass Opacity Slider -->
                         <div class="mwp-tuning-item">
                             <div class="mwp-flex-between">
-                                <label for="mwp_glass_opacity_slider"><?php esc_html_e('Glass Panel Opacity', 'gopixel-admin-studio'); ?></label>
-                                <span class="mwp-val-pill"><span id="mwp_glass_opacity_val"><?php echo esc_html(round($glass_opacity * 100)); ?></span>%</span>
+                                <label for="mwpas_glass_opacity_slider"><?php esc_html_e('Glass Panel Opacity', 'gopixel-admin-studio'); ?></label>
+                                <span class="mwp-val-pill"><span id="mwpas_glass_opacity_val"><?php echo esc_html(round($glass_opacity * 100)); ?></span>%</span>
                             </div>
-                            <input type="range" id="mwp_glass_opacity_slider" name="theme_glass_opacity" min="0.10" max="1.00" step="0.05" value="<?php echo esc_attr($glass_opacity); ?>" class="mwp-range" />
+                            <input type="range" id="mwpas_glass_opacity_slider" name="theme_glass_opacity" min="0.10" max="1.00" step="0.05" value="<?php echo esc_attr($glass_opacity); ?>" class="mwp-range" />
                             <div class="mwp-range-hints">
                                 <span>10% (Sheer)</span>
                                 <span>75% (Balanced)</span>
@@ -1805,10 +1912,10 @@ final class Modern_WP_Admin_Studio {
                         <!-- Sidebar Width Slider -->
                         <div class="mwp-tuning-item">
                             <div class="mwp-flex-between">
-                                <label for="mwp_sidebar_width_slider"><?php esc_html_e('Sidebar Menu Width', 'gopixel-admin-studio'); ?></label>
-                                <span class="mwp-val-pill"><span id="mwp_sidebar_width_val"><?php echo esc_html($sidebar_width); ?></span>px</span>
+                                <label for="mwpas_sidebar_width_slider"><?php esc_html_e('Sidebar Menu Width', 'gopixel-admin-studio'); ?></label>
+                                <span class="mwp-val-pill"><span id="mwpas_sidebar_width_val"><?php echo esc_html($sidebar_width); ?></span>px</span>
                             </div>
-                            <input type="range" id="mwp_sidebar_width_slider" name="theme_sidebar_width" min="200" max="360" step="5" value="<?php echo esc_attr($sidebar_width); ?>" class="mwp-range" />
+                            <input type="range" id="mwpas_sidebar_width_slider" name="theme_sidebar_width" min="200" max="360" step="5" value="<?php echo esc_attr($sidebar_width); ?>" class="mwp-range" />
                             <div class="mwp-range-hints">
                                 <span>200px (Compact)</span>
                                 <span>260px (Standard)</span>
@@ -1820,18 +1927,18 @@ final class Modern_WP_Admin_Studio {
                     <!-- Custom Accent Color Pickers -->
                     <div class="mwp-custom-colors-row">
                         <div class="mwp-color-field">
-                            <label for="mwp_primary_color_input"><?php esc_html_e('Primary Accent Color', 'gopixel-admin-studio'); ?></label>
+                            <label for="mwpas_primary_color_input"><?php esc_html_e('Primary Accent Color', 'gopixel-admin-studio'); ?></label>
                             <div class="mwp-color-picker-wrap">
-                                <input type="color" id="mwp_primary_color_input" name="theme_primary_color" value="<?php echo esc_attr($primary_color); ?>" />
-                                <code id="mwp_primary_color_code"><?php echo esc_html($primary_color); ?></code>
+                                <input type="color" id="mwpas_primary_color_input" name="theme_primary_color" value="<?php echo esc_attr($primary_color); ?>" />
+                                <code id="mwpas_primary_color_code"><?php echo esc_html($primary_color); ?></code>
                             </div>
                         </div>
 
                         <div class="mwp-color-field">
-                            <label for="mwp_accent_color_input"><?php esc_html_e('Secondary Glow Color', 'gopixel-admin-studio'); ?></label>
+                            <label for="mwpas_accent_color_input"><?php esc_html_e('Secondary Glow Color', 'gopixel-admin-studio'); ?></label>
                             <div class="mwp-color-picker-wrap">
-                                <input type="color" id="mwp_accent_color_input" name="theme_accent_color" value="<?php echo esc_attr($accent_color); ?>" />
-                                <code id="mwp_accent_color_code"><?php echo esc_html($accent_color); ?></code>
+                                <input type="color" id="mwpas_accent_color_input" name="theme_accent_color" value="<?php echo esc_attr($accent_color); ?>" />
+                                <code id="mwpas_accent_color_code"><?php echo esc_html($accent_color); ?></code>
                             </div>
                         </div>
                     </div>
@@ -1861,17 +1968,17 @@ final class Modern_WP_Admin_Studio {
                 $('.mwp-preset-card').removeClass('is-selected');
                 $card.addClass('is-selected');
 
-                $('#mwp_hidden_preset').val(key);
-                $('#mwp_hidden_mode').val(pMode);
+                $('#mwpas_hidden_preset').val(key);
+                $('#mwpas_hidden_mode').val(pMode);
 
                 if (pPrimary) {
-                    $('#mwp_primary_color_input').val(pPrimary);
-                    $('#mwp_primary_color_code').text(pPrimary);
+                    $('#mwpas_primary_color_input').val(pPrimary);
+                    $('#mwpas_primary_color_code').text(pPrimary);
                     document.documentElement.style.setProperty('--mwp-primary', pPrimary);
                 }
                 if (pAccent) {
-                    $('#mwp_accent_color_input').val(pAccent);
-                    $('#mwp_accent_color_code').text(pAccent);
+                    $('#mwpas_accent_color_input').val(pAccent);
+                    $('#mwpas_accent_color_code').text(pAccent);
                     document.documentElement.style.setProperty('--mwp-accent', pAccent);
                 }
 
@@ -1895,7 +2002,7 @@ final class Modern_WP_Admin_Studio {
                 var targetMode = $(this).attr('data-mode-btn');
                 $('[data-mode-btn]').removeClass('is-selected');
                 $(this).addClass('is-selected');
-                $('#mwp_hidden_mode').val(targetMode);
+                $('#mwpas_hidden_mode').val(targetMode);
                 $('#mwp-active-mode-label').html(targetMode === 'light' ? '☀️ ' + '<?php echo esc_js(esc_html__('Lite Glass', 'gopixel-admin-studio')); ?>' : '🌙 ' + '<?php echo esc_js(esc_html__('Dark Glass', 'gopixel-admin-studio')); ?>');
 
                 if (targetMode === 'light') {
@@ -1946,44 +2053,44 @@ final class Modern_WP_Admin_Studio {
             }
 
             // Slider Listeners
-            $('#mwp_glass_blur_slider').on('input change', function() {
+            $('#mwpas_glass_blur_slider').on('input change', function() {
                 var val = $(this).val();
-                $('#mwp_glass_blur_val').text(val);
+                $('#mwpas_glass_blur_val').text(val);
                 document.documentElement.style.setProperty('--mwp-blur', val + 'px');
             });
 
-            $('#mwp_glass_opacity_slider').on('input change', function() {
+            $('#mwpas_glass_opacity_slider').on('input change', function() {
                 var val = parseFloat($(this).val());
-                $('#mwp_glass_opacity_val').text(Math.round(val * 100));
+                $('#mwpas_glass_opacity_val').text(Math.round(val * 100));
                 document.documentElement.style.setProperty('--mwp-opacity', val);
             });
 
-            $('#mwp_sidebar_width_slider').on('input change', function() {
+            $('#mwpas_sidebar_width_slider').on('input change', function() {
                 var val = $(this).val();
-                $('#mwp_sidebar_width_val').text(val);
+                $('#mwpas_sidebar_width_val').text(val);
                 document.documentElement.style.setProperty('--mwp-sidebar-width', val + 'px');
             });
 
             // Color Picker Listeners
-            $('#mwp_primary_color_input').on('input change', function() {
+            $('#mwpas_primary_color_input').on('input change', function() {
                 var hex = $(this).val();
-                $('#mwp_primary_color_code').text(hex);
+                $('#mwpas_primary_color_code').text(hex);
                 document.documentElement.style.setProperty('--mwp-primary', hex);
             });
 
-            $('#mwp_accent_color_input').on('input change', function() {
+            $('#mwpas_accent_color_input').on('input change', function() {
                 var hex = $(this).val();
-                $('#mwp_accent_color_code').text(hex);
+                $('#mwpas_accent_color_code').text(hex);
                 document.documentElement.style.setProperty('--mwp-accent', hex);
             });
 
             // Master Theme Toggle status sync
-            $('#mwp_theme_enabled_toggle').on('change', function() {
+            $('#mwpas_theme_enabled_toggle').on('change', function() {
                 var isChecked = $(this).is(':checked');
                 $('.mwp-activation-card').toggleClass('is-active', isChecked);
             });
         });
-        <?php self::print_inline_script('mwp-theme-presets-inline', ob_get_clean()); ?>
+        <?php self::print_inline_script('mwpas-theme-presets-inline', ob_get_clean()); ?>
         <?php
         echo '</div>';
     }
@@ -2009,8 +2116,8 @@ final class Modern_WP_Admin_Studio {
                 </div>
 
                 <form method="post" action="">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="save_admin_bar" />
+                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                    <input type="hidden" name="mwpas_studio_action" value="save_admin_bar" />
 
                     <div style="display: flex; flex-direction: column; gap: 14px;">
                         <div class="mwp-flex-between" style="padding: 12px 16px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.06);">
@@ -2137,17 +2244,17 @@ final class Modern_WP_Admin_Studio {
         }
 
         // The save handler redirects back here; show its notice once.
-        $mv_notice = get_transient('mwp_mv_notice_' . get_current_user_id());
+        $mv_notice = get_transient('mwpas_mv_notice_' . get_current_user_id());
         if (is_array($mv_notice) && !empty($mv_notice['message'])) {
-            delete_transient('mwp_mv_notice_' . get_current_user_id());
+            delete_transient('mwpas_mv_notice_' . get_current_user_id());
             echo '<div class="notice notice-' . esc_attr($mv_notice['type'] ?? 'success') . ' is-dismissible" style="margin: 0 0 16px;"><p>' . esc_html($mv_notice['message']) . '</p></div>';
         }
 
         global $menu, $submenu;
         // Prefer the untouched snapshot captured before rules removed items,
         // so hidden items stay listed here and can be switched back on.
-        $snapshot_menu = class_exists('Modern_WP_Utilities') ? Modern_WP_Utilities::$menu_snapshot : null;
-        $snapshot_submenu = class_exists('Modern_WP_Utilities') ? Modern_WP_Utilities::$submenu_snapshot : null;
+        $snapshot_menu = class_exists('MWPAS_Utilities') ? MWPAS_Utilities::$menu_snapshot : null;
+        $snapshot_submenu = class_exists('MWPAS_Utilities') ? MWPAS_Utilities::$submenu_snapshot : null;
         $live_menu = is_array($snapshot_menu) ? $snapshot_menu : (is_array($menu) ? $menu : []);
         $live_submenu = is_array($snapshot_submenu) ? $snapshot_submenu : (is_array($submenu) ? $submenu : []);
 
@@ -2170,8 +2277,8 @@ final class Modern_WP_Admin_Studio {
         // Toggle-board state: the POSTed selection wins, otherwise restore the
         // last applied selection, and with no saved selection default to the
         // current user's own roles so "hide from me" is the out-of-the-box test.
-        $toggler_state = get_option('mwp_menu_toggler_state', []);
-        $toggler_action = isset($GLOBALS['mwpas_input']['post']['mwp_studio_action']) ? sanitize_key($GLOBALS['mwpas_input']['post']['mwp_studio_action']) : '';
+        $toggler_state = get_option('mwpas_menu_toggler_state', []);
+        $toggler_action = isset($GLOBALS['mwpas_input']['post']['mwpas_studio_action']) ? sanitize_key($GLOBALS['mwpas_input']['post']['mwpas_studio_action']) : '';
         $toggler_is_post = $toggler_action === 'apply_menu_item_toggles';
         if ($toggler_is_post) {
             $toggler_mode = sanitize_key($GLOBALS['mwpas_input']['post']['toggler_mode'] ?? '') === 'show' ? 'show' : 'hide';
@@ -2234,8 +2341,8 @@ final class Modern_WP_Admin_Studio {
                     <h2 class="mwp-card-title" style="margin: 0;"><?php /* translators: %d: number of visibility rules. */ echo esc_html(sprintf(esc_html__('Active Rules (%d)', 'gopixel-admin-studio'), count($rules))); ?></h2>
                     <?php if (!empty($rules)) : ?>
                     <form method="post" action="" style="margin: 0;">
-                        <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                        <input type="hidden" name="mwp_studio_action" value="clear_menu_rules" />
+                        <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                        <input type="hidden" name="mwpas_studio_action" value="clear_menu_rules" />
                         <button type="submit" class="mwp-btn-secondary" onclick="return confirm('<?php echo esc_js(esc_html__('Remove all visibility rules?', 'gopixel-admin-studio')); ?>');">
                             <?php esc_html_e('Clear All Rules', 'gopixel-admin-studio'); ?>
                         </button>
@@ -2280,8 +2387,8 @@ final class Modern_WP_Admin_Studio {
                                 <td><?php echo !empty($role_names) ? esc_html(implode(', ', $role_names)) : '<em>' . esc_html__('No roles (inactive)', 'gopixel-admin-studio') . '</em>'; ?></td>
                                 <td>
                                     <form method="post" action="" style="margin: 0;">
-                                        <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                                        <input type="hidden" name="mwp_studio_action" value="delete_menu_rule" />
+                                        <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                                        <input type="hidden" name="mwpas_studio_action" value="delete_menu_rule" />
                                         <input type="hidden" name="delete_menu_rule_id" value="<?php echo esc_attr((string) ($rule['id'] ?? '')); ?>" />
                                         <button type="submit" class="button button-link-delete"><?php esc_html_e('Delete', 'gopixel-admin-studio'); ?></button>
                                     </form>
@@ -2312,8 +2419,8 @@ final class Modern_WP_Admin_Studio {
                     <?php esc_html_e('Note: the GoPixel Studio menu can be hidden from other roles, but it always stays visible to administrators so you can never lock yourself out. Hiding it from your own role has no effect.', 'gopixel-admin-studio'); ?>
                 </p>
                 <form method="post" action="">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="apply_menu_item_toggles" />
+                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                    <input type="hidden" name="mwpas_studio_action" value="apply_menu_item_toggles" />
 
                     <table class="form-table">
                         <tr>
@@ -2437,8 +2544,8 @@ final class Modern_WP_Admin_Studio {
                     <summary style="cursor: pointer; font-weight: 700; font-size: 14px;"><?php esc_html_e('Advanced: add a rule by slug', 'gopixel-admin-studio'); ?></summary>
                     <p style="font-size: 12px; opacity: 0.7;"><?php esc_html_e('For menus that are not currently registered, for example from a plugin that is temporarily deactivated.', 'gopixel-admin-studio'); ?></p>
                     <form method="post" action="">
-                        <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                        <input type="hidden" name="mwp_studio_action" value="add_menu_rule" />
+                        <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                        <input type="hidden" name="mwpas_studio_action" value="add_menu_rule" />
 
                         <table class="form-table">
                             <tr>
@@ -2804,8 +2911,8 @@ final class Modern_WP_Admin_Studio {
             </div>
 
             <form method="post" action="">
-                <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                <input type="hidden" name="mwp_studio_action" value="save_firewall" />
+                <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                <input type="hidden" name="mwpas_studio_action" value="save_firewall" />
 
                 <div class="mwp-studio-card">
                     <h2 class="mwp-card-title" style="margin-top: 0;"><?php esc_html_e('Protection Mode', 'gopixel-admin-studio'); ?></h2>
@@ -2930,7 +3037,7 @@ final class Modern_WP_Admin_Studio {
                     deselectAll.addEventListener('click', function() { setAllCountries(false); });
                 }
             })();
-            <?php self::print_inline_script('mwp-fw-country-grid-inline', ob_get_clean()); ?>
+            <?php self::print_inline_script('mwpas-fw-country-grid-inline', ob_get_clean()); ?>
         </div>
         <?php
         echo '</div>';
@@ -2958,8 +3065,8 @@ final class Modern_WP_Admin_Studio {
                 </div>
 
                 <form method="post" action="">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="save_admin_footer" />
+                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                    <input type="hidden" name="mwpas_studio_action" value="save_admin_footer" />
 
                     <!-- Macro Pills Helper -->
                     <div style="margin-bottom: 20px; padding: 14px 18px; border-radius: 12px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08);">
@@ -2975,18 +3082,18 @@ final class Modern_WP_Admin_Studio {
                     </div>
 
                     <div style="margin-bottom: 20px;">
-                        <label for="mwp_footer_left_input" style="display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px;">
+                        <label for="mwpas_footer_left_input" style="display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px;">
                             <?php esc_html_e('Footer Left Branding (Replaces "Thank you for creating with WordPress")', 'gopixel-admin-studio'); ?>
                         </label>
-                        <input type="text" id="mwp_footer_left_input" name="theme_custom_footer_left" value="<?php echo esc_attr($footer_left); ?>" class="mwp-input large-text" placeholder="e.g. Crafted with care by {site_name} &bull; &copy; {year}" style="width: 100%;" oninput="updateFooterPreview();" />
+                        <input type="text" id="mwpas_footer_left_input" name="theme_custom_footer_left" value="<?php echo esc_attr($footer_left); ?>" class="mwp-input large-text" placeholder="e.g. Crafted with care by {site_name} &bull; &copy; {year}" style="width: 100%;" oninput="updateFooterPreview();" />
                         <p style="font-size: 12px; opacity: 0.7; margin-top: 4px;"><?php esc_html_e('HTML links and markup are supported.', 'gopixel-admin-studio'); ?></p>
                     </div>
 
                     <div style="margin-bottom: 24px;">
-                        <label for="mwp_footer_right_input" style="display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px;">
+                        <label for="mwpas_footer_right_input" style="display: block; font-weight: 700; font-size: 14px; margin-bottom: 6px;">
                             <?php esc_html_e('Footer Right Version Text (Replaces standard WordPress version indicator)', 'gopixel-admin-studio'); ?>
                         </label>
-                        <input type="text" id="mwp_footer_right_input" name="theme_custom_footer_right" value="<?php echo esc_attr($footer_right); ?>" class="mwp-input large-text" placeholder="e.g. Enterprise v2.4 &bull; {php_version}" style="width: 100%;" oninput="updateFooterPreview();" />
+                        <input type="text" id="mwpas_footer_right_input" name="theme_custom_footer_right" value="<?php echo esc_attr($footer_right); ?>" class="mwp-input large-text" placeholder="e.g. Enterprise v2.4 &bull; {php_version}" style="width: 100%;" oninput="updateFooterPreview();" />
                     </div>
 
                     <!-- Live Real-Time Interactive Footer Preview -->
@@ -3014,7 +3121,7 @@ final class Modern_WP_Admin_Studio {
 
         <?php ob_start(); ?>
         function insertFooterTag(tag) {
-            const input = document.getElementById('mwp_footer_left_input');
+            const input = document.getElementById('mwpas_footer_left_input');
             if (!input) return;
             const start = input.selectionStart || input.value.length;
             const end = input.selectionEnd || input.value.length;
@@ -3023,8 +3130,8 @@ final class Modern_WP_Admin_Studio {
             updateFooterPreview();
         }
         function updateFooterPreview() {
-            const leftInput = document.getElementById('mwp_footer_left_input');
-            const rightInput = document.getElementById('mwp_footer_right_input');
+            const leftInput = document.getElementById('mwpas_footer_left_input');
+            const rightInput = document.getElementById('mwpas_footer_right_input');
             const previewLeft = document.getElementById('mwp-preview-left-text');
             const previewRight = document.getElementById('mwp-preview-right-text');
             if (previewLeft && leftInput) {
@@ -3034,7 +3141,7 @@ final class Modern_WP_Admin_Studio {
                 previewRight.textContent = rightInput.value.trim() || 'Default Right Footer text';
             }
         }
-        <?php self::print_inline_script('mwp-footer-tags-inline', ob_get_clean()); ?>
+        <?php self::print_inline_script('mwpas-footer-tags-inline', ob_get_clean()); ?>
         <?php
         echo '</div>';
     }
@@ -3064,8 +3171,8 @@ final class Modern_WP_Admin_Studio {
                 </div>
 
                 <form method="post" action="">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="save_white_label" />
+                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                    <input type="hidden" name="mwpas_studio_action" value="save_white_label" />
 
                     <div style="margin-bottom: 24px; padding: 16px 18px; border-radius: 12px; background: rgba(139, 92, 246, 0.08); border: 1px solid rgba(139, 92, 246, 0.3);">
                         <label style="display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 14px; cursor: pointer;">
@@ -3078,24 +3185,24 @@ final class Modern_WP_Admin_Studio {
                     <h3 style="font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px;"><?php esc_html_e('Brand Identity', 'gopixel-admin-studio'); ?></h3>
                     <div class="mwp-grid-2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 10px;">
                         <div>
-                            <label for="mwp_wl_brand_name" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Brand Name', 'gopixel-admin-studio'); ?></label>
-                            <input type="text" id="mwp_wl_brand_name" name="wl_brand_name" value="<?php echo esc_attr($wl['brandName'] ?? ''); ?>" class="mwp-input large-text" placeholder="<?php esc_attr_e('Blank uses the site name', 'gopixel-admin-studio'); ?>" style="width: 100%;" />
+                            <label for="mwpas_wl_brand_name" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Brand Name', 'gopixel-admin-studio'); ?></label>
+                            <input type="text" id="mwpas_wl_brand_name" name="wl_brand_name" value="<?php echo esc_attr($wl['brandName'] ?? ''); ?>" class="mwp-input large-text" placeholder="<?php esc_attr_e('Blank uses the site name', 'gopixel-admin-studio'); ?>" style="width: 100%;" />
                         </div>
                         <div>
-                            <label for="mwp_wl_brand_url" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Brand URL', 'gopixel-admin-studio'); ?></label>
-                            <input type="url" id="mwp_wl_brand_url" name="wl_brand_url" value="<?php echo esc_attr($wl['brandUrl'] ?? ''); ?>" class="mwp-input large-text" placeholder="https://example.com" style="width: 100%;" />
+                            <label for="mwpas_wl_brand_url" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Brand URL', 'gopixel-admin-studio'); ?></label>
+                            <input type="url" id="mwpas_wl_brand_url" name="wl_brand_url" value="<?php echo esc_attr($wl['brandUrl'] ?? ''); ?>" class="mwp-input large-text" placeholder="https://example.com" style="width: 100%;" />
                         </div>
                     </div>
                     <div style="margin-bottom: 24px;">
-                        <label for="mwp_wl_brand_logo" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Brand Logo URL', 'gopixel-admin-studio'); ?></label>
-                        <input type="url" id="mwp_wl_brand_logo" name="wl_brand_logo_url" value="<?php echo esc_attr($wl['brandLogoUrl'] ?? ''); ?>" class="mwp-input large-text" placeholder="https://example.com/logo.svg" style="width: 100%;" />
+                        <label for="mwpas_wl_brand_logo" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Brand Logo URL', 'gopixel-admin-studio'); ?></label>
+                        <input type="url" id="mwpas_wl_brand_logo" name="wl_brand_logo_url" value="<?php echo esc_attr($wl['brandLogoUrl'] ?? ''); ?>" class="mwp-input large-text" placeholder="https://example.com/logo.svg" style="width: 100%;" />
                         <p style="font-size: 12px; opacity: 0.7; margin-top: 4px;"><?php esc_html_e('Used in the admin bar and on the login screen when a WordPress logo is replaced.', 'gopixel-admin-studio'); ?></p>
                     </div>
 
                     <h3 style="font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px;"><?php esc_html_e('Admin Bar & Footer', 'gopixel-admin-studio'); ?></h3>
                     <div style="margin-bottom: 16px;">
-                        <label for="mwp_wl_admin_bar_logo" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Admin-bar WordPress logo', 'gopixel-admin-studio'); ?></label>
-                        <select id="mwp_wl_admin_bar_logo" name="wl_admin_bar_logo" class="mwp-input" style="min-width: 260px;">
+                        <label for="mwpas_wl_admin_bar_logo" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Admin-bar WordPress logo', 'gopixel-admin-studio'); ?></label>
+                        <select id="mwpas_wl_admin_bar_logo" name="wl_admin_bar_logo" class="mwp-input" style="min-width: 260px;">
                             <option value="keep" <?php selected($admin_bar_logo, 'keep'); ?>><?php esc_html_e('Keep WordPress logo', 'gopixel-admin-studio'); ?></option>
                             <option value="replace" <?php selected($admin_bar_logo, 'replace'); ?>><?php esc_html_e('Replace with my brand', 'gopixel-admin-studio'); ?></option>
                             <option value="hide" <?php selected($admin_bar_logo, 'hide'); ?>><?php esc_html_e('Hide it entirely', 'gopixel-admin-studio'); ?></option>
@@ -3120,8 +3227,8 @@ final class Modern_WP_Admin_Studio {
                         </label>
                     </div>
                     <div style="margin-bottom: 24px;">
-                        <label for="mwp_wl_footer_text" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Custom Footer Text', 'gopixel-admin-studio'); ?></label>
-                        <input type="text" id="mwp_wl_footer_text" name="wl_footer_text" value="<?php echo esc_attr($wl['footerText'] ?? ''); ?>" class="mwp-input large-text" placeholder="<?php esc_attr_e('Blank uses the brand name', 'gopixel-admin-studio'); ?>" style="width: 100%;" />
+                        <label for="mwpas_wl_footer_text" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Custom Footer Text', 'gopixel-admin-studio'); ?></label>
+                        <input type="text" id="mwpas_wl_footer_text" name="wl_footer_text" value="<?php echo esc_attr($wl['footerText'] ?? ''); ?>" class="mwp-input large-text" placeholder="<?php esc_attr_e('Blank uses the brand name', 'gopixel-admin-studio'); ?>" style="width: 100%;" />
                     </div>
 
                     <h3 style="font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 12px;"><?php esc_html_e('Login Screen', 'gopixel-admin-studio'); ?></h3>
@@ -3175,12 +3282,12 @@ final class Modern_WP_Admin_Studio {
                             <span><?php esc_html_e('Rename the GoPixel Studio menu and pages', 'gopixel-admin-studio'); ?></span>
                         </label>
                         <div>
-                            <label for="mwp_wl_email_from_name" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Email Sender Name', 'gopixel-admin-studio'); ?></label>
-                            <input type="text" id="mwp_wl_email_from_name" name="wl_email_from_name" value="<?php echo esc_attr($wl['emailFromName'] ?? ''); ?>" class="mwp-input large-text" placeholder="<?php esc_attr_e('Blank uses the brand name', 'gopixel-admin-studio'); ?>" style="width: 100%;" />
+                            <label for="mwpas_wl_email_from_name" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Email Sender Name', 'gopixel-admin-studio'); ?></label>
+                            <input type="text" id="mwpas_wl_email_from_name" name="wl_email_from_name" value="<?php echo esc_attr($wl['emailFromName'] ?? ''); ?>" class="mwp-input large-text" placeholder="<?php esc_attr_e('Blank uses the brand name', 'gopixel-admin-studio'); ?>" style="width: 100%;" />
                         </div>
                         <div>
-                            <label for="mwp_wl_studio_name" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Studio Name', 'gopixel-admin-studio'); ?></label>
-                            <input type="text" id="mwp_wl_studio_name" name="wl_studio_name" value="<?php echo esc_attr($wl['studioName'] ?? ''); ?>" class="mwp-input large-text" placeholder="<?php esc_attr_e('Blank uses the brand name', 'gopixel-admin-studio'); ?>" style="width: 100%;" />
+                            <label for="mwpas_wl_studio_name" style="display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px;"><?php esc_html_e('Studio Name', 'gopixel-admin-studio'); ?></label>
+                            <input type="text" id="mwpas_wl_studio_name" name="wl_studio_name" value="<?php echo esc_attr($wl['studioName'] ?? ''); ?>" class="mwp-input large-text" placeholder="<?php esc_attr_e('Blank uses the brand name', 'gopixel-admin-studio'); ?>" style="width: 100%;" />
                         </div>
                     </div>
 
@@ -3235,8 +3342,8 @@ final class Modern_WP_Admin_Studio {
                 </div>
 
                 <form method="post" action="">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="save_login" />
+                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                    <input type="hidden" name="mwpas_studio_action" value="save_login" />
 
                     <!-- Section 1: Security & URL Cloaking -->
                     <div style="margin-bottom: 24px; padding: 18px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06);">
@@ -3403,7 +3510,7 @@ final class Modern_WP_Admin_Studio {
                 textarea.value = '<div style="padding:12px 16px; border-radius:10px; background:rgba(16,185,129,0.15); border:1px solid rgba(16,185,129,0.35); color:#6ee7b7; font-size:12px; margin-bottom:14px; text-align:center;">By logging in, you accept the company IT Security Policy & Acceptable Use guidelines.</div>';
             }
         }
-        <?php self::print_inline_script('mwp-login-html-presets-inline', ob_get_clean()); ?>
+        <?php self::print_inline_script('mwpas-login-html-presets-inline', ob_get_clean()); ?>
         <?php
         echo '</div>';
     }
@@ -3467,8 +3574,8 @@ final class Modern_WP_Admin_Studio {
                                                     <?php esc_html_e('Manage Posts', 'gopixel-admin-studio'); ?>
                                                 </a>
                                                 <form method="post" action="" style="display: inline-block; margin: 0; padding: 0;" onsubmit="return confirm('<?php /* translators: %s: plural name of the post type. */ echo esc_js(sprintf(esc_html__('Delete custom post type "%s"? Posts will remain in database.', 'gopixel-admin-studio'), esc_attr($cpt['plural'] ?? ''))); ?>');">
-                                                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                                                    <input type="hidden" name="mwp_studio_action" value="delete_cpt" />
+                                                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                                                    <input type="hidden" name="mwpas_studio_action" value="delete_cpt" />
                                                     <input type="hidden" name="delete_cpt_slug" value="<?php echo esc_attr($cpt['slug'] ?? ''); ?>" />
                                                     <button type="submit" class="button button-small" style="color: #ffffff !important; background: #dc2626 !important; border: 1px solid #b91c1c !important; border-radius: 6px !important; font-weight: 700 !important; display: inline-flex !important; align-items: center !important; gap: 4px !important; padding: 0 12px !important; height: 30px !important; line-height: 28px !important; cursor: pointer !important; white-space: nowrap !important; box-shadow: 0 1px 3px rgba(220,38,38,0.3) !important;" title="<?php esc_attr_e('Permanently delete this custom post type', 'gopixel-admin-studio'); ?>">
                                                         <span class="dashicons dashicons-trash" style="font-size: 14px; width: 14px; height: 14px; line-height: 14px; color: #ffffff !important;"></span>
@@ -3498,8 +3605,8 @@ final class Modern_WP_Admin_Studio {
                 </div>
 
                 <form method="post" action="" style="margin-top: 20px;">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="add_cpt" />
+                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                    <input type="hidden" name="mwpas_studio_action" value="add_cpt" />
 
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; margin-bottom: 20px;">
                         <div>
@@ -3614,7 +3721,7 @@ final class Modern_WP_Admin_Studio {
                 <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #64748b;">
                     <?php esc_html_e('All custom fields registered here are automatically available in Bricks, Breakdance, Oxygen, and Elementor via standard WordPress meta and the endpoint:', 'gopixel-admin-studio'); ?>
                     <br />
-                    <code style="display: inline-block; margin-top: 6px; padding: 4px 10px; background: rgba(0,0,0,0.06); border-radius: 6px; font-weight: 700; color: var(--mwp-primary, #6366f1);">/wp-json/modern-wp/v1/fields/{post_id}</code>
+                    <code style="display: inline-block; margin-top: 6px; padding: 4px 10px; background: rgba(0,0,0,0.06); border-radius: 6px; font-weight: 700; color: var(--mwp-primary, #6366f1);">/wp-json/mwpas/v1/fields/{post_id}</code>
                 </p>
             </div>
         </div>
@@ -3635,8 +3742,8 @@ final class Modern_WP_Admin_Studio {
             </p>
 
             <form method="post" action="">
-                <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                <input type="hidden" name="mwp_studio_action" value="save_security" />
+                <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                <input type="hidden" name="mwpas_studio_action" value="save_security" />
 
                 <h3><?php esc_html_e('Custom Login URL Cloaking', 'gopixel-admin-studio'); ?></h3>
                 <table class="form-table">
@@ -3829,8 +3936,8 @@ final class Modern_WP_Admin_Studio {
             </p>
 
             <form method="post" action="">
-                <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                <input type="hidden" name="mwp_studio_action" value="save_optimizer" />
+                <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                <input type="hidden" name="mwpas_studio_action" value="save_optimizer" />
 
                 <h3><?php esc_html_e('Editor & Frontend Asset Stripping', 'gopixel-admin-studio'); ?></h3>
                 <table class="form-table">
@@ -3948,11 +4055,11 @@ final class Modern_WP_Admin_Studio {
         $this->render_tabs('caching');
         $config = self::get_config();
         $caching = (array) ($config['caching'] ?? []);
-        $dropin_installed = class_exists('Modern_WP_Caching') ? Modern_WP_Caching::is_object_cache_dropin_installed() : file_exists(WP_CONTENT_DIR . '/object-cache.php');
+        $dropin_installed = class_exists('MWPAS_Caching') ? MWPAS_Caching::is_object_cache_dropin_installed() : file_exists(WP_CONTENT_DIR . '/object-cache.php');
         $ext_cache_active = (function_exists('wp_using_ext_object_cache') && wp_using_ext_object_cache()) || $dropin_installed;
         // The write test makes the folder and writes a file. Run it only when
         // the page cache is on and can use that folder.
-        $cache_dir_writable = !empty($caching['enablePageCache']) && class_exists('Modern_WP_Caching') ? Modern_WP_Caching::is_cache_dir_writable() : false;
+        $cache_dir_writable = !empty($caching['enablePageCache']) && class_exists('MWPAS_Caching') ? MWPAS_Caching::is_cache_dir_writable() : false;
         ?>
         <div style="max-width: 1100px;">
         <?php if (!empty($caching['enablePageCache']) && !$cache_dir_writable) : ?>
@@ -3961,7 +4068,7 @@ final class Modern_WP_Admin_Studio {
                 <p style="margin: 0;">
                     <?php
                     /* translators: %s: cache folder path. */
-                    echo esc_html(sprintf(__('No cached page can be saved until this folder is writable: %s. Give the web server write access to wp-content/uploads, then purge the cache.', 'gopixel-admin-studio'), Modern_WP_Caching::get_cache_dir_path()));
+                    echo esc_html(sprintf(__('No cached page can be saved until this folder is writable: %s. Give the web server write access to wp-content/uploads, then purge the cache.', 'gopixel-admin-studio'), MWPAS_Caching::get_cache_dir_path()));
                     ?>
                 </p>
             </div>
@@ -3979,8 +4086,8 @@ final class Modern_WP_Admin_Studio {
                 </div>
                 <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                     <form method="post" action="" style="margin: 0;">
-                        <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                        <input type="hidden" name="mwp_studio_action" value="purge_all_caches" />
+                        <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                        <input type="hidden" name="mwpas_studio_action" value="purge_all_caches" />
                         <button type="submit" class="button button-secondary" style="display: inline-flex; align-items: center; gap: 6px; border-color: #f59e0b; color: #b45309; font-weight: 600; padding: 6px 14px; height: auto;">
                             <span class="dashicons dashicons-image-rotate" style="font-size: 16px; width: 16px; height: 16px;"></span>
                             <?php esc_html_e('Purge Page Cache Now', 'gopixel-admin-studio'); ?>
@@ -4034,8 +4141,8 @@ final class Modern_WP_Admin_Studio {
 
             <!-- Settings Form -->
             <form method="post" action="">
-                <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                <input type="hidden" name="mwp_studio_action" value="save_caching" />
+                <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                <input type="hidden" name="mwpas_studio_action" value="save_caching" />
 
                 <!-- 1. Page Caching Settings -->
                 <div class="card" style="padding: 24px; border-radius: 12px; margin-bottom: 24px;">
@@ -4157,176 +4264,12 @@ final class Modern_WP_Admin_Studio {
         echo '</div>';
     }
 
-    public function render_snippets_page() {
-        $this->render_tabs('snippets');
-        $config = self::get_config();
-        $snippets = (array) ($config['snippets'] ?? []);
-        ?>
-        <div style="max-width: 1000px;">
-            <div class="card" style="padding: 24px; border-radius: 12px; margin-bottom: 24px;">
-                <h2><?php esc_html_e('Global Code Injections', 'gopixel-admin-studio'); ?></h2>
-                <form method="post" action="">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="save_snippets" />
-
-                    <div style="margin-bottom:16px;">
-                        <label><strong><?php esc_html_e('Custom Admin CSS', 'gopixel-admin-studio'); ?></strong></label>
-                        <p class="description"><?php esc_html_e('Injected directly into the WordPress admin &lt;head&gt;.', 'gopixel-admin-studio'); ?></p>
-                        <textarea name="custom_admin_css" rows="5" style="width:100%; font-family:monospace;"><?php echo esc_textarea($config['customAdminCss'] ?? ''); ?></textarea>
-                    </div>
-
-                    <div style="margin-bottom:16px;">
-                        <label><strong><?php esc_html_e('Custom Frontend CSS', 'gopixel-admin-studio'); ?></strong></label>
-                        <p class="description"><?php esc_html_e('Injected directly into the public website &lt;head&gt;.', 'gopixel-admin-studio'); ?></p>
-                        <textarea name="custom_frontend_css" rows="5" style="width:100%; font-family:monospace;"><?php echo esc_textarea($config['customFrontendCss'] ?? ''); ?></textarea>
-                    </div>
-
-                    <div style="margin-bottom:16px;">
-                        <label><strong><?php esc_html_e('Custom Header Code (&lt;head&gt;)', 'gopixel-admin-studio'); ?></strong></label>
-                        <p class="description"><?php esc_html_e('Google Tag Manager, Google Analytics, Meta Pixel, or verification meta tags.', 'gopixel-admin-studio'); ?></p>
-                        <textarea name="custom_head_code" rows="5" style="width:100%; font-family:monospace;"><?php echo esc_textarea($config['customHeadCode'] ?? ''); ?></textarea>
-                    </div>
-
-                    <div style="margin-bottom:16px;">
-                        <label><strong><?php esc_html_e('Custom Footer Code (&lt;/body&gt;)', 'gopixel-admin-studio'); ?></strong></label>
-                        <p class="description"><?php esc_html_e('Live chat widgets, retargeting pixels, and external scripts.', 'gopixel-admin-studio'); ?></p>
-                        <textarea name="custom_footer_code" rows="5" style="width:100%; font-family:monospace;"><?php echo esc_textarea($config['customFooterCode'] ?? ''); ?></textarea>
-                    </div>
-
-                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-bottom:16px;">
-                        <div>
-                            <label><strong><?php esc_html_e('Virtual robots.txt', 'gopixel-admin-studio'); ?></strong></label>
-                            <textarea name="robots_txt" rows="4" style="width:100%; font-family:monospace;"><?php echo esc_textarea($config['robotsTxt'] ?? ''); ?></textarea>
-                        </div>
-                        <div>
-                            <label><strong><?php esc_html_e('Virtual ads.txt', 'gopixel-admin-studio'); ?></strong></label>
-                            <textarea name="ads_txt" rows="4" style="width:100%; font-family:monospace;"><?php echo esc_textarea($config['adsTxt'] ?? ''); ?></textarea>
-                        </div>
-                    </div>
-
-                    <p>
-                        <input type="submit" class="button button-primary" value="<?php esc_attr_e('Save Custom Code Injections', 'gopixel-admin-studio'); ?>" />
-                    </p>
-                </form>
-            </div>
-
-            <div class="card" style="padding: 24px; border-radius: 12px; margin-bottom: 24px;">
-                <h2><?php esc_html_e('Individual Code Snippets', 'gopixel-admin-studio'); ?></h2>
-                <?php if (empty($snippets)) : ?>
-                    <p style="color:#64748b;"><?php esc_html_e('No individual code snippets configured yet.', 'gopixel-admin-studio'); ?></p>
-                <?php else : ?>
-                    <table class="widefat striped" style="margin-bottom:15px;">
-                        <thead>
-                            <tr>
-                                <th><?php esc_html_e('Title', 'gopixel-admin-studio'); ?></th>
-                                <th><?php esc_html_e('Type', 'gopixel-admin-studio'); ?></th>
-                                <th><?php esc_html_e('Location', 'gopixel-admin-studio'); ?></th>
-                                <th><?php esc_html_e('Status', 'gopixel-admin-studio'); ?></th>
-                                <th><?php esc_html_e('Actions', 'gopixel-admin-studio'); ?></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($snippets as $s) : ?>
-                                <tr>
-                                    <td>
-                                        <strong><?php echo esc_html($s['title'] ?? ''); ?></strong>
-                                        <?php $mwp_author = !empty($s['created_by']) ? get_userdata((int) $s['created_by']) : false; ?>
-                                        <?php if ($mwp_author) : ?>
-                                            <br /><small style="color:#64748b"><?php /* translators: %s: user login name. */ echo esc_html(sprintf(esc_html__('Added by %s', 'gopixel-admin-studio'), $mwp_author->user_login)); ?></small>
-                                        <?php endif; ?>
-                                        <?php $mwp_err = get_transient('mwp_snippet_error_' . md5((string) ($s['id'] ?? ''))); ?>
-                                        <?php if (is_array($mwp_err) && !empty($mwp_err['message'])) : ?>
-                                            <br /><small style="color:#b91c1c"><?php /* translators: %s: the error message. */ echo esc_html(sprintf(esc_html__('Last run failed: %s', 'gopixel-admin-studio'), $mwp_err['message'])); ?></small>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td><code><?php echo esc_html(strtoupper($s['type'] ?? 'CSS')); ?></code></td>
-                                    <td><?php echo esc_html($s['location'] ?? 'frontend'); ?></td>
-                                    <td>
-                                        <?php if (($s['type'] ?? '') === 'php') : ?>
-                                            <em><?php esc_html_e('Needs the Pro add-on', 'gopixel-admin-studio'); ?></em>
-                                        <?php else : ?>
-                                            <form method="post" action="" style="display:inline;">
-                                                <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                                                <input type="hidden" name="mwp_studio_action" value="toggle_snippet" />
-                                                <input type="hidden" name="toggle_snippet_id" value="<?php echo esc_attr($s['id'] ?? ''); ?>" />
-                                                <?php if (!empty($s['enabled'])) : ?>
-                                                    <input type="submit" class="button button-small" style="color:#059669; font-weight:600;" value="<?php esc_attr_e('Active (Click to Pause)', 'gopixel-admin-studio'); ?>" />
-                                                <?php else : ?>
-                                                    <input type="submit" class="button button-small" style="color:#64748b;" value="<?php esc_attr_e('Disabled (Click to Activate)', 'gopixel-admin-studio'); ?>" />
-                                                <?php endif; ?>
-                                            </form>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td>
-                                        <form method="post" action="" style="display:inline;" onsubmit="return confirm('Delete this code snippet?');">
-                                            <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                                            <input type="hidden" name="mwp_studio_action" value="delete_snippet" />
-                                            <input type="hidden" name="delete_snippet_id" value="<?php echo esc_attr($s['id'] ?? ''); ?>" />
-                                            <input type="submit" class="button button-small button-link-delete" value="<?php esc_attr_e('Delete', 'gopixel-admin-studio'); ?>" />
-                                        </form>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                <?php endif; ?>
-
-                <hr style="margin:20px 0;" />
-
-                <p style="border-left:3px solid #2563eb; background:rgba(37,99,235,0.06); border-radius:8px; padding:12px 14px; margin:0 0 18px; font-size:13px;">
-                    <strong><?php esc_html_e('PHP snippets are in the Pro add-on.', 'gopixel-admin-studio'); ?></strong>
-                    <?php esc_html_e('PHP runs raw code on your server, so it ships in the Pro add-on with its own kill switch. CSS, JavaScript and HTML snippets stay here.', 'gopixel-admin-studio'); ?>
-                </p>
-
-                <h3><?php esc_html_e('Add New Code Snippet', 'gopixel-admin-studio'); ?></h3>
-                <form method="post" action="">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="add_snippet" />
-
-                    <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:16px; margin-bottom:16px;">
-                        <div>
-                            <label><strong><?php esc_html_e('Snippet Title', 'gopixel-admin-studio'); ?></strong></label><br />
-                            <input type="text" name="new_snippet_title" required placeholder="e.g. Smooth Scroll / Header Border" class="regular-text" style="width:100%;" />
-                        </div>
-                        <div>
-                            <label><strong><?php esc_html_e('Type', 'gopixel-admin-studio'); ?></strong></label><br />
-                            <select name="new_snippet_type" style="width:100%;">
-                                <option value="css">CSS</option>
-                                <option value="js">JavaScript</option>
-                                <option value="html">HTML</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label><strong><?php esc_html_e('Location', 'gopixel-admin-studio'); ?></strong></label><br />
-                            <select name="new_snippet_location" style="width:100%;">
-                                <option value="frontend">Frontend Site</option>
-                                <option value="admin">Admin Dashboard</option>
-                                <option value="everywhere">Everywhere</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div style="margin-bottom:16px;">
-                        <label><strong><?php esc_html_e('Code', 'gopixel-admin-studio'); ?></strong></label><br />
-                        <textarea name="new_snippet_code" required rows="6" style="width:100%; font-family:monospace;" placeholder="/* Enter CSS, JS or HTML code here */"></textarea>
-                    </div>
-
-                    <p>
-                        <input type="submit" class="button button-primary" value="<?php esc_attr_e('Create Snippet', 'gopixel-admin-studio'); ?>" />
-                    </p>
-                </form>
-            </div>
-        </div>
-        <?php
-        echo '</div>';
-    }
-
     public function render_maintenance_page() {
         $this->render_tabs('maintenance');
         $config = self::get_config();
         $maint = $config['maintenance'] ?? [];
         $redirects = (array) ($config['redirects'] ?? []);
-        $hit_counts = get_option('mwp_redirect_hits', []);
+        $hit_counts = get_option('mwpas_redirect_hits', []);
         if (!is_array($hit_counts)) {
             $hit_counts = [];
         }
@@ -4357,8 +4300,8 @@ final class Modern_WP_Admin_Studio {
             <!-- Tab 1: Maintenance Mode Form -->
             <div id="mwp-sec-maintenance" class="mwp-tab-content">
                 <form method="post" action="">
-                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                    <input type="hidden" name="mwp_studio_action" value="save_maintenance" />
+                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                    <input type="hidden" name="mwpas_studio_action" value="save_maintenance" />
 
                     <div class="mwp-studio-card">
                         <div class="mwp-flex-between" style="padding-bottom: 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); margin-bottom: 22px;">
@@ -4504,21 +4447,15 @@ final class Modern_WP_Admin_Studio {
                                                 </span>
                                             </td>
                                             <td style="padding: 10px 14px;">
-                                                <?php if (!empty($r['isWildcard'])) : ?>
-                                                    <span style="font-size:10px; font-weight:800; background:rgba(56,189,248,0.2); color:#38bdf8; padding:2px 6px; border-radius:4px;"><?php esc_html_e('WILDCARD', 'gopixel-admin-studio'); ?></span>
-                                                <?php elseif (!empty($r['isRegex'])) : ?>
-                                                    <span style="font-size:10px; font-weight:800; background:rgba(139,92,246,0.2); color:#a78bfa; padding:2px 6px; border-radius:4px;"><?php esc_html_e('REGEX', 'gopixel-admin-studio'); ?></span>
-                                                <?php else : ?>
-                                                    <span style="opacity:0.5; font-size:12px;"><?php esc_html_e('Exact', 'gopixel-admin-studio'); ?></span>
-                                                <?php endif; ?>
+                                                <span style="opacity:0.5; font-size:12px;"><?php esc_html_e('Exact', 'gopixel-admin-studio'); ?></span>
                                             </td>
                                             <td style="padding: 10px 14px; font-variant-numeric: tabular-nums;">
                                                 <?php echo absint($hit_counts[$r['id'] ?? ''] ?? 0); ?>
                                             </td>
                                             <td style="padding: 10px 14px; text-align: right;">
                                                 <form method="post" action="" style="display:inline;" onsubmit="return confirm('Delete this redirect rule?');">
-                                                    <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                                                    <input type="hidden" name="mwp_studio_action" value="delete_redirect" />
+                                                    <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                                                    <input type="hidden" name="mwpas_studio_action" value="delete_redirect" />
                                                     <input type="hidden" name="delete_redirect_id" value="<?php echo esc_attr($r['id'] ?? ''); ?>" />
                                                     <button type="submit" class="button button-small" style="background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 6px; cursor: pointer;">
                                                         <?php esc_html_e('Delete', 'gopixel-admin-studio'); ?>
@@ -4534,8 +4471,8 @@ final class Modern_WP_Admin_Studio {
 
                     <h4 style="margin: 0 0 14px 0; font-size: 14px; font-weight: 800;"><?php esc_html_e('Add New Redirect Rule', 'gopixel-admin-studio'); ?></h4>
                     <form method="post" action="">
-                        <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                        <input type="hidden" name="mwp_studio_action" value="add_redirect" />
+                        <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                        <input type="hidden" name="mwpas_studio_action" value="add_redirect" />
 
                         <div style="display: grid; grid-template-columns: 2fr 2fr 1fr; gap: 14px; margin-bottom: 16px; align-items: end;">
                             <div>
@@ -4564,7 +4501,7 @@ final class Modern_WP_Admin_Studio {
 
                         <input type="submit" class="button button-primary mwp-btn-primary" value="<?php esc_attr_e('Add Redirect Rule', 'gopixel-admin-studio'); ?>" />
                         <p class="mwp-card-desc" style="font-size: 12px; margin-top: 12px;">
-                            <?php esc_html_e('Regex and wildcard rules, 410 responses, the 404 log and CSV import are in GoPixel Admin Studio Pro. Rules made there show in this list.', 'gopixel-admin-studio'); ?>
+                            <?php esc_html_e('Regex and wildcard rules, 410 responses, the 404 log and CSV import are in GoPixel Admin Studio Pro.', 'gopixel-admin-studio'); ?>
                         </p>
                     </form>
                 </div>
@@ -4626,8 +4563,8 @@ final class Modern_WP_Admin_Studio {
             </p>
 
             <form method="post" action="">
-                <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                <input type="hidden" name="mwp_studio_action" value="save_utilities" />
+                <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                <input type="hidden" name="mwpas_studio_action" value="save_utilities" />
 
                 <h3><?php esc_html_e('Media & Upload Capabilities', 'gopixel-admin-studio'); ?></h3>
                 <table class="form-table">
@@ -4724,10 +4661,9 @@ final class Modern_WP_Admin_Studio {
         $this->render_tabs('pro');
         $pro_features = [
             ['label' => __('Object cache engines', 'gopixel-admin-studio'), 'detail' => __('Redis, Memcached and APCu behind one drop-in, with Site Health tuning.', 'gopixel-admin-studio')],
-            ['label' => __('Cache automation', 'gopixel-admin-studio'), 'detail' => __('A separate mobile cache, a purge schedule, a warm-up and edge purge when content changes.', 'gopixel-admin-studio')],
+            ['label' => __('Cache automation', 'gopixel-admin-studio'), 'detail' => __('A purge schedule, a warm-up and edge purge when content changes.', 'gopixel-admin-studio')],
             ['label' => __('Edge purge', 'gopixel-admin-studio'), 'detail' => __('Purge Cloudflare and Varnish. Send LiteSpeed headers, ESI and mobile vary.', 'gopixel-admin-studio')],
             ['label' => __('Advanced fields', 'gopixel-admin-studio'), 'detail' => __('Relationship, gallery and flexible content fields, a show-if rule on any field, and JSON import of field groups.', 'gopixel-admin-studio')],
-            ['label' => __('PHP snippets', 'gopixel-admin-studio'), 'detail' => __('PHP snippets that run on your server, with a kill switch and the last error on screen.', 'gopixel-admin-studio')],
             ['label' => __('Advanced security', 'gopixel-admin-studio'), 'detail' => __('Two-factor login, CAPTCHA, an audit log and email alerts.', 'gopixel-admin-studio'), 'soon' => true],
             ['label' => __('Advanced redirects', 'gopixel-admin-studio'), 'detail' => __('Regex and wildcard rules, 410 responses, a 404 log with counts and CSV import.', 'gopixel-admin-studio')],
             ['label' => __('Client mode', 'gopixel-admin-studio'), 'detail' => __('Hide and rename the Studio, role presets and hidden update screens.', 'gopixel-admin-studio'), 'soon' => true],
@@ -4738,7 +4674,6 @@ final class Modern_WP_Admin_Studio {
         $pro_compare = [
             ['area' => __('Caching & performance', 'gopixel-admin-studio'), 'free' => __('Disk page cache, gzip compression and a one-click purge.', 'gopixel-admin-studio'), 'pro' => __('Object cache engines (Redis, Memcached, APCu), a separate mobile cache, a purge schedule, a warm-up and edge purge.', 'gopixel-admin-studio')],
             ['area' => __('Content & fields', 'gopixel-admin-studio'), 'free' => __('Custom post types, taxonomies, and text, media and select fields.', 'gopixel-admin-studio'), 'pro' => __('Relationship, gallery and flexible content fields, a show-if rule, and JSON import of field groups.', 'gopixel-admin-studio')],
-            ['area' => __('Code snippets', 'gopixel-admin-studio'), 'free' => __('Custom admin CSS, site CSS and head code such as Google Tag Manager.', 'gopixel-admin-studio'), 'pro' => __('PHP snippets that run on the server, with a kill switch and the last error on screen.', 'gopixel-admin-studio')],
             ['area' => __('Security & login', 'gopixel-admin-studio'), 'free' => __('Custom login URL, a 404 for wp-login.php, a login ID rule and strong passwords.', 'gopixel-admin-studio'), 'pro' => __('Coming soon: two-factor login, CAPTCHA, an audit log and email alerts.', 'gopixel-admin-studio')],
             ['area' => __('Maintenance & redirects', 'gopixel-admin-studio'), 'free' => __('Exact-match redirects for old URLs, and a maintenance mode screen.', 'gopixel-admin-studio'), 'pro' => __('Regex and wildcard rules, 410 responses, a 404 log with counts and CSV import.', 'gopixel-admin-studio')],
             ['area' => __('The Studio itself', 'gopixel-admin-studio'), 'free' => __('Glass theme, menu rules, white label, login screen, footer and settings backup.', 'gopixel-admin-studio'), 'pro' => __('Coming soon: client mode with role presets and hidden update screens, a multisite dashboard and per-site presets.', 'gopixel-admin-studio')],
@@ -4830,10 +4765,10 @@ final class Modern_WP_Admin_Studio {
             </p>
 
             <form method="post" action="">
-                <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                <input type="hidden" name="mwp_studio_action" value="import_config" />
+                <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                <input type="hidden" name="mwpas_studio_action" value="import_config" />
                 <h3><?php esc_html_e('Import Configuration JSON', 'gopixel-admin-studio'); ?></h3>
-                <textarea name="mwp_import_config_json" rows="8" style="width:100%; font-family:monospace; font-size:12px; padding:10px; border-radius:8px;" placeholder="<?php esc_attr_e('Paste configuration JSON here...', 'gopixel-admin-studio'); ?>"></textarea>
+                <textarea name="mwpas_import_config_json" rows="8" style="width:100%; font-family:monospace; font-size:12px; padding:10px; border-radius:8px;" placeholder="<?php esc_attr_e('Paste configuration JSON here...', 'gopixel-admin-studio'); ?>"></textarea>
                 <p>
                     <input type="submit" class="button button-primary" value="<?php esc_attr_e('Import & Apply Configuration', 'gopixel-admin-studio'); ?>" />
                 </p>
@@ -4853,8 +4788,8 @@ final class Modern_WP_Admin_Studio {
             <h3><?php esc_html_e('Reset to Defaults', 'gopixel-admin-studio'); ?></h3>
             <p class="description"><?php esc_html_e('Reset all Studio settings back to factory defaults and revert theme styling to dormant state.', 'gopixel-admin-studio'); ?></p>
             <form method="post" action="" onsubmit="return confirm('Are you sure you want to reset all GoPixel Admin Studio configuration? This will clear custom settings.');">
-                <?php wp_nonce_field('mwp_studio_settings_action', 'mwp_studio_nonce'); ?>
-                <input type="hidden" name="mwp_studio_action" value="reset_defaults" />
+                <?php wp_nonce_field('mwpas_studio_settings_action', 'mwpas_studio_nonce'); ?>
+                <input type="hidden" name="mwpas_studio_action" value="reset_defaults" />
                 <input type="submit" class="button button-link-delete" value="<?php esc_attr_e('Reset All Settings to Factory Defaults', 'gopixel-admin-studio'); ?>" />
             </form>
         </div>
@@ -4865,12 +4800,12 @@ final class Modern_WP_Admin_Studio {
 
 // Activation hook to register post types and flush rewrite rules
 register_activation_hook(__FILE__, function() {
-    if (get_option('mwp_theme_enabled') === false) {
-        update_option('mwp_theme_enabled', 1);
+    if (get_option('mwpas_theme_enabled') === false) {
+        update_option('mwpas_theme_enabled', 1);
     }
-    if (class_exists('Modern_WP_CPT_Fields')) {
-        Modern_WP_CPT_Fields::register_custom_post_types();
-        Modern_WP_CPT_Fields::register_custom_taxonomies();
+    if (class_exists('MWPAS_CPT_Fields')) {
+        MWPAS_CPT_Fields::register_custom_post_types();
+        MWPAS_CPT_Fields::register_custom_taxonomies();
     }
     flush_rewrite_rules();
 });
@@ -4879,12 +4814,12 @@ register_activation_hook(__FILE__, function() {
 register_deactivation_hook(__FILE__, function() {
     flush_rewrite_rules();
     // The object-cache drop-in loads on its own, so it must go with the plugin.
-    if (class_exists('Modern_WP_Caching')) {
-        Modern_WP_Caching::on_deactivation();
+    if (class_exists('MWPAS_Caching')) {
+        MWPAS_Caching::on_deactivation();
     }
 });
 
-Modern_WP_Admin_Studio::instance();
+MWPAS_Admin_Studio::instance();
 
 /**
  * Fires once the free plugin and its modules are loaded. The Pro add-on

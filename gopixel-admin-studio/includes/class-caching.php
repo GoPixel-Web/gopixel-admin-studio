@@ -1,12 +1,12 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-class Modern_WP_Caching {
+class MWPAS_Caching {
     private static $cache_dir = null;
     private static $is_capturing = false;
 
     public static function init() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $caching = (array) ($config['caching'] ?? []);
 
         // Early Page Cache Read (before WordPress heavy theme execution)
@@ -34,17 +34,17 @@ class Modern_WP_Caching {
 
         // Expired page-cache files used to be removed only by a full purge, so
         // they piled up until someone pressed Purge. A daily cron deletes them.
-        add_action('mwp_cache_cleanup', [__CLASS__, 'cleanup_expired_cache']);
+        add_action('mwpas_cache_cleanup', [__CLASS__, 'cleanup_expired_cache']);
         if (!empty($caching['enablePageCache'])
             && function_exists('wp_next_scheduled') && function_exists('wp_schedule_event')
-            && !wp_next_scheduled('mwp_cache_cleanup')) {
-            wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'mwp_cache_cleanup');
+            && !wp_next_scheduled('mwpas_cache_cleanup')) {
+            wp_schedule_event(time() + HOUR_IN_SECONDS, 'daily', 'mwpas_cache_cleanup');
         } elseif (empty($caching['enablePageCache'])
             && function_exists('wp_next_scheduled') && function_exists('wp_unschedule_hook')
-            && wp_next_scheduled('mwp_cache_cleanup')) {
+            && wp_next_scheduled('mwpas_cache_cleanup')) {
             // Page caching was switched off: drop the event now instead of
             // leaving a daily no-op behind until the plugin is deactivated.
-            wp_unschedule_hook('mwp_cache_cleanup');
+            wp_unschedule_hook('mwpas_cache_cleanup');
         }
     }
 
@@ -52,7 +52,7 @@ class Modern_WP_Caching {
         $dir = self::get_cache_dir_path();
         if (!is_dir($dir)) return;
 
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $caching = (array) ($config['caching'] ?? []);
         $ttl_seconds = max(3600, min(12, intval($caching['cacheTtlHours'] ?? 12)) * 3600);
         $max_entries = max(100, absint($caching['maxCacheEntries'] ?? 5000));
@@ -86,9 +86,15 @@ class Modern_WP_Caching {
     }
 
     public static function get_cache_dir_path() {
+        // Only the uploads folder WordPress reports. A guessed path breaks on
+        // multisite and on any site that moved wp-content. An empty answer
+        // switches the page cache off instead of writing somewhere unguarded.
         $upload_dir = wp_upload_dir();
-        $base = !empty($upload_dir['basedir']) ? $upload_dir['basedir'] : WP_CONTENT_DIR . '/uploads';
-        return trailingslashit($base) . 'mwp-cache/';
+        $base = !empty($upload_dir['basedir']) ? (string) $upload_dir['basedir'] : '';
+        if ($base === '' || !empty($upload_dir['error'])) {
+            return '';
+        }
+        return trailingslashit($base) . 'gopixel-admin-studio/';
     }
 
     /**
@@ -97,6 +103,9 @@ class Modern_WP_Caching {
      */
     public static function is_cache_dir_writable() {
         $dir = self::get_cache_dir_path();
+        if ($dir === '') {
+            return false;
+        }
         if (!file_exists($dir) && !wp_mkdir_p($dir)) {
             return false;
         }
@@ -115,6 +124,9 @@ class Modern_WP_Caching {
     public static function get_cache_dir() {
         if (self::$cache_dir === null) {
             self::$cache_dir = self::get_cache_dir_path();
+            if (self::$cache_dir === '') {
+                return '';
+            }
             if (!file_exists(self::$cache_dir)) {
                 wp_mkdir_p(self::$cache_dir);
             }
@@ -157,7 +169,7 @@ class Modern_WP_Caching {
         if ($query !== '') {
             parse_str($query, $params);
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
-            $keep = (array) apply_filters('mwp_cache_query_allowlist', ['p', 'page_id', 'paged', 's', 'cat', 'tag', 'lang']);
+            $keep = (array) apply_filters('mwpas_cache_query_allowlist', ['p', 'page_id', 'paged', 's', 'cat', 'tag', 'lang']);
             foreach ((array) $keep as $param) {
                 if (isset($params[$param]) && is_scalar($params[$param])) {
                     $allowed_query[$param] = sanitize_text_field((string) $params[$param]);
@@ -169,15 +181,8 @@ class Modern_WP_Caching {
             $uri .= '?' . http_build_query($allowed_query);
         }
         $is_ssl = is_ssl() ? 'https' : 'http';
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $caching = (array) ($config['caching'] ?? []);
-        $mobile_suffix = '';
-        if (!empty($caching['cacheMobileSeparately']) && function_exists('wp_is_mobile') && wp_is_mobile()) {
-            $mobile_suffix = '_mobile';
-        }
-        // The Pro add-on owns the mobile cache switch and adds its suffix here.
-        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
-        $mobile_suffix = (string) apply_filters('mwp_cache_key_mobile_suffix', $mobile_suffix);
         // Pages rendered for a specific logged-in user must never be served to
         // anyone else, so the user identity is part of the cache key.
         $user_suffix = is_user_logged_in() ? '_u' . get_current_user_id() : '_guest';
@@ -186,11 +191,11 @@ class Modern_WP_Caching {
         // name. A salted HMAC keeps those names unguessable, so cached HTML for
         // a logged-in user cannot be fetched by hashing a known URL.
         $salt = function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? AUTH_KEY : 'mwp-page-cache');
-        return substr(hash_hmac('sha256', $is_ssl . '://' . $host . $uri . $mobile_suffix . $user_suffix, $salt), 0, 32);
+        return substr(hash_hmac('sha256', $is_ssl . '://' . $host . $uri . $user_suffix, $salt), 0, 32);
     }
 
     public static function is_cacheable() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $caching = (array) ($config['caching'] ?? []);
 
         if (empty($caching['enablePageCache'])) return false;
@@ -263,7 +268,7 @@ class Modern_WP_Caching {
     }
 
     private static function maintenance_mode_active() {
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         return !empty($config['maintenance']['enabled']);
     }
 
@@ -275,10 +280,11 @@ class Modern_WP_Caching {
         if (!self::is_cacheable()) return;
 
         $dir = self::get_cache_dir();
+        if ($dir === '') return;
         $key = self::get_cache_key();
         $file = $dir . $key . '.html';
 
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $caching = (array) ($config['caching'] ?? []);
         // Capped at 12 hours: a cached page can carry a form nonce, and a nonce
         // stops validating after two 12-hour ticks. A longer TTL would serve a
@@ -315,11 +321,16 @@ class Modern_WP_Caching {
         if (!self::is_cacheable()) return;
         if (self::maintenance_mode_active()) return;
         if (self::$is_capturing) return;
+        if (!function_exists('wp_start_template_enhancement_output_buffer')) return;
         self::$is_capturing = true;
-        ob_start([__CLASS__, 'save_cache_buffer']);
+        // Since WordPress 6.9 the front end buffers the whole template for
+        // enhancement. The cached file is written from that buffer, so this
+        // plugin never starts one of its own.
+        add_filter('wp_should_output_buffer_template_for_enhancement', '__return_true');
+        add_filter('wp_template_enhancement_output_buffer', [__CLASS__, 'save_cache_buffer'], 999);
     }
 
-    public static function save_cache_buffer($buffer) {
+    public static function save_cache_buffer($buffer, $original = '') {
         // Check again here: forms, membership plugins and shortcodes set
         // DONOTCACHEPAGE while the page is built, which is after the
         // template_redirect check in is_cacheable() has already passed.
@@ -335,10 +346,11 @@ class Modern_WP_Caching {
             return $buffer;
         }
 
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $caching = (array) ($config['caching'] ?? []);
 
         $dir = self::get_cache_dir();
+        if ($dir === '') return $buffer;
         $key = self::get_cache_key();
         $file = $dir . $key . '.html';
 
@@ -361,7 +373,7 @@ class Modern_WP_Caching {
     public static function send_cache_headers() {
         if (is_admin()) return;
         if (headers_sent()) return;
-        $config = class_exists('Modern_WP_Admin_Studio') ? Modern_WP_Admin_Studio::get_config() : [];
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $caching = (array) ($config['caching'] ?? []);
 
         // Public caching headers are only safe for responses that this plugin
@@ -486,7 +498,7 @@ class Modern_WP_Caching {
         $salt = function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? AUTH_KEY : 'mwp-page-cache');
         $host = sanitize_text_field($GLOBALS['mwpas_input']['server']['HTTP_HOST'] ?? (string) wp_parse_url(home_url('/'), PHP_URL_HOST));
         $scheme = is_ssl() ? 'https' : 'http';
-        $mobile_suffixes = ['', '_mobile'];
+        $mobile_suffixes = [''];
         $user_suffixes = ['_guest'];
         if (is_user_logged_in()) {
             $user_suffixes[] = '_u' . get_current_user_id();
@@ -555,7 +567,7 @@ class Modern_WP_Caching {
         // The cleanup cron only runs while page caching is on, but remove it
         // on deactivation so it never runs with the plugin inactive.
         if (function_exists('wp_unschedule_hook')) {
-            wp_unschedule_hook('mwp_cache_cleanup');
+            wp_unschedule_hook('mwpas_cache_cleanup');
         }
 
         // A drop-in written by 1.6.x or earlier loads on every request, so it

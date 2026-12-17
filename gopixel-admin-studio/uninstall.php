@@ -12,60 +12,62 @@ if (!defined('WP_UNINSTALL_PLUGIN') || !defined('ABSPATH')) {
 
 global $wpdb;
 
-// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- top level variables of the uninstall script, all prefixed with mwp_.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- top level variables of the uninstall script, all prefixed with mwpas_.
 
-    $mwp_options = [
-    'modern_wp_admin_config',
-    'mwp_theme_enabled',
-    'mwp_menu_toggler_state',
-    'mwp_flush_rewrite_needed',
-    'mwp_redirect_hits',
-    'mwp_pro_moved_notice_dismissed',
+    $mwpas_options = [
+    'mwpas_config',
+    'mwpas_theme_enabled',
+    'mwpas_menu_toggler_state',
+    'mwpas_flush_rewrite_needed',
+    'mwpas_redirect_hits',
+    'mwpas_legacy_options_migrated',
+    'mwpas_post_meta_migrated',
+    'mwpas_config_cleaned',
 ];
 
 if (is_multisite() && function_exists('get_sites') && function_exists('switch_to_blog')) {
-    $mwp_sites = get_sites(['fields' => 'ids']);
+    $mwpas_sites = get_sites(['fields' => 'ids']);
 } else {
-    $mwp_sites = [get_current_blog_id()];
+    $mwpas_sites = [get_current_blog_id()];
 }
 
-foreach ($mwp_sites as $mwp_site_id) {
+foreach ($mwpas_sites as $mwpas_site_id) {
     if (is_multisite() && function_exists('switch_to_blog')) {
-        switch_to_blog($mwp_site_id);
+        switch_to_blog($mwpas_site_id);
     }
 
-    foreach ($mwp_options as $mwp_option) {
-        delete_option($mwp_option);
+    foreach ($mwpas_options as $mwpas_option) {
+        delete_option($mwpas_option);
     }
 
     // The daily page-cache cleanup cron.
     if (function_exists('wp_unschedule_hook')) {
-        wp_unschedule_hook('mwp_cache_cleanup');
+        wp_unschedule_hook('mwpas_cache_cleanup');
     }
 
-    // Values saved by the custom options pages (mwp_opt_<field_name>).
-    $mwp_like = $wpdb->esc_like('mwp_opt_') . '%';
+    // Values saved by the custom options pages (mwpas_opt_<field_name>).
+    $mwpas_like = $wpdb->esc_like('mwpas_opt_') . '%';
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- uninstall cleanup of prefixed rows.
-    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwp_like));
+    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwpas_like));
 
-    $mwp_like = $wpdb->esc_like('_transient_mwp_') . '%';
+    $mwpas_like = $wpdb->esc_like('_transient_mwpas_') . '%';
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- uninstall cleanup of prefixed rows.
-    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwp_like));
-    $mwp_like = $wpdb->esc_like('_transient_timeout_mwp_') . '%';
+    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwpas_like));
+    $mwpas_like = $wpdb->esc_like('_transient_timeout_mwpas_') . '%';
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- uninstall cleanup of prefixed rows.
-    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwp_like));
+    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $mwpas_like));
 
-    $mwp_uploads = wp_upload_dir();
-    $mwp_cache_dir = !empty($mwp_uploads['basedir']) ? trailingslashit($mwp_uploads['basedir']) . 'mwp-cache/' : '';
-    if ($mwp_cache_dir !== '' && is_dir($mwp_cache_dir)) {
+    $mwpas_uploads = wp_upload_dir();
+    $mwpas_cache_dir = !empty($mwpas_uploads['basedir']) ? trailingslashit($mwpas_uploads['basedir']) . 'gopixel-admin-studio/' : '';
+    if ($mwpas_cache_dir !== '' && is_dir($mwpas_cache_dir)) {
         // Recursive: the folder also holds object-cache/ with its own guards.
-        $mwp_delete = function ($path) use (&$mwp_delete) {
+        $mwpas_delete = function ($path) use (&$mwpas_delete) {
             if (is_dir($path) && !is_link($path)) {
                 $entries = @scandir($path);
                 if (is_array($entries)) {
                     foreach ($entries as $entry) {
                         if ($entry !== '.' && $entry !== '..') {
-                            $mwp_delete($path . '/' . $entry);
+                            $mwpas_delete($path . '/' . $entry);
                         }
                     }
                 }
@@ -75,7 +77,7 @@ foreach ($mwp_sites as $mwp_site_id) {
             }
             wp_delete_file($path);
         };
-        $mwp_delete($mwp_cache_dir);
+        $mwpas_delete($mwpas_cache_dir);
     }
 
     if (is_multisite() && function_exists('restore_current_blog')) {
@@ -84,31 +86,31 @@ foreach ($mwp_sites as $mwp_site_id) {
 }
 
 // Remove the object-cache drop-in only when this plugin installed it.
-$mwp_dropin = WP_CONTENT_DIR . '/object-cache.php';
-if (file_exists($mwp_dropin)) {
-    $mwp_dropin_code = file_get_contents($mwp_dropin);
+$mwpas_dropin = WP_CONTENT_DIR . '/object-cache.php';
+if (file_exists($mwpas_dropin)) {
+    $mwpas_dropin_code = file_get_contents($mwpas_dropin);
     // The current marker and the one used before 1.6.0 both count as ours.
-    $mwp_markers = [
+    $mwpas_markers = [
         'GoPixel Admin Studio Persistent Object Cache Drop-in',
         'GoPixel ' . 'WP Admin Studio Persistent Object Cache Drop-in',
     ];
-    $mwp_is_own = false;
-    foreach ($mwp_markers as $mwp_marker) {
-        if (is_string($mwp_dropin_code) && strpos($mwp_dropin_code, $mwp_marker) !== false) {
-            $mwp_is_own = true;
+    $mwpas_is_own = false;
+    foreach ($mwpas_markers as $mwpas_marker) {
+        if (is_string($mwpas_dropin_code) && strpos($mwpas_dropin_code, $mwpas_marker) !== false) {
+            $mwpas_is_own = true;
             break;
         }
     }
-    if ($mwp_is_own) {
-        wp_delete_file($mwp_dropin);
+    if ($mwpas_is_own) {
+        wp_delete_file($mwpas_dropin);
     }
 }
 
-$mwp_cache_config = WP_CONTENT_DIR . '/mwp-object-cache-config.php';
-if (file_exists($mwp_cache_config)) {
+$mwpas_cache_config = WP_CONTENT_DIR . '/mwp-object-cache-config.php';
+if (file_exists($mwpas_cache_config)) {
     // Only remove the file this plugin wrote. Another plugin may own that name.
-    $mwp_cache_config_code = @file_get_contents($mwp_cache_config);
-    if (is_string($mwp_cache_config_code) && strpos($mwp_cache_config_code, 'GoPixel') !== false) {
-        wp_delete_file($mwp_cache_config);
+    $mwpas_cache_config_code = @file_get_contents($mwpas_cache_config);
+    if (is_string($mwpas_cache_config_code) && strpos($mwpas_cache_config_code, 'GoPixel') !== false) {
+        wp_delete_file($mwpas_cache_config);
     }
 }
