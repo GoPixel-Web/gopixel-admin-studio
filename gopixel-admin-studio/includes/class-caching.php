@@ -185,13 +185,15 @@ class MWPAS_Caching {
         $caching = (array) ($config['caching'] ?? []);
         // Pages rendered for a specific logged-in user must never be served to
         // anyone else, so the user identity is part of the cache key.
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
+        $mobile_suffix = (string) apply_filters('mwpas_cache_key_mobile_suffix', '');
         $user_suffix = is_user_logged_in() ? '_u' . get_current_user_id() : '_guest';
         // Cache files live under uploads/, and on web servers that ignore
         // .htaccess (Nginx) the only thing protecting a cached page is its file
         // name. A salted HMAC keeps those names unguessable, so cached HTML for
         // a logged-in user cannot be fetched by hashing a known URL.
         $salt = function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? AUTH_KEY : 'mwp-page-cache');
-        return substr(hash_hmac('sha256', $is_ssl . '://' . $host . $uri . $user_suffix, $salt), 0, 32);
+        return substr(hash_hmac('sha256', $is_ssl . '://' . $host . $uri . $mobile_suffix . $user_suffix, $salt), 0, 32);
     }
 
     public static function is_cacheable() {
@@ -496,18 +498,37 @@ class MWPAS_Caching {
         if (!is_dir($dir)) return;
 
         $salt = function_exists('wp_salt') ? wp_salt('auth') : (defined('AUTH_KEY') ? AUTH_KEY : 'mwp-page-cache');
-        $host = sanitize_text_field($GLOBALS['mwpas_input']['server']['HTTP_HOST'] ?? (string) wp_parse_url(home_url('/'), PHP_URL_HOST));
+        $host = sanitize_text_field($GLOBALS['mwpas_input']['server']['HTTP_HOST'] ?? '');
+        if ($host === '') {
+            $host = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
+        }
         $scheme = is_ssl() ? 'https' : 'http';
-        $mobile_suffixes = [''];
+        $mobile_suffixes = ['', '_mobile'];
         $user_suffixes = ['_guest'];
         if (is_user_logged_in()) {
             $user_suffixes[] = '_u' . get_current_user_id();
         }
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
+        $keep_params = (array) apply_filters('mwpas_cache_query_allowlist', ['p', 'page_id', 'paged', 's', 'cat', 'tag', 'lang']);
 
         foreach ($urls as $url) {
             $path = (string) wp_parse_url($url, PHP_URL_PATH);
             if ($path === '') {
                 $path = '/';
+            }
+            $allowed_query = [];
+            $query = (string) wp_parse_url($url, PHP_URL_QUERY);
+            if ($query !== '') {
+                parse_str($query, $params);
+                foreach ($keep_params as $param) {
+                    if (isset($params[$param]) && is_scalar($params[$param])) {
+                        $allowed_query[$param] = sanitize_text_field((string) $params[$param]);
+                    }
+                }
+            }
+            if (!empty($allowed_query)) {
+                ksort($allowed_query);
+                $path .= '?' . http_build_query($allowed_query);
             }
             foreach ($mobile_suffixes as $mobile) {
                 foreach ($user_suffixes as $user) {

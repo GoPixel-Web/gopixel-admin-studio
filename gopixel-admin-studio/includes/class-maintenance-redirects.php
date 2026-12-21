@@ -211,12 +211,12 @@ class MWPAS_Maintenance_Redirects {
         </head>
         <body>
             <div class="glass-box">
-                <span class="badge">Scheduled System Maintenance</span>
+                <span class="badge"><?php esc_html_e('Scheduled System Maintenance', 'gopixel-admin-studio'); ?></span>
                 <h1><?php echo esc_html($page_heading); ?></h1>
                 <?php if ($page_content_html !== null) : ?>
-                    <div class="mwp-maint-page-content"><?php echo $page_content_html; // phpcs:ignore WordPress.Security.EscapeOutput -- already filtered by the_content ?></div>
+                    <div class="mwp-maint-page-content"><?php echo wp_kses_post($page_content_html); ?></div>
                 <?php else : ?>
-                    <p><?php echo esc_html($m['content'] ?? 'Our site is undergoing scheduled optimization. Please check back shortly.'); ?></p>
+                    <div class="mwp-maint-page-content"><?php echo wp_kses_post($m['content'] ?? __('Our site is undergoing scheduled optimization. Please check back shortly.', 'gopixel-admin-studio')); ?></div>
                 <?php endif; ?>
             </div>
         </body>
@@ -335,7 +335,7 @@ class MWPAS_Maintenance_Redirects {
 
         $wp_admin_bar->add_node([
             'id'    => 'mwp-maintenance-mode-alert',
-            'title' => '<span class="ab-icon dashicons dashicons-warning" style="color:#ffffff !important;font-size:14px;width:14px;height:14px;line-height:14px;margin:0 6px 0 0;vertical-align:middle;"></span><span class="ab-label" style="color:#ffffff !important;font-weight:900 !important;font-size:11px !important;letter-spacing:0.5px;text-transform:uppercase;">' . __('MAINTENANCE MODE ACTIVE', 'gopixel-admin-studio') . '</span>',
+            'title' => '<span class="ab-icon dashicons dashicons-warning" style="color:#ffffff !important;font-size:14px;width:14px;height:14px;line-height:14px;margin:0 6px 0 0;vertical-align:middle;"></span><span class="ab-label" style="color:#ffffff !important;font-weight:900 !important;font-size:11px !important;letter-spacing:0.5px;text-transform:uppercase;">' . esc_html__('MAINTENANCE MODE ACTIVE', 'gopixel-admin-studio') . '</span>',
             'href'  => admin_url('admin.php?page=gopixel-admin-studio-maintenance'),
             'meta'  => [
                 'class' => 'mwp-maintenance-alert-node',

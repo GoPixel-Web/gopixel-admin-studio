@@ -27,15 +27,13 @@ class MWPAS_Admin_Theme {
         add_filter('gettext_with_context', [__CLASS__, 'filter_howdy_gettext_context'], 10, 4);
         add_action('admin_bar_menu', [__CLASS__, 'customize_admin_bar'], 999);
         add_action('wp_before_admin_bar_render', [__CLASS__, 'remove_howdy_late'], 999);
-        add_action('admin_enqueue_scripts', [__CLASS__, 'inject_dynamic_glass_css']);
-        // On the front end the block only styles the admin bar.
-        add_action('wp_enqueue_scripts', [__CLASS__, 'inject_dynamic_glass_css']);
-
-        // Ensure assets and classes are loaded for Studio pages, full theme, and maintenance alert
-        $is_studio = isset($GLOBALS['mwpas_input']['get']['page']) && strpos(sanitize_text_field($GLOBALS['mwpas_input']['get']['page']), 'gopixel-admin-studio') === 0;
-
         add_filter('admin_body_class', [__CLASS__, 'add_theme_body_class']);
-        add_action('admin_enqueue_scripts', [__CLASS__, 'enqueue_glass_assets']);
+        // Enqueue the stylesheet first so inject_dynamic_glass_css() never
+        // pre-registers mwpas-admin-glass without its stylesheet URL.
+        add_action('admin_enqueue_scripts', [__CLASS__, 'enqueue_glass_assets'], 10);
+        add_action('admin_enqueue_scripts', [__CLASS__, 'inject_dynamic_glass_css'], 20);
+        // On the front end the block only styles the admin bar.
+        add_action('wp_enqueue_scripts', [__CLASS__, 'inject_dynamic_glass_css'], 20);
 
         if (self::is_enabled()) {
             add_action('login_enqueue_scripts', [__CLASS__, 'enqueue_login_glass']);
@@ -70,13 +68,13 @@ class MWPAS_Admin_Theme {
             'mwpas-admin-glass',
             MWPAS_PLUGIN_URL . 'assets/css/admin-glass.css',
             [],
-            MWPAS_VERSION . '.' . time()
+            MWPAS_VERSION
         );
         wp_enqueue_script(
             'mwpas-admin-glass-js',
             MWPAS_PLUGIN_URL . 'assets/js/admin-glass.js',
             ['jquery'],
-            MWPAS_VERSION . '.' . time(),
+            MWPAS_VERSION,
             true
         );
     }
@@ -86,7 +84,7 @@ class MWPAS_Admin_Theme {
             'mwpas-login-glass',
             MWPAS_PLUGIN_URL . 'assets/css/admin-glass.css',
             [],
-            MWPAS_VERSION . '.' . time()
+            MWPAS_VERSION
         );
     }
 
@@ -1869,6 +1867,14 @@ class MWPAS_Admin_Theme {
             }
 
             /* 4. Dark Form Tables, Field Labels, Descriptions & Notices */
+            body.mwp-theme-active:not(.mwp-theme-light) #wpbody-content .wrap > p,
+            body.mwp-theme-active:not(.mwp-theme-light) #wpbody-content p:not([class*="mwp-"]),
+            body.mwp-theme-active:not(.mwp-theme-light) .form-table th {
+                color: #cbd5e1 !important;
+            }
+            body.mwp-theme-active:not(.mwp-theme-light) .wrap h1,
+            body.mwp-theme-active:not(.mwp-theme-light) .wrap h2,
+            body.mwp-theme-active:not(.mwp-theme-light) .wrap h3,
             body.mwp-theme-active:not(.mwp-theme-light) .form-table th {
                 color: #ffffff !important;
                 font-weight: 700 !important;
@@ -1936,6 +1942,28 @@ class MWPAS_Admin_Theme {
             body.mwp-theme-active:not(.mwp-theme-light) div.error a {
                 color: #38bdf8 !important;
                 text-decoration: underline !important;
+            }
+            /* Preserve dark readable text inside third-party light surfaces & cards */
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island],
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] :is(h1, h2, h3, h4, h5, h6, th) {
+                color: #0f172a !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] :is(p, td, li, label, .description) {
+                color: #334155 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] a:not(.button):not(.button-primary):not([class*="MuiButton"]) {
+                color: #4338ca !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] .button:not(.button-primary),
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] .button-secondary {
+                background: #ffffff !important;
+                color: #1e293b !important;
+                border-color: #cbd5e1 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] :is(input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="number"], input[type="password"], select, textarea) {
+                background: #ffffff !important;
+                color: #0f172a !important;
+                border-color: #cbd5e1 !important;
             }
             <?php else : ?>
             /* 1. Lite Welcome Panel */
@@ -2721,16 +2749,177 @@ class MWPAS_Admin_Theme {
             body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .menu-item-handle .item-title {
                 background: transparent !important;
             }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .wp-filter .filter-links li > a {
+                color: #cbd5e1 !important;
+                border-bottom-color: transparent !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .wp-filter .filter-links li > a:hover,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .wp-filter .filter-links li > a:focus,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .wp-filter .filter-links li > a.current {
+                color: #ffffff !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .wp-filter .filter-links li > a.current {
+                border-bottom-color: var(--mwp-primary) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .plugin-icon {
+                background: rgba(248, 250, 252, 0.92) !important;
+                border-radius: 12px !important;
+                padding: 6px !important;
+                box-sizing: border-box !important;
+            }
             body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .name a,
             body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card h3 a,
             body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .plugin-name a {
-                color: #a5b4fc !important;
+                color: #e0e7ff !important;
             }
             body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .desc,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .desc p,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .column-description p,
             body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .authors,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .authors cite,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .column-updated,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .column-downloaded,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .column-compatibility,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .num-ratings,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .plugin-card-bottom,
             body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-browser .theme .theme-description,
             body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .widget .widget-description {
+                color: #cbd5e1 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card strong,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .column-compatibility .compatibility-compatible {
+                color: #f8fafc !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .compatibility-compatible:before {
+                color: #34d399 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .authors a,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .action-links a:not(.button) {
+                color: #7dd3fc !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .action-links .button:not(.button-primary) {
+                background: rgba(255, 255, 255, 0.10) !important;
+                color: #f8fafc !important;
+                border-color: rgba(255, 255, 255, 0.25) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugin-card .action-links .button:not(.button-primary):hover {
+                background: rgba(255, 255, 255, 0.18) !important;
+                color: #ffffff !important;
+            }
+            /* Dark: Themes grid actions & Theme Details modal (.theme-overlay) */
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-browser .theme .theme-actions {
+                background: rgba(15, 23, 42, 0.82) !important;
+                border-left-color: rgba(255, 255, 255, 0.12) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-backdrop {
+                background: rgba(2, 6, 23, 0.72) !important;
+                backdrop-filter: blur(8px) !important;
+                -webkit-backdrop-filter: blur(8px) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-wrap {
+                background: rgba(15, 23, 42, 0.96) !important;
+                border: 1px solid rgba(255, 255, 255, 0.14) !important;
+                color: #e2e8f0 !important;
+                box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-header {
+                background: rgba(15, 23, 42, 0.90) !important;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-header button {
+                background: transparent !important;
+                color: #e2e8f0 !important;
+                border-color: rgba(255, 255, 255, 0.12) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-header button:hover,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-header button:focus {
+                background: rgba(255, 255, 255, 0.10) !important;
+                color: #ffffff !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-header button.disabled,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-header button.disabled:hover {
+                background: transparent !important;
+                color: rgba(148, 163, 184, 0.4) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-about {
+                background: transparent !important;
+                color: #e2e8f0 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-name {
+                color: #ffffff !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-version,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-author,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-description,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-tags {
+                color: #cbd5e1 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-tags span {
+                color: #ffffff !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-author a,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-autoupdate,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-autoupdate a {
+                color: #7dd3fc !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .parent-theme {
+                background: rgba(255, 255, 255, 0.06) !important;
+                border-color: rgba(255, 255, 255, 0.14) !important;
+                color: #e2e8f0 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .screenshot {
+                border-color: rgba(255, 255, 255, 0.14) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-actions {
+                background: rgba(15, 23, 42, 0.90) !important;
+                border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-actions .button:not(.button-primary):not(.delete-theme) {
+                background: rgba(255, 255, 255, 0.10) !important;
+                color: #f8fafc !important;
+                border: 1px solid rgba(255, 255, 255, 0.25) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-actions .button:not(.button-primary):not(.delete-theme):hover {
+                background: rgba(255, 255, 255, 0.18) !important;
+                color: #ffffff !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-actions .delete-theme {
+                background: rgba(239, 68, 68, 0.16) !important;
+                color: #fca5a5 !important;
+                border: 1px solid rgba(239, 68, 68, 0.45) !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .theme-overlay .theme-actions .delete-theme:hover {
+                background: rgba(239, 68, 68, 0.28) !important;
+                color: #ffffff !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins tbody tr.inactive th,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins tbody tr.inactive td {
+                background: rgba(15, 23, 42, 0.45) !important;
+                color: #cbd5e1 !important;
+                box-shadow: none !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins tbody tr.active th,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins tbody tr.active td {
+                background: rgba(139, 92, 246, 0.10) !important;
+                color: #f1f5f9 !important;
+                border-left-color: var(--mwp-primary) !important;
+                box-shadow: none !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins .plugin-title strong {
+                color: #ffffff !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins .plugin-description p,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins .plugin-version-author-uri {
+                color: #cbd5e1 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins .row-actions,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins .second {
                 color: #94a3b8 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins tr.plugin-update-tr td,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .plugins .update-message.notice-warning {
+                background: rgba(245, 158, 11, 0.14) !important;
+                color: #fde68a !important;
             }
             body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .media-router .media-menu-item.active,
             body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .media-menu .media-menu-item.active {
@@ -3203,7 +3392,7 @@ class MWPAS_Admin_Theme {
             <?php endif; ?>
         <?php
         $mwpas_dynamic_css = (string) ob_get_clean();
-        MWPAS_Admin_Studio::add_inline_style('mwpas-admin-glass', $mwpas_dynamic_css);
+        MWPAS_Admin_Studio::add_inline_style('mwpas-dynamic-glass', $mwpas_dynamic_css);
     }
 
     public static function customize_admin_bar($wp_admin_bar) {
@@ -3295,7 +3484,7 @@ class MWPAS_Admin_Theme {
         if (self::is_enabled() && ($theme['hideAdminNoticesInDrawer'] ?? false)) {
             $wp_admin_bar->add_node([
                 'id'    => 'mwp-notices-drawer-toggle',
-                'title' => '<span class="ab-icon dashicons dashicons-bell"></span><span class="ab-label">' . __('Notices', 'gopixel-admin-studio') . ' <span class="mwp-badge-count" style="display:none;">0</span></span>',
+                'title' => '<span class="ab-icon dashicons dashicons-bell"></span><span class="ab-label">' . esc_html__('Notices', 'gopixel-admin-studio') . ' <span class="mwp-badge-count" style="display:none;">0</span></span>',
                 'href'  => '#open-notices',
                 'meta'  => ['class' => 'mwp-notices-trigger', 'style' => 'display:none;'],
             ]);
@@ -3324,6 +3513,26 @@ class MWPAS_Admin_Theme {
         return $translated;
     }
 
+    private static function strip_howdy_from_node($wp_admin_bar, $node_id) {
+        $node = $wp_admin_bar->get_node($node_id);
+        if (!$node || empty($node->title)) {
+            return;
+        }
+        $title = (string) $node->title;
+        $pos = stripos($title, 'display-name');
+        if ($pos !== false) {
+            $span_idx = strrpos(substr($title, 0, $pos), '<span');
+            if ($span_idx !== false) {
+                $title = substr($title, $span_idx);
+            }
+        }
+        $title = str_ireplace(['Howdy, ', 'Howdy,', 'Howdy&#44; ', 'Howdy ', 'Hello, ', 'Hello '], '', $title);
+        $wp_admin_bar->add_node([
+            'id'    => $node_id,
+            'title' => $title,
+        ]);
+    }
+
     public static function remove_howdy_late() {
         global $wp_admin_bar;
         if (!is_object($wp_admin_bar) || !method_exists($wp_admin_bar, 'get_node')) return;
@@ -3331,38 +3540,8 @@ class MWPAS_Admin_Theme {
         $theme = $config['theme'] ?? [];
         if (empty($theme['hideHowdyGreeting'])) return;
 
-        $my_account = $wp_admin_bar->get_node('my-account');
-        if ($my_account && !empty($my_account->title)) {
-            $title = $my_account->title;
-            $pos = stripos($title, 'display-name');
-            if ($pos !== false) {
-                $span_idx = strrpos(substr($title, 0, $pos), '<span');
-                if ($span_idx !== false) {
-                    $title = substr($title, $span_idx);
-                }
-            }
-            $title = str_ireplace(['Howdy, ', 'Howdy,', 'Howdy&#44; ', 'Howdy ', 'Hello, ', 'Hello '], '', $title);
-            $wp_admin_bar->add_node([
-                'id'    => 'my-account',
-                'title' => $title,
-            ]);
-        }
-        $user_actions = $wp_admin_bar->get_node('user-actions');
-        if ($user_actions && !empty($user_actions->title)) {
-            $u_title = $user_actions->title;
-            $u_pos = stripos($u_title, 'display-name');
-            if ($u_pos !== false) {
-                $u_span_idx = strrpos(substr($u_title, 0, $u_pos), '<span');
-                if ($u_span_idx !== false) {
-                    $u_title = substr($u_title, $u_span_idx);
-                }
-            }
-            $u_title = str_ireplace(['Howdy, ', 'Howdy,', 'Howdy&#44; ', 'Howdy ', 'Hello, ', 'Hello '], '', $u_title);
-            $wp_admin_bar->add_node([
-                'id'    => 'user-actions',
-                'title' => $u_title,
-            ]);
-        }
+        self::strip_howdy_from_node($wp_admin_bar, 'my-account');
+        self::strip_howdy_from_node($wp_admin_bar, 'user-actions');
     }
 
     /**
@@ -3402,7 +3581,7 @@ class MWPAS_Admin_Theme {
         if ($brand !== '' && defined('MWPAS_VERSION')) {
             return esc_html($brand . ' • v' . MWPAS_VERSION);
         }
-        return esc_html($config['theme']['customFooterRight'] ?? 'v1.9.5 Engine • High Performance');
+        return esc_html($config['theme']['customFooterRight'] ?? 'v1.9.10 Engine • High Performance');
     }
 
     public static function sort_active_plugins_first($plugins) {

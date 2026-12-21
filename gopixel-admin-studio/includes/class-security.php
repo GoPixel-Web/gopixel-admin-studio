@@ -316,8 +316,14 @@ class MWPAS_Security {
         }
 
         $method = $GLOBALS['mwpas_input']['server']['REQUEST_METHOD'] ?? 'GET';
-        $action = $GLOBALS['mwpas_input']['request']['action'] ?? '';
-        if ($method === 'POST' || !empty($action)) {
+        $action = sanitize_key((string) ($GLOBALS['mwpas_input']['request']['action'] ?? ''));
+        $allowed_actions = ['logout', 'lostpassword', 'retrievepassword', 'resetpass', 'rp', 'register', 'postpass', 'confirm_admin_email', 'confirmaction', 'entered_recovery_mode', 'checkemail'];
+        // Plugins such as two-factor, SSO and social-login add custom GET
+        // actions on wp-login.php; extend this allowlist via filter.
+        // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- public filter name kept for backward compatibility.
+        $allowed_actions = array_map('sanitize_key', array_filter((array) apply_filters('mwpas_login_allowed_actions', $allowed_actions), 'is_scalar'));
+        $is_interim = !empty($GLOBALS['mwpas_input']['request']['interim-login']);
+        if ($method === 'POST' || $is_interim || ($action !== '' && in_array($action, $allowed_actions, true))) {
             return;
         }
 
@@ -520,6 +526,9 @@ class MWPAS_Security {
         if (!empty($policy['requireUppercase']) && !preg_match('/[A-Z]/', $pass)) {
             $errors->add('pass_upper', __('Password must contain at least one uppercase letter.', 'gopixel-admin-studio'));
         }
+        if (!empty($policy['requireLowercase']) && !preg_match('/[a-z]/', $pass)) {
+            $errors->add('pass_lower', __('Password must contain at least one lowercase letter.', 'gopixel-admin-studio'));
+        }
         if (!empty($policy['requireNumbers']) && !preg_match('/[0-9]/', $pass)) {
             $errors->add('pass_num', __('Password must contain at least one number.', 'gopixel-admin-studio'));
         }
@@ -532,9 +541,22 @@ class MWPAS_Security {
         if (!is_string($content) || strpos($content, '@') === false) {
             return $content;
         }
-        return preg_replace_callback('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', function($matches) {
-            return function_exists('antispambot') ? antispambot($matches[0]) : $matches[0];
-        }, $content);
+        // Only obfuscate email addresses inside visible text segments so
+        // HTML attributes (including mailto: links), <script>, and <style>
+        // blocks are never corrupted.
+        $parts = preg_split('/(<script\b[^>]*>.*?<\/script>|<style\b[^>]*>.*?<\/style>|<[^>]+>)/is', $content, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if (!is_array($parts)) {
+            return $content;
+        }
+        foreach ($parts as $idx => $part) {
+            if ($idx % 2 === 1 || strpos($part, '@') === false) {
+                continue;
+            }
+            $parts[$idx] = preg_replace_callback('/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i', function($matches) {
+                return function_exists('antispambot') ? antispambot($matches[0]) : $matches[0];
+            }, $part);
+        }
+        return implode('', $parts);
     }
 
     public static function obfuscate_author_archives() {
@@ -602,8 +624,8 @@ class MWPAS_Security {
         $login = $config['login'] ?? [];
         $theme = $config['theme'] ?? [];
 
-        $primary = $theme['primaryColor'] ?? '#8b5cf6';
-        $accent = $theme['accentColor'] ?? '#ec4899';
+        $primary = sanitize_hex_color($theme['primaryColor'] ?? '') ?: '#8b5cf6';
+        $accent = sanitize_hex_color($theme['accentColor'] ?? '') ?: '#ec4899';
         $logo_url = !empty($login['customLogoUrl']) ? $login['customLogoUrl'] : '';
         $logo_pos = in_array($login['logoPosition'] ?? 'center', ['left', 'center', 'right'], true) ? $login['logoPosition'] : 'center';
         $logo_width = max(20, min(600, intval($login['logoWidth'] ?? 180)));
@@ -809,8 +831,9 @@ class MWPAS_Security {
         $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
         $login = $config['login'] ?? [];
         if (!empty($login['enableCustomHtml']) && ($login['customHtmlPosition'] ?? 'above-form') === 'below-form' && !empty($login['customHtmlContent'])) {
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- login HTML, filtered with wp_kses_post() on output.
-            echo '<div class="mwp-custom-login-html mwp-html-below" style="max-width: 380px; margin: 16px auto 24px auto; text-align: center;">' . wp_kses_post($login['customHtmlContent']) . '</div>';
+            echo '<div class="mwp-custom-login-html mwp-html-below" style="max-width: 380px; margin: 16px auto 24px auto; text-align: center;">';
+            echo wp_kses_post($login['customHtmlContent']);
+            echo '</div>';
         }
     }
 }

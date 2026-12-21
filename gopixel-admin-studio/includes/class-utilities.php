@@ -139,7 +139,7 @@ class MWPAS_Utilities {
         wp_enqueue_script('jquery-ui-sortable');
         wp_register_script('mwpas-sort-order', false, ['jquery', 'jquery-ui-sortable'], MWPAS_VERSION, true);
         wp_enqueue_script('mwpas-sort-order');
-        wp_localize_script('mwpas-sort-order', 'MWP_SORT', [
+        wp_localize_script('mwpas-sort-order', 'MWPAS_SORT', [
             'nonce'     => wp_create_nonce('mwpas_sort_nonce'),
             'post_type' => $screen->post_type,
         ]);
@@ -150,7 +150,7 @@ class MWPAS_Utilities {
         ?>
         <?php ob_start(); ?>
         (function($) {
-            if (typeof window.MWP_SORT === 'undefined' || !$.fn || !$.fn.sortable) return;
+            if (typeof window.MWPAS_SORT === 'undefined' || !$.fn || !$.fn.sortable) return;
             var $list = $('#the-list');
             if (!$list.length) return;
             $list.sortable({
@@ -174,8 +174,8 @@ class MWPAS_Utilities {
                     });
                     $.post(ajaxurl, {
                         action: 'mwpas_update_menu_order',
-                        nonce: MWP_SORT.nonce,
-                        post_type: MWP_SORT.post_type,
+                        nonce: MWPAS_SORT.nonce,
+                        post_type: MWPAS_SORT.post_type,
                         ids: ids
                     });
                 }
@@ -468,24 +468,40 @@ class MWPAS_Utilities {
     }
 
     private static function svg_value_is_unsafe($name, $value) {
-        $probe = strtolower((string) preg_replace('/\s+/', '', $value));
+        $raw = (string) $value;
+        if ($name === 'style') {
+            if (strpos($raw, '\\') !== false || strpos($raw, '/*') !== false) {
+                return true;
+            }
+            $raw = (string) preg_replace('/\/\*.*?\*\//s', '', $raw);
+        }
+        $probe = strtolower((string) preg_replace('/\s+/', '', $raw));
         if ($probe === '') {
             return false;
         }
-        if (preg_match('/(javascript|vbscript|livescript|mocha):/', $probe) || strpos($probe, 'expression(') !== false) {
+        if (preg_match('/(javascript|vbscript|livescript|mocha|http|https):/', $probe)
+            || strpos($probe, '//') !== false
+            || strpos($probe, 'expression(') !== false
+            || strpos($probe, '@import') !== false
+            || strpos($probe, 'behavior:') !== false
+            || strpos($probe, '-moz-binding') !== false
+            || strpos($probe, 'data:') !== false) {
             return true;
         }
-        if (strpos($probe, 'data:') !== false) {
-            return true;
-        }
-        if (preg_match('/url\(([^)]*)\)/', $probe, $matches)) {
-            $target = trim($matches[1], "'" . '"');
-            if (strpos($target, '#') !== 0) {
+        $url_count = substr_count($probe, 'url(');
+        if ($url_count > 0) {
+            if (!preg_match_all('/url\(([^)]*)\)/', $probe, $matches) || count($matches[1]) !== $url_count) {
                 return true;
+            }
+            foreach ($matches[1] as $raw_target) {
+                $target = trim($raw_target, "'" . '"');
+                if (!preg_match('/^#[a-z0-9_-]+$/i', $target)) {
+                    return true;
+                }
             }
         }
         if ($name === 'href' || $name === 'xlink:href') {
-            if (strpos(trim($value), '#') !== 0) {
+            if (!preg_match('/^#[a-z0-9_-]+$/i', trim($raw))) {
                 return true;
             }
         }
@@ -494,7 +510,7 @@ class MWPAS_Utilities {
 
     public static function add_duplicate_link($actions, $post) {
         if (is_object($post) && isset($post->ID) && current_user_can('edit_post', $post->ID)) {
-            $actions['duplicate'] = '<a href="' . wp_nonce_url(admin_url('admin.php?action=mwpas_duplicate_post&post=' . $post->ID), 'mwpas_duplicate_' . $post->ID) . '" title="' . esc_attr__('Duplicate this entry', 'gopixel-admin-studio') . '">' . __('Duplicate', 'gopixel-admin-studio') . '</a>';
+            $actions['duplicate'] = '<a href="' . esc_url(wp_nonce_url(admin_url('admin.php?action=mwpas_duplicate_post&post=' . $post->ID), 'mwpas_duplicate_' . $post->ID)) . '" title="' . esc_attr__('Duplicate this entry', 'gopixel-admin-studio') . '">' . esc_html__('Duplicate', 'gopixel-admin-studio') . '</a>';
         }
         return $actions;
     }
@@ -584,17 +600,17 @@ class MWPAS_Utilities {
         $db_version = method_exists($wpdb, 'db_version') ? $wpdb->db_version() : 'MySQL';
         $ip = $GLOBALS['mwpas_input']['server']['SERVER_ADDR'] ?? ($GLOBALS['mwpas_input']['server']['LOCAL_ADDR'] ?? '127.0.0.1');
 
-        echo '<li class="mwp-sys-item"><span class="dashicons dashicons-networking"></span> <strong>Server:</strong> ' . esc_html($server_software) . '</li>';
-        echo '<li class="mwp-sys-item"><span class="dashicons dashicons-admin-generic"></span> <strong>PHP:</strong> ' . esc_html($php_version) . '</li>';
-        echo '<li class="mwp-sys-item"><span class="dashicons dashicons-database"></span> <strong>Database:</strong> ' . esc_html($db_version) . '</li>';
-        echo '<li class="mwp-sys-item"><span class="dashicons dashicons-location"></span> <strong>Server IP:</strong> ' . esc_html($ip) . '</li>';
+        echo '<li class="mwp-sys-item"><span class="dashicons dashicons-networking"></span> <strong>' . esc_html__('Server:', 'gopixel-admin-studio') . '</strong> ' . esc_html($server_software) . '</li>';
+        echo '<li class="mwp-sys-item"><span class="dashicons dashicons-admin-generic"></span> <strong>' . esc_html__('PHP:', 'gopixel-admin-studio') . '</strong> ' . esc_html($php_version) . '</li>';
+        echo '<li class="mwp-sys-item"><span class="dashicons dashicons-database"></span> <strong>' . esc_html__('Database:', 'gopixel-admin-studio') . '</strong> ' . esc_html($db_version) . '</li>';
+        echo '<li class="mwp-sys-item"><span class="dashicons dashicons-location"></span> <strong>' . esc_html__('Server IP:', 'gopixel-admin-studio') . '</strong> ' . esc_html($ip) . '</li>';
     }
 
     public static function search_engine_admin_bar_badge($wp_admin_bar) {
         if (is_object($wp_admin_bar) && method_exists($wp_admin_bar, 'add_node') && get_option('blog_public') === '0') {
             $wp_admin_bar->add_node([
                 'id'    => 'mwp-search-discouraged',
-                'title' => '<span class="ab-icon dashicons dashicons-hidden" style="color:#f87171;"></span><span class="ab-label" style="color:#fca5a5; font-weight:600;">Search Engines Blocked</span>',
+                'title' => '<span class="ab-icon dashicons dashicons-hidden" style="color:#f87171;"></span><span class="ab-label" style="color:#fca5a5; font-weight:600;">' . esc_html__('Search Engines Blocked', 'gopixel-admin-studio') . '</span>',
                 'href'  => admin_url('options-reading.php'),
             ]);
         }
@@ -602,7 +618,7 @@ class MWPAS_Utilities {
 
     public static function search_engine_admin_notice() {
         if (get_option('blog_public') === '0') {
-            echo '<div class="notice notice-warning is-dismissible"><p><strong>Warning:</strong> Search engines are currently discouraged from indexing this site in Settings → Reading.</p></div>';
+            echo '<div class="notice notice-warning is-dismissible"><p><strong>' . esc_html__('Warning:', 'gopixel-admin-studio') . '</strong> ' . esc_html__('Search engines are currently discouraged from indexing this site in Settings → Reading.', 'gopixel-admin-studio') . '</p></div>';
         }
     }
 
@@ -713,7 +729,7 @@ class MWPAS_WhiteLabel {
             $bar->add_node([
                 'id'    => 'mwp-brand',
                 'title' => $icon . '<span class="ab-label">' . $label . '</span>',
-                'href'  => self::brand_url(),
+                'href'  => esc_url(self::brand_url()),
                 'meta'  => ['title' => self::brand_name()],
             ]);
         }
@@ -735,10 +751,10 @@ class MWPAS_WhiteLabel {
         }
         $custom = trim((string) (self::$setting['footerText'] ?? ''));
         if ($custom !== '') {
-            return $custom;
+            return esc_html($custom);
         }
         /* translators: %s: site or brand name. */
-        return sprintf(__('%s - All rights reserved.', 'gopixel-admin-studio'), self::brand_name());
+        return esc_html(sprintf(__('%s - All rights reserved.', 'gopixel-admin-studio'), self::brand_name()));
     }
 
     public static function filter_footer_version($text) {

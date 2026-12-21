@@ -4,7 +4,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.5
+Stable tag: 1.9.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -42,7 +42,7 @@ Yes, per site. Activate the plugin on each site you want to customize: settings,
 The object cache engines (Redis, Memcached, APCu and a file store) are in the GoPixel Admin Studio Pro add-on. The free plugin shows whether a drop-in is installed.
 
 = Does changing the login URL stop brute-force attacks? =
-No. The custom login slug hides the default entrance from bots and scanners that only know /wp-login.php, but direct POST requests and ?action= requests to wp-login.php are deliberately let through so other plugins keep working. Treat it as noise reduction, not access control; use the login-attempt limiter and strong passwords for protection.
+No. The custom login slug hides the default entrance from bots and scanners that only know /wp-login.php, while direct POST requests and core ?action= flows on wp-login.php are let through. Two-factor, SSO or social-login plugins using custom GET actions can extend the allowlist via the mwpas_login_allowed_actions filter. Treat it as noise reduction, not access control; use the login-attempt limiter and strong passwords for protection.
 
 = Does the country firewall send visitor IPs to a third party? =
 Only if you switch it on. The "Fall back to an HTTPS IP geolocation lookup" option ships disabled, so a new install makes no such request; when you enable it and a request carries no Cloudflare header, the visitor IP is sent over HTTPS to ipwho.is and the answer is cached for 12 hours. The Privacy section lists the details and the kill switch.
@@ -82,77 +82,47 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 6. Dark-mode dashboard with cache and PHP engine readouts.
 7. The branded 503 page visitors see while maintenance mode is on.
 
+== Security history ==
+
+* 1.9.7: SVG style/URL sanitizer, strict YYYY-MM-DD date checks, wp_kses_post() maintenance output.
+* 1.9.1: wp_kses_post() on login/maintenance HTML; strict typed settings import dropping unknown keys.
+* 1.9.0: Removed the code snippet manager, custom CSS, and head/body/footer code fields.
+* 1.5.9: Request data unslashed once into a single copy; all printed values escaped.
+* 1.5.7: Exports omit secrets; [mwpas_option] requires Public flag; per-username login limiter.
+* 1.5.5: SVG uploads check extension only and block .svgz; cache paths use wp_upload_dir().
+* 1.5.2: Country firewall IP geolocation lookup made opt-in and off by default.
+* 1.5.0: XML-RPC returns 403; REST /wp/v2/users restricted; salted HMAC cache keys; safe unserialize.
+* 1.4.4: Allowlist SVG DOM rebuild; Cloudflare IP verification; .htaccess/web.config cache guards.
+* 1.4.3: Pre-auth brute-force lockout; unfiltered_html capability required for CSS snippets.
+* 1.3.5: Dormant opt-in security defaults on activation; per-post edit check for duplication.
+
 == Changelog ==
 
-= 1.9.5 =
-* Fixed: Plugin Check warnings for saved login HTML, maintenance content and the import JSON field.
+= 1.9.10 =
+* Fixed: styled the Themes Details modal (.theme-overlay) and grid theme actions for dark glassmorphism contrast.
+* Fixed: expanded third-party light surface detection with MutationObserver support and scoped light-island text overrides so React apps and custom plugin cards keep readable headings and copy.
 
-= 1.9.4 =
-* Changed: the option shortcode is [mwpas_option] only.
+= 1.9.9 =
+* Changed: added read-only Security Notes screen under GoPixel Admin Studio and matching Security history section in readme.txt.
 
-= 1.9.3 =
-* Changed: the custom fields REST route is /wp-json/mwpas/v1/fields/{post_id}.
-* Changed: custom field values use the _mwpas_ post meta prefix; saved values move on update.
-* Fixed: the host is cleaned as plain text, so the login preview URL is correct.
-* Fixed: the redirect screen no longer says Pro rules show in the free list.
+= 1.9.8 =
+* Fixed: loaded bundled admin-glass.css under its own handle instead of colliding with inline dynamic styles.
+* Fixed: improved dark glassmorphism contrast on Plugins, Add Plugins, and core admin screens.
 
-= 1.9.2 =
-* Changed: saved settings hold only the cache keys this plugin defines. The old mobile cache switch moves to Pro 1.1.4, which keeps it in its own option.
+= 1.9.7 =
+* Security: hardened SVG style/href sanitization, enforced strict YYYY-MM-DD date validation, and escaped maintenance content with wp_kses_post().
+* Changed: renamed localized MWP_SORT object to MWPAS_SORT.
 
-= 1.9.1 =
-* Security: login and maintenance HTML goes through wp_kses_post() on save and on output.
-* Security: the settings import sanitizes every value with the same rules as a form save; unknown keys are dropped.
-* Security: the request copy has no exception; markup and JSON fields are read from the raw request and sanitized at the point of use.
-* Changed: options, transients, hooks, shortcodes and script handles use the mwpas_ prefix; saved settings move on update. Cache folder: wp-content/uploads/gopixel-admin-studio/.
-* Changed: the wp_cache_* polyfills left the plugin; the object-cache drop-in holds them.
-* Changed: the free plugin no longer reads or lists Pro redirect rules.
-
-= 1.8.15 =
-* Fixed: the Theme & Presets card shows the 12 presets that the theme screen offers.
-
-= 1.8.14 =
-* Changed: these notes list only this plugin's fixes. The Pro fixes are in the Pro add-on notes.
-* Fixed: the cache folder write test runs only when page caching is on.
-
-= 1.8.13 =
-* Fixed: a saved page cache lifetime above 12 hours shows 12 and runs as 12.
-
-= 1.8.12 =
-* Changed: page cache lifetime defaults to 12 hours, the most it keeps.
-
-= 1.8.11 =
-* Changed: a refused duplicate answers with HTTP 403.
-
-= 1.8.10 =
-* Fixed: the cache screen shows an error when uploads is not writable.
-* Fixed: the cache lifetime is 1 to 12 hours, in the form and in the save.
-* Fixed: a duplicate needs the create permission.
-* Fixed: drag-and-drop order saves for the post type on screen.
-* Fixed: uninstall removes the cache config file only when this plugin wrote it.
-* Changed: cache colours print only when the admin bar shows.
-
-= 1.8.8 =
-* Changed: the Pro screen marks missing modules as coming soon.
-* Changed: the readme names ipwho.is.
-* Fixed: uninstall.php stops when ABSPATH is missing.
-
-Older notes (1.8.7 and older) are in changelog.txt in the ZIP.
+Older notes (1.9.6 and older) are in changelog.txt in the ZIP.
 
 == Upgrade Notice ==
 
-= 1.9.5 =
-Plugin Check cleanup only. No setting changes.
+= 1.9.10 =
+Fixes dark-mode contrast on the Themes modal overlay, Elementor pages, and third-party light plugin cards.
 
-= 1.9.4 =
-The option shortcode is [mwpas_option] only.
+= 1.9.9 =
+Adds read-only Security Notes screen and Security history section in readme.txt.
 
-= 1.9.3 =
-Post meta keys move to _mwpas_ on update, and the REST route is now /wp-json/mwpas/v1/.
-
-= 1.9.2 =
-Saved settings are cleaned of cache keys this plugin does not use. Your other settings stay.
-
-= 1.9.1 =
-This release removes the snippet manager, custom CSS and the code fields, and needs WordPress 6.9 or newer. Saved settings and rules are kept.
-
+= 1.9.8 =
+Fixes admin-glass.css loading and dark glassmorphism contrast on Plugins screens.
 

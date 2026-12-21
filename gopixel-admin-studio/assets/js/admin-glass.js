@@ -2,34 +2,67 @@
  * GoPixel Admin Studio Client Scripts
  */
 jQuery(document).ready(function($) {
-  // Tag third-party widgets that render their own light card, so the dark
-  // theme's text colours do not leak into them (see [data-mwp-light-island]).
+  // Tag third-party widgets and plugin cards that render their own light surface
+  // so dark-mode text colours do not wash out headings or descriptions.
+  function mwpColorIsLight(bg) {
+    if (!bg || bg.indexOf('rgb') !== 0) return false;
+    var parts = bg.substring(bg.indexOf('(') + 1, bg.indexOf(')')).split(',');
+    if (parts.length < 3) return false;
+    var alpha = parts.length > 3 ? parseFloat(parts[3]) : 1;
+    if (isNaN(alpha) || alpha < 0.45) return false;
+    var lum = 0.299 * parseInt(parts[0], 10) + 0.587 * parseInt(parts[1], 10) + 0.114 * parseInt(parts[2], 10);
+    return lum > 185;
+  }
+
+  function mwpElementIsLightSurface(el) {
+    var cs = window.getComputedStyle(el);
+    if (mwpColorIsLight(cs.backgroundColor)) return true;
+    var bgImg = cs.backgroundImage || '';
+    if (bgImg && bgImg.indexOf('gradient(') !== -1) {
+      var matches = bgImg.match(/rgba?\([^)]+\)/g);
+      if (matches && matches.length) {
+        for (var i = 0; i < matches.length; i++) {
+          if (mwpColorIsLight(matches[i])) return true;
+        }
+      }
+    }
+    return false;
+  }
+
   function mwpTagLightIslands() {
     var body = document.body;
-    if (!body || !body.classList.contains('mwp-theme-dark')) return;
-    var candidates = document.querySelectorAll('#wpbody-content .postbox .inside div, #wpbody-content .postbox .inside section, #wpbody-content .card div, #wpbody-content .notice');
-    var tagged = 0;
-    for (var i = 0; i < candidates.length && tagged < 20; i++) {
+    if (!body || !body.classList.contains('mwp-theme-active') || body.classList.contains('mwp-theme-light')) return;
+    var root = document.getElementById('wpcontent');
+    if (!root) return;
+    var candidates = root.querySelectorAll('div, section, article, aside, header, main');
+    var tagged = root.querySelectorAll('[data-mwp-light-island]').length;
+    for (var i = 0; i < candidates.length && tagged < 120; i++) {
       var el = candidates[i];
+      if (el.id === 'wpbody' || el.id === 'wpbody-content') continue;
       if (el.hasAttribute('data-mwp-light-island')) continue;
+      if (el.classList.contains('notice') || el.classList.contains('updated') || el.classList.contains('error') || el.classList.contains('postbox') || el.classList.contains('plugin-card')) continue;
+      if (el.closest('.mwp-studio-page-wrap, #screen-meta, #screen-meta-links, .theme-overlay, #plugin-information, .media-modal, [data-mwp-light-island]')) continue;
       var rect = el.getBoundingClientRect();
-      if (rect.width < 160 || rect.height < 40) continue;
-      var bg = window.getComputedStyle(el).backgroundColor || '';
-      if (bg.indexOf('rgb') !== 0) continue;
-      var parts = bg.substring(bg.indexOf('(') + 1, bg.indexOf(')')).split(',');
-      if (parts.length < 3) continue;
-      var alpha = parts.length > 3 ? parseFloat(parts[3]) : 1;
-      if (alpha < 0.5) continue;
-      var luminance = 0.299 * parseInt(parts[0], 10) + 0.587 * parseInt(parts[1], 10) + 0.114 * parseInt(parts[2], 10);
-      if (luminance > 200) {
+      if (rect.width < 140 || rect.height < 40) continue;
+      if (mwpElementIsLightSurface(el)) {
         el.setAttribute('data-mwp-light-island', '1');
         tagged++;
       }
     }
   }
   mwpTagLightIslands();
-  setTimeout(mwpTagLightIslands, 800);
+  setTimeout(mwpTagLightIslands, 400);
+  setTimeout(mwpTagLightIslands, 1200);
   $(window).on('load', mwpTagLightIslands);
+  var wpContentRoot = document.getElementById('wpcontent');
+  if (wpContentRoot && typeof MutationObserver !== 'undefined') {
+    var mwpIslandTimer = null;
+    var mwpIslandObserver = new MutationObserver(function() {
+      if (mwpIslandTimer) clearTimeout(mwpIslandTimer);
+      mwpIslandTimer = setTimeout(mwpTagLightIslands, 180);
+    });
+    mwpIslandObserver.observe(wpContentRoot, { childList: true, subtree: true });
+  }
 
   // Client-side safeguard for Howdy greeting removal
   var $myAccount = $('#wp-admin-bar-my-account > .ab-item, #wp-admin-bar-my-account a.ab-item');

@@ -1,5 +1,35 @@
 === Changelog (older releases) ===
 
+= 1.9.6 =
+* Changed: GET action requests on wp-login.php are limited to core WordPress actions by default and can be extended via the mwpas_login_allowed_actions filter.
+* Changed: removed the Tags line from the main plugin file header; readme.txt carries the directory tags.
+* Fixed: added missing settings controls for the notices drawer, Media infinite scroll, lowercase password rule and six optimizer switches.
+* Fixed: email obfuscation skips HTML attributes, mailto links, script and style tags; WYSIWYG fields inside repeaters render as text areas.
+* Fixed: gated options-page Public flag writes with manage_options, blocked CSS backslash escapes in SVG style attributes, preserved redacted secrets on config import, and purged mobile and allowlisted query cache files.
+
+= 1.9.5 =
+* Fixed: Plugin Check warnings for saved login HTML, maintenance content and the import JSON field.
+
+= 1.9.4 =
+* Changed: the option shortcode is [mwpas_option] only.
+
+= 1.9.3 =
+* Changed: the custom fields REST route is /wp-json/mwpas/v1/fields/{post_id}.
+* Changed: custom field values use the _mwpas_ post meta prefix; saved values move on update.
+* Fixed: the host is cleaned as plain text, so the login preview URL is correct.
+* Fixed: the redirect screen no longer says Pro rules show in the free list.
+
+= 1.9.2 =
+* Changed: saved settings hold only the cache keys this plugin defines. The old mobile cache switch moves to Pro 1.1.4, which keeps it in its own option.
+
+= 1.9.1 =
+* Security: login and maintenance HTML goes through wp_kses_post() on save and on output.
+* Security: the settings import sanitizes every value with the same rules as a form save; unknown keys are dropped.
+* Security: the request copy has no exception; markup and JSON fields are read from the raw request and sanitized at the point of use.
+* Changed: options, transients, hooks, shortcodes and script handles use the mwpas_ prefix; saved settings move on update. Cache folder: wp-content/uploads/gopixel-admin-studio/.
+* Changed: the wp_cache_* polyfills left the plugin; the object-cache drop-in holds them.
+* Changed: the free plugin no longer reads or lists Pro redirect rules.
+
 = 1.9.0 =
 * Removed: the snippet manager, custom CSS, head, body and footer code, body class, robots.txt and ads.txt. No code is inserted into a page.
 * Changed: every style goes through the WordPress style API; no inline style element of its own.
@@ -9,6 +39,35 @@
 * Fixed: the request copy every handler reads is sanitized once on load; the settings import payload is decoded and type checked.
 * Fixed: the cache folder path comes from wp_upload_dir() only, and a failed SVG cleanup write stops the upload.
 * Fixed: the readme cache FAQ heading, the copy that described the removed snippet manager, and the mobile cache mention.
+
+= 1.8.15 =
+* Fixed: the Theme & Presets card shows the 12 presets that the theme screen offers.
+
+= 1.8.14 =
+* Changed: these notes list only this plugin's fixes. The Pro fixes are in the Pro add-on notes.
+* Fixed: the cache folder write test runs only when page caching is on.
+
+= 1.8.13 =
+* Fixed: a saved page cache lifetime above 12 hours shows 12 and runs as 12.
+
+= 1.8.12 =
+* Changed: page cache lifetime defaults to 12 hours, the most it keeps.
+
+= 1.8.11 =
+* Changed: a refused duplicate answers with HTTP 403.
+
+= 1.8.10 =
+* Fixed: the cache screen shows an error when uploads is not writable.
+* Fixed: the cache lifetime is 1 to 12 hours, in the form and in the save.
+* Fixed: a duplicate needs the create permission.
+* Fixed: drag-and-drop order saves for the post type on screen.
+* Fixed: uninstall removes the cache config file only when this plugin wrote it.
+* Changed: cache colours print only when the admin bar shows.
+
+= 1.8.8 =
+* Changed: the Pro screen marks missing modules as coming soon.
+* Changed: the readme names ipwho.is.
+* Fixed: uninstall.php stops when ABSPATH is missing.
 
 = 1.8.7 =
 * Changed: the description no longer names another plugin.

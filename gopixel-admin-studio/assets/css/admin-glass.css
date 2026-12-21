@@ -88,7 +88,9 @@ body.wp-admin.mwp-theme-active .button.button-primary:focus {
 }
 
 body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .button:not(.button-primary),
-body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .button.button-secondary {
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .button.button-secondary,
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light).wp-core-ui .button:not(.button-primary),
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light).wp-core-ui .button-secondary {
   background: rgba(255, 255, 255, 0.08) !important;
   color: #f1f5f9 !important;
   border: 1px solid var(--mwp-border) !important;
@@ -1743,16 +1745,26 @@ body.wp-admin.mwp-theme-active:not(.mwp-theme-light) a:not(.button):not(.button-
   color: #ffffff !important;
 }
 
-/* Light islands: third-party widgets that ship their own white/light card keep
-   dark text instead of inheriting the dark theme palette (tagged by the
-   client script below). */
-body.wp-admin.mwp-theme-active:not(.mwp-theme-light) [data-mwp-light-island],
-body.wp-admin.mwp-theme-active:not(.mwp-theme-light) [data-mwp-light-island] :is(h1, h2, h3, h4, h5, p, td, th, li, label, small, strong, span, .description) {
-  color: #1f2937 !important;
+/* Light islands: third-party widgets and plugin cards that render their own
+   light surface keep dark readable text instead of inheriting dark palette. */
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island],
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] :is(h1, h2, h3, h4, h5, h6, th) {
+  color: #0f172a !important;
 }
 
-body.wp-admin.mwp-theme-active:not(.mwp-theme-light) [data-mwp-light-island] a:not(.button) {
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] :is(p, td, li, label, .description) {
+  color: #334155 !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] a:not(.button):not(.button-primary):not([class*="MuiButton"]) {
   color: #4338ca !important;
+}
+
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] .button:not(.button-primary),
+body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] .button-secondary {
+  background: #ffffff !important;
+  color: #1e293b !important;
+  border-color: #cbd5e1 !important;
 }
 
 /* Core dashboard widgets that paint their own light table rows or dark grey

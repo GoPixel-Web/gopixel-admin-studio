@@ -147,7 +147,7 @@ class MWPAS_CPT_Fields {
         return wp_get_inline_script_tag('(function(){if(window.mwpFieldScript)return;window.mwpFieldScript=1;document.addEventListener("click",function(e){var t=e.target;var add=t.closest?t.closest(".mwp-repeater-add"):null;var rm=t.closest?t.closest(".mwp-repeater-remove"):null;var pick=t.closest?t.closest(".mwp-media-pick"):null;var clear=t.closest?t.closest(".mwp-media-clear"):null;if(add){e.preventDefault();var wrap=add.closest(".mwp-repeater");var proto=wrap.querySelector(".mwp-repeater-prototype .mwp-repeater-row");var list=wrap.querySelector(".mwp-repeater-rows");var idx="n"+(list.querySelectorAll(".mwp-repeater-row").length+1)+"_"+Date.now();var row=proto.cloneNode(true);row.removeAttribute("data-prototype");row.style.display="";row.innerHTML=row.innerHTML.split("__index__").join(idx);list.appendChild(row);return;}if(rm){e.preventDefault();var r=rm.closest(".mwp-repeater-row");if(r)r.parentNode.removeChild(r);return;}if(pick){e.preventDefault();if(!window.wp||!wp.media||!pick.closest(".mwp-image-field"))return;var box=pick.closest(".mwp-image-field");var frame=wp.media({title:"Choose image",multiple:false,library:{type:"image"}});frame.on("select",function(){var att=frame.state().get("selection").first().toJSON();var input=box.querySelector("input[type=url]");var img=box.querySelector("img");if(input)input.value=att.url;if(img){img.src=att.url;img.style.display="inline-block";}});frame.open();return;}if(clear){e.preventDefault();var box2=clear.closest(".mwp-image-field");var input2=box2.querySelector("input[type=url]");var img2=box2.querySelector("img");if(input2)input2.value="";if(img2){img2.removeAttribute("src");img2.style.display="none";}}},false);})();', ['id' => 'mwpas-field-script']);
     }
 
-    private static function field_input_html($f, $val) {
+    private static function field_input_html($f, $val, $in_repeater = false) {
         $fname = sanitize_key($f['name'] ?? '');
         $ftype = $f['type'] ?? 'text';
         $name = 'name="mwpas_' . esc_attr($fname) . '"';
@@ -165,7 +165,7 @@ class MWPAS_CPT_Fields {
             return '<textarea ' . $name . ' rows="4" style="width:100%; border-radius:8px; padding:8px;">' . esc_textarea($val) . '</textarea>';
         }
         if ($ftype === 'wysiwyg') {
-            if (!function_exists('wp_editor')) {
+            if ($in_repeater || !function_exists('wp_editor')) {
                 return '<textarea ' . $name . ' rows="6" style="width:100%; border-radius:8px; padding:8px;">' . esc_textarea($val) . '</textarea>';
             }
             ob_start();
@@ -234,7 +234,7 @@ class MWPAS_CPT_Fields {
                     $skey = sanitize_key($sub['name']);
                     $scoped = $sub;
                     $scoped['name'] = $skey;
-                    $cell = self::field_input_html($scoped, $row[$skey] ?? '');
+                    $cell = self::field_input_html($scoped, $row[$skey] ?? '', true);
                     $cell = str_replace('name="mwpas_' . $skey . '"', 'name="' . esc_attr($base) . '[' . $index . '][' . $skey . ']"', $cell);
                     $html .= '<div style="flex:1 1 180px; min-width:160px;">';
                     $html .= '<label style="display:block; font-weight:600; margin-bottom:4px; font-size:12px;">' . esc_html($sub['label'] ?? $skey) . '</label>' . $cell . '</div>';
@@ -317,12 +317,13 @@ class MWPAS_CPT_Fields {
         }
         if ($ftype === 'date') {
             $raw = trim($raw);
-            if (strlen($raw) !== 10 || $raw[4] !== '-' || $raw[7] !== '-') {
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $raw, $m)) {
                 return '';
             }
-            $parts = array_map('intval', explode('-', $raw));
-            $ok = checkdate((int) $parts[1], (int) $parts[2], (int) $parts[0]);
-            return $ok ? $raw : '';
+            $year = (int) $m[1];
+            $month = (int) $m[2];
+            $day = (int) $m[3];
+            return checkdate($month, $day, $year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
         }
         if ($ftype === 'select') {
             $raw = trim($raw);
@@ -382,35 +383,38 @@ class MWPAS_CPT_Fields {
         foreach (self::groups_for_options_page($slug) as $fg) {
             foreach ((array) ($fg['fields'] ?? []) as $f) {
                 $fname = sanitize_key($f['name'] ?? '');
+                if (empty($fname)) continue;
                 // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the options page nonce was verified above.
-                if (empty($fname) || !isset($_POST['mwpas_' . $fname])) continue;
                 // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_field_value() runs on the next line.
-                $raw = wp_unslash($_POST['mwpas_' . $fname]);
+                $raw = isset($_POST['mwpas_' . $fname]) ? wp_unslash($_POST['mwpas_' . $fname]) : '';
                 update_option('mwpas_opt_' . $fname, self::sanitize_field_value($f, $raw));
             }
         }
 
         // Save the per-field "print with the shortcode" switch from this page.
-        $changed = false;
-        foreach ((array) ($config['fieldGroups'] ?? []) as $fg_index => $fg) {
-            if (!in_array($slug, (array) ($fg['locationOptionsPages'] ?? []), true)) {
-                continue;
-            }
-            foreach ((array) ($fg['fields'] ?? []) as $f_index => $f) {
-                $fname = sanitize_key($f['name'] ?? '');
-                if ($fname === '') {
+        // Updating mwpas_config itself stays restricted to Studio administrators.
+        if (current_user_can('manage_options')) {
+            $changed = false;
+            foreach ((array) ($config['fieldGroups'] ?? []) as $fg_index => $fg) {
+                if (!in_array($slug, (array) ($fg['locationOptionsPages'] ?? []), true)) {
                     continue;
                 }
-                $is_public = !empty($GLOBALS['mwpas_input']['post']['mwpas_public_' . $fname]);
-                $current = !array_key_exists('public', $f) || !empty($f['public']);
-                if ($current !== $is_public) {
-                    $config['fieldGroups'][$fg_index]['fields'][$f_index]['public'] = $is_public;
-                    $changed = true;
+                foreach ((array) ($fg['fields'] ?? []) as $f_index => $f) {
+                    $fname = sanitize_key($f['name'] ?? '');
+                    if ($fname === '') {
+                        continue;
+                    }
+                    $is_public = !empty($GLOBALS['mwpas_input']['post']['mwpas_public_' . $fname]);
+                    $current = !array_key_exists('public', $f) || !empty($f['public']);
+                    if ($current !== $is_public) {
+                        $config['fieldGroups'][$fg_index]['fields'][$f_index]['public'] = $is_public;
+                        $changed = true;
+                    }
                 }
             }
-        }
-        if ($changed) {
-            update_option('mwpas_config', $config);
+            if ($changed) {
+                update_option('mwpas_config', $config);
+            }
         }
 
         wp_safe_redirect(add_query_arg('mwp-saved', '1', admin_url('admin.php?page=' . $slug)));
