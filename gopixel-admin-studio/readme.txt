@@ -4,7 +4,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.10
+Stable tag: 1.9.11
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -23,6 +23,8 @@ GoPixel Admin Studio completely redesigns the WordPress administrative panel wit
 * Caching & Acceleration: disk page caching, Gzip/Brotli compression, a one-click purge and automatic cache invalidation on content changes. Edge purge (Cloudflare, Varnish, LiteSpeed), the separate mobile cache, the object cache engines and the purge schedule are in the Pro add-on.
 * Maintenance Mode & 301/302 Redirect Manager for plain paths. Regex, wildcard, 410, the 404 log and CSV import are in the Pro add-on.
 * White Label: an opt-in layer that replaces WordPress branding with your own name, logo, footer, login branding and email sender. Every area has its own switch and the master switch is off by default.
+
+For documentation, builder downloads and details on the Pro add-on, visit the [GoPixel Admin Studio homepage](https://gopixel.in/pages/gopixel-admin-studio).
 
 == Installation ==
 
@@ -98,6 +100,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.9.11 =
+* Changed: updated Plugin URI and readme.txt homepage link to gopixel.in.
+
 = 1.9.10 =
 * Fixed: styled the Themes Details modal (.theme-overlay) and grid theme actions for dark glassmorphism contrast.
 * Fixed: expanded third-party light surface detection with MutationObserver support and scoped light-island text overrides so React apps and custom plugin cards keep readable headings and copy.
@@ -116,6 +121,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 Older notes (1.9.6 and older) are in changelog.txt in the ZIP.
 
 == Upgrade Notice ==
+
+= 1.9.11 =
+Updates the plugin homepage URL and readme documentation link.
 
 = 1.9.10 =
 Fixes dark-mode contrast on the Themes modal overlay, Elementor pages, and third-party light plugin cards.
