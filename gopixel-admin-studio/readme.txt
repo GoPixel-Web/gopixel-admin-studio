@@ -4,7 +4,7 @@ Tags: admin theme, dark mode, custom post types, security, cache
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.9.11
+Stable tag: 1.9.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -100,6 +100,10 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 
 == Changelog ==
 
+= 1.9.12 =
+* New: added opt-in Spam Control (comment honeypot, signed submit-timing check, link limit, and trackback blocking).
+* Fixed: preserved dark-text and button contrast inside Freemius activation dialogs (.fs-modal, #fs_connect) and body-mounted light modals.
+
 = 1.9.11 =
 * Changed: updated Plugin URI and readme.txt homepage link to gopixel.in.
 
@@ -121,6 +125,9 @@ The full licence text ships with the plugin in LICENSE and is also available at 
 Older notes (1.9.6 and older) are in changelog.txt in the ZIP.
 
 == Upgrade Notice ==
+
+= 1.9.12 =
+Fixes contrast inside Freemius license popups and body-level light modals under dark glassmorphism.
 
 = 1.9.11 =
 Updates the plugin homepage URL and readme documentation link.

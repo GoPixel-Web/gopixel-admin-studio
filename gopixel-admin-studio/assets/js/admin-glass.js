@@ -32,11 +32,11 @@ jQuery(document).ready(function($) {
   function mwpTagLightIslands() {
     var body = document.body;
     if (!body || !body.classList.contains('mwp-theme-active') || body.classList.contains('mwp-theme-light')) return;
-    var root = document.getElementById('wpcontent');
-    if (!root) return;
-    var candidates = root.querySelectorAll('div, section, article, aside, header, main');
-    var tagged = root.querySelectorAll('[data-mwp-light-island]').length;
-    for (var i = 0; i < candidates.length && tagged < 120; i++) {
+    var candidates = document.querySelectorAll(
+      '#wpcontent div, #wpcontent section, #wpcontent article, #wpcontent aside, #wpcontent header, #wpcontent main, body > div:not(#wpwrap):not(#wpadminbar):not(.mwp-toast-alert) div, body > div:not(#wpwrap):not(#wpadminbar):not(.mwp-toast-alert)'
+    );
+    var tagged = document.querySelectorAll('[data-mwp-light-island]').length;
+    for (var i = 0; i < candidates.length && tagged < 140; i++) {
       var el = candidates[i];
       if (el.id === 'wpbody' || el.id === 'wpbody-content') continue;
       if (el.hasAttribute('data-mwp-light-island')) continue;
@@ -54,14 +54,19 @@ jQuery(document).ready(function($) {
   setTimeout(mwpTagLightIslands, 400);
   setTimeout(mwpTagLightIslands, 1200);
   $(window).on('load', mwpTagLightIslands);
-  var wpContentRoot = document.getElementById('wpcontent');
-  if (wpContentRoot && typeof MutationObserver !== 'undefined') {
+  if (typeof MutationObserver !== 'undefined') {
     var mwpIslandTimer = null;
-    var mwpIslandObserver = new MutationObserver(function() {
+    var mwpScheduleIslandScan = function() {
       if (mwpIslandTimer) clearTimeout(mwpIslandTimer);
-      mwpIslandTimer = setTimeout(mwpTagLightIslands, 180);
-    });
-    mwpIslandObserver.observe(wpContentRoot, { childList: true, subtree: true });
+      mwpIslandTimer = setTimeout(mwpTagLightIslands, 80);
+    };
+    var wpContentRoot = document.getElementById('wpcontent');
+    if (wpContentRoot) {
+      new MutationObserver(mwpScheduleIslandScan).observe(wpContentRoot, { childList: true, subtree: true });
+    }
+    if (document.body) {
+      new MutationObserver(mwpScheduleIslandScan).observe(document.body, { childList: true, subtree: false });
+    }
   }
 
   // Client-side safeguard for Howdy greeting removal

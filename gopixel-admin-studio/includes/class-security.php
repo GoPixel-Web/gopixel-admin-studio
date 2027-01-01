@@ -44,6 +44,15 @@ class MWPAS_Security {
             add_action('validate_password_reset', [__CLASS__, 'enforce_password_policy_reset'], 10, 2);
             add_action('registration_errors', [__CLASS__, 'enforce_password_policy_registration'], 10, 3);
         }
+        if (!empty($sec['spamControl']['enabled'])) {
+            add_action('comment_form_after_fields', [__CLASS__, 'render_comment_spam_fields']);
+            add_filter('preprocess_comment', [__CLASS__, 'verify_comment_spam'], 9);
+            if (!empty($sec['spamControl']['blockTrackbacks'])) {
+                add_filter('pings_open', '__return_false', 20);
+                add_filter('xmlrpc_methods', [__CLASS__, 'disable_pingback_methods']);
+                add_filter('wp_headers', [__CLASS__, 'strip_pingback_header']);
+            }
+        }
         if (!empty($login['changeLoginUrl'])) {
             // wp_loaded, not init: plugins that add login hooks on init (CAPTCHA,
             // SSO buttons) have already run, so the login page they build works.
@@ -617,6 +626,145 @@ class MWPAS_Security {
             }
         }
         return $endpoints;
+    }
+
+    /**
+     * Build a signed HMAC timing token for local spam timing checks.
+     */
+    public static function build_spam_timing_token($context = 'comment', $timestamp = null) {
+        $ts = $timestamp !== null ? (int) $timestamp : time();
+        $ctx = sanitize_key((string) $context);
+        $sig = hash_hmac('sha256', $ts . ':' . $ctx, wp_salt('auth'));
+        return $ts . '.' . $ctx . '.' . $sig;
+    }
+
+    /**
+     * Verify a signed timing token has not been tampered with and met minimum form dwell time.
+     */
+    public static function verify_spam_timing_token($token, $min_seconds = 3, $context = 'comment') {
+        $token = (string) $token;
+        if (substr_count($token, '.') !== 2) {
+            return false;
+        }
+        [$ts, $ctx, $sig] = explode('.', $token, 3);
+        if (!ctype_digit($ts) || $ctx !== sanitize_key((string) $context)) {
+            return false;
+        }
+        $expected = hash_hmac('sha256', $ts . ':' . $ctx, wp_salt('auth'));
+        if (!hash_equals($expected, $sig)) {
+            return false;
+        }
+        $elapsed = time() - (int) $ts;
+        $min_seconds = max(1, min(30, (int) $min_seconds));
+        return $elapsed >= $min_seconds && $elapsed <= 86400;
+    }
+
+    /**
+     * Print local honeypot and signed timing fields inside frontend comment forms.
+     */
+    public static function render_comment_spam_fields() {
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
+        $spam = (array) ($config['security']['spamControl'] ?? []);
+        if (empty($spam['enabled'])) {
+            return;
+        }
+        if (!empty($spam['commentHoneypot'])) {
+            echo '<p class="mwpas-hp-wrap" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;">';
+            echo '<label for="mwpas_comment_website">' . esc_html__('Leave this field empty', 'gopixel-admin-studio') . '</label>';
+            echo '<input type="text" name="mwpas_comment_website" id="mwpas_comment_website" value="" tabindex="-1" autocomplete="off" />';
+            echo '</p>';
+        }
+        echo '<input type="hidden" name="mwpas_spam_token" value="' . esc_attr(self::build_spam_timing_token('comment')) . '" />';
+    }
+
+    private static function reject_spam_comment($code, $commentdata, $message) {
+        do_action('mwpas_spam_blocked', sanitize_key((string) $code), $commentdata, (string) $message);
+        wp_die(
+            esc_html((string) $message),
+            esc_html__('Comment Rejected', 'gopixel-admin-studio'),
+            ['response' => 403, 'back_link' => true]
+        );
+    }
+
+    /**
+     * Validate frontend comments against honeypot, submit timing, link ceiling, and Pro spam filters.
+     */
+    public static function verify_comment_spam($commentdata) {
+        $config = class_exists('MWPAS_Admin_Studio') ? MWPAS_Admin_Studio::get_config() : [];
+        $spam = (array) ($config['security']['spamControl'] ?? []);
+        if (empty($spam['enabled']) || is_admin()) {
+            return $commentdata;
+        }
+
+        $ctype = (string) ($commentdata['comment_type'] ?? '');
+        if (!empty($spam['blockTrackbacks']) && in_array($ctype, ['trackback', 'pingback'], true)) {
+            self::reject_spam_comment('trackback_blocked', $commentdata, __('Trackbacks and pingbacks are disabled on this site.', 'gopixel-admin-studio'));
+        }
+
+        // Anonymous frontend comment forms include honeypot & signed dwell-time token.
+        if (!is_user_logged_in()) {
+            $post = isset($GLOBALS['mwpas_input']['post']) && is_array($GLOBALS['mwpas_input']['post']) ? $GLOBALS['mwpas_input']['post'] : [];
+            if (!empty($spam['commentHoneypot'])) {
+                $hp = trim(sanitize_text_field((string) ($post['mwpas_comment_website'] ?? '')));
+                if ($hp !== '') {
+                    self::reject_spam_comment('comment_honeypot', $commentdata, __('Your comment could not be submitted.', 'gopixel-admin-studio'));
+                }
+            }
+
+            $min_seconds = max(1, min(30, absint($spam['minSubmitSeconds'] ?? 3)));
+            $token = sanitize_text_field((string) ($post['mwpas_spam_token'] ?? ''));
+            if (!self::verify_spam_timing_token($token, $min_seconds, 'comment')) {
+                self::reject_spam_comment('comment_timing', $commentdata, __('Please wait a moment before submitting your comment.', 'gopixel-admin-studio'));
+            }
+        }
+
+        if (!current_user_can('moderate_comments')) {
+            $max_links = max(0, min(20, absint($spam['maxCommentLinks'] ?? 2)));
+            $content = (string) ($commentdata['comment_content'] ?? '');
+            preg_match_all('#(?:https?://|<as+[^>]*href=)#i', $content, $matches);
+            $link_count = isset($matches[0]) && is_array($matches[0]) ? count($matches[0]) : 0;
+            if ($link_count > $max_links) {
+                self::reject_spam_comment(
+                    'comment_links',
+                    $commentdata,
+                    sprintf(
+                        /* translators: %d: maximum allowed links per comment. */
+                        __('Comments are limited to %d links.', 'gopixel-admin-studio'),
+                        $max_links
+                    )
+                );
+            }
+        }
+
+        /**
+         * Allow add-ons to run additional spam checks on a comment before saving.
+         *
+         * @param bool|WP_Error $allowed     True to allow, or false/WP_Error to reject.
+         * @param array         $commentdata Comment submission array.
+         */
+        $allowed = apply_filters('mwpas_comment_spam_check', true, $commentdata);
+        if (is_wp_error($allowed)) {
+            self::reject_spam_comment('pro_comment_spam', $commentdata, $allowed->get_error_message());
+        } elseif ($allowed === false) {
+            self::reject_spam_comment('pro_comment_spam', $commentdata, __('Your comment was flagged by spam protection.', 'gopixel-admin-studio'));
+        }
+
+        return $commentdata;
+    }
+
+    public static function disable_pingback_methods($methods) {
+        if (!is_array($methods)) {
+            return $methods;
+        }
+        unset($methods['pingback.ping'], $methods['pingback.extensions.getPingbacks']);
+        return $methods;
+    }
+
+    public static function strip_pingback_header($headers) {
+        if (is_array($headers)) {
+            unset($headers['X-Pingback']);
+        }
+        return $headers;
     }
 
     public static function render_login_styles() {

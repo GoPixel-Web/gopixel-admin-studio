@@ -1943,27 +1943,41 @@ class MWPAS_Admin_Theme {
                 color: #38bdf8 !important;
                 text-decoration: underline !important;
             }
-            /* Preserve dark readable text inside third-party light surfaces & cards */
-            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island],
-            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] :is(h1, h2, h3, h4, h5, h6, th) {
+            /* Preserve dark readable text inside third-party light surfaces, cards, and modals */
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container),
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container) :is(h1, h2, h3, h4, h5, h6, th) {
                 color: #0f172a !important;
             }
-            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] :is(p, td, li, label, .description) {
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container) :is(p, td, li, label, .description, .fs-permissions, .fs-permissions p, .fs-permissions li) {
                 color: #334155 !important;
             }
-            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] a:not(.button):not(.button-primary):not([class*="MuiButton"]) {
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container) a:not(.button):not(.button-primary):not([class*="MuiButton"]) {
                 color: #4338ca !important;
             }
-            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] .button:not(.button-primary),
-            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] .button-secondary {
-                background: #ffffff !important;
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container) .button:not(.button-primary),
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container) .button-secondary {
+                background: #f8fafc !important;
                 color: #1e293b !important;
                 border-color: #cbd5e1 !important;
             }
-            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) #wpwrap [data-mwp-light-island] :is(input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="number"], input[type="password"], select, textarea) {
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container) .button:not(.button-primary):hover,
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container) .button-secondary:hover {
+                background: #e2e8f0 !important;
+                color: #0f172a !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container) .button-primary {
+                color: #ffffff !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) .fs-modal .fs-modal-header .fs-close {
+                color: #475569 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container) :is(input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="number"], input[type="password"], select, textarea) {
                 background: #ffffff !important;
                 color: #0f172a !important;
                 border-color: #cbd5e1 !important;
+            }
+            body.wp-admin.mwp-theme-active:not(.mwp-theme-light) :is(#wpwrap [data-mwp-light-island], [data-mwp-light-island], .fs-modal .fs-modal-dialog, #fs_connect .fs-box-container) :is(input::placeholder, textarea::placeholder) {
+                color: #64748b !important;
             }
             <?php else : ?>
             /* 1. Lite Welcome Panel */
@@ -3581,7 +3595,7 @@ class MWPAS_Admin_Theme {
         if ($brand !== '' && defined('MWPAS_VERSION')) {
             return esc_html($brand . ' • v' . MWPAS_VERSION);
         }
-        return esc_html($config['theme']['customFooterRight'] ?? 'v1.9.11 Engine • High Performance');
+        return esc_html($config['theme']['customFooterRight'] ?? 'v1.9.12 Engine • High Performance');
     }
 
     public static function sort_active_plugins_first($plugins) {
