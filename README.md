@@ -34,7 +34,7 @@ The paid Pro add-on is a separate plugin, built in a separate private repository
 
 ## Checksums
 
-b558ad0b1232d0d0cece885b2e46295e83da8edc77cbcf664f178ae1302e7c67 gopixel-admin-studio-1.9.12.zip
+0730a7e8388f01086aad0e9d69b6b475e34c9310bacd36341cb528b4c96b93c4 gopixel-admin-studio-1.9.12.zip
 
 ## License
 

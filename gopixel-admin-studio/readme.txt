@@ -18,7 +18,7 @@ GoPixel Admin Studio completely redesigns the WordPress administrative panel wit
 * SVG & AVIF upload support with sanitization.
 * Admin bar cleaner and custom links.
 * Admin Notices drawer.
-* Security Suite: Change login URL, limit login attempts, password policy, XML-RPC protection.
+* Security Suite: Change login URL, limit login attempts, password policy, XML-RPC and comment/trackback spam protection.
 * Optimizer: Disable Gutenberg, REST API non-auth, feeds, embeds, and 15+ smaller components.
 * Caching & Acceleration: disk page caching, Gzip/Brotli compression, a one-click purge and automatic cache invalidation on content changes. Edge purge (Cloudflare, Varnish, LiteSpeed), the separate mobile cache, the object cache engines and the purge schedule are in the Pro add-on.
 * Maintenance Mode & 301/302 Redirect Manager for plain paths. Regex, wildcard, 410, the 404 log and CSV import are in the Pro add-on.
@@ -127,7 +127,7 @@ Older notes (1.9.6 and older) are in changelog.txt in the ZIP.
 == Upgrade Notice ==
 
 = 1.9.12 =
-Fixes contrast inside Freemius license popups and body-level light modals under dark glassmorphism.
+Adds opt-in comment/trackback spam control and fixes Freemius/light modal contrast under dark glassmorphism.
 
 = 1.9.11 =
 Updates the plugin homepage URL and readme documentation link.
